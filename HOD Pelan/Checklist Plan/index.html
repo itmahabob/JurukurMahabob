@@ -65,62 +65,22 @@
     .num-t { font-variant-numeric: tabular-nums; }
     .hidden { display: none !important; }
 
-    /* ---------- Top Bar Navigasi Penuh ---------- */
-    .top {
-      flex: none;
-      background: var(--surface);
-      border-bottom: 1px solid var(--line);
-      padding: 10px 20px;
+    /* ---------- Bar Pilihan Tab Ringkas (Tanpa Header Duplikat) ---------- */
+    .sub-toolbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
-      z-index: 40;
+      margin-bottom: 14px;
     }
-    .top-left {
-      display: flex;
-      align-items: center;
-      gap: 11px;
-    }
-    .mark-sm {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      background: var(--ind-950);
-      color: var(--yel);
-      display: grid;
-      place-items: center;
-      flex: none;
-    }
-    .mark-sm svg {
-      width: 20px;
-      height: 20px;
-      stroke: currentColor;
-      fill: none;
-      stroke-width: 2.1;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-    .top h1 {
-      font-size: 15.5px;
-      font-weight: 800;
-      letter-spacing: -.15px;
-      line-height: 1.2;
-      color: var(--ink);
-    }
-    .crumb {
-      font-size: 11.5px;
-      color: var(--muted);
-    }
-
-    /* Segmented Tabs */
     .seg-nav {
       display: inline-flex;
       background: var(--ind-950);
       padding: 4px;
       border-radius: 11px;
       gap: 4px;
+      box-shadow: var(--sh-sm);
     }
     .seg-btn {
       all: unset;
@@ -156,23 +116,6 @@
       padding: 1px 6px;
       border-radius: 999px;
       line-height: 1.35;
-    }
-
-    .top-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .clock {
-      font-size: 12px;
-      color: var(--ink2);
-      white-space: nowrap;
-      font-variant-numeric: tabular-nums;
-      padding: 6px 10px;
-      border-radius: 8px;
-      background: var(--bg);
-      border: 1px solid var(--line);
-      font-weight: 500;
     }
 
     .btn {
@@ -233,7 +176,7 @@
       flex: 1;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
-      padding: 18px 22px 48px;
+      padding: 16px 20px 48px;
       scroll-behavior: smooth;
     }
     .wrap {
@@ -721,10 +664,8 @@
     }
 
     @media (max-width: 768px) {
-      .top { padding: 10px 14px; gap: 10px; }
-      .crumb, .clock { display: none; }
+      .sub-toolbar { gap: 8px; }
       .seg-nav {
-        order: 3;
         width: 100%;
         display: grid;
         grid-template-columns: repeat(3, 1fr);
@@ -734,7 +675,10 @@
         font-size: 11.5px;
         gap: 4px;
       }
-      .content-scroll { padding: 14px 12px 40px; }
+      .toolbar-refresh {
+        display: none;
+      }
+      .content-scroll { padding: 12px 12px 40px; }
       .panel { padding: 14px; }
       .fgrid, .fgrid-3, .fgrid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -791,6 +735,7 @@
         background: transparent !important;
       }
 
+      /* Susunan kad pada skrin telefon menggunakan flex order */
       .qc-card-table td.m-bil {
         order: 1;
         display: inline-block !important;
@@ -860,12 +805,11 @@
 
     @media (max-width: 480px) {
       .fgrid, .fgrid-3, .fgrid-5 { grid-template-columns: minmax(0, 1fr); }
-      .top-actions .btn span { display: none; }
     }
 
     @media print {
       body { overflow: visible; background: #fff; }
-      .top, .no-print, .toast, .modal, .hero .contour { display: none !important; }
+      .sub-toolbar, .no-print, .toast, .modal, .hero .contour { display: none !important; }
       .content-scroll { overflow: visible; padding: 0; }
       .panel { box-shadow: none; border: 1px solid #cbd5e1; break-inside: avoid; }
     }
@@ -873,52 +817,32 @@
 </head>
 <body>
 
-  <!-- TOP BAR NAVIGASI PENUH -->
-  <header class="top">
-    <div class="top-left">
-      <div class="mark-sm" aria-hidden="true">
-        <svg viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="7.5" />
-          <path d="M12 2v5M12 17v5M2 12h5M17 12h5" />
-          <circle cx="12" cy="12" r="1.2" fill="currentColor" />
-        </svg>
-      </div>
-      <div>
-        <h1 id="pgTitle">Borang Semakan Drafter</h1>
-        <div class="crumb" id="pgCrumb">Jurukur Mahabob · Semakan kendiri &amp; penghantaran ke HOD</div>
-      </div>
-    </div>
-
-    <nav class="seg-nav no-print" aria-label="Menu aliran QC">
-      <button type="button" id="tab-btn-drafter" class="seg-btn on" onclick="switchTab('drafter')">
-        <i class="fa-solid fa-pen-to-square"></i>
-        <span>1. Borang Drafter</span>
-      </button>
-      <button type="button" id="tab-btn-hod" class="seg-btn" onclick="switchTab('hod')">
-        <i class="fa-solid fa-user-check"></i>
-        <span>2. Semakan HOD</span>
-        <span id="hod-pending-badge" class="nav-badge hidden">0</span>
-      </button>
-      <button type="button" id="tab-btn-dashboard" class="seg-btn" onclick="switchTab('dashboard')">
-        <i class="fa-solid fa-chart-line"></i>
-        <span>3. Dashboard KPI</span>
-      </button>
-    </nav>
-
-    <div class="top-actions no-print">
-      <span class="clock" id="clock"></span>
-      <button type="button" class="btn" onclick="refreshCurrentView()">
-        <i class="fa-solid fa-arrows-rotate"></i><span>Refresh</span>
-      </button>
-      <button type="button" class="btn p" onclick="window.print()">
-        <i class="fa-solid fa-print"></i><span>Cetak</span>
-      </button>
-    </div>
-  </header>
-
-  <!-- KAWASAN KANDUNGAN UTAMA -->
+  <!-- KAWASAN KANDUNGAN UTAMA (TANPA HEADER DUPLIKAT) -->
   <div class="content-scroll">
     <div class="wrap">
+
+      <!-- BAR PENUKAR PAPARAN RINGKAS -->
+      <div class="sub-toolbar no-print">
+        <nav class="seg-nav" aria-label="Menu aliran QC">
+          <button type="button" id="tab-btn-drafter" class="seg-btn on" onclick="switchTab('drafter')">
+            <i class="fa-solid fa-pen-to-square"></i>
+            <span>1. Borang Drafter</span>
+          </button>
+          <button type="button" id="tab-btn-hod" class="seg-btn" onclick="switchTab('hod')">
+            <i class="fa-solid fa-user-check"></i>
+            <span>2. Semakan HOD</span>
+            <span id="hod-pending-badge" class="nav-badge hidden">0</span>
+          </button>
+          <button type="button" id="tab-btn-dashboard" class="seg-btn" onclick="switchTab('dashboard')">
+            <i class="fa-solid fa-chart-line"></i>
+            <span>3. Dashboard KPI</span>
+          </button>
+        </nav>
+
+        <button type="button" class="btn toolbar-refresh" onclick="refreshCurrentView()" title="Muat semula data">
+          <i class="fa-solid fa-arrows-rotate"></i><span>Segar Semula</span>
+        </button>
+      </div>
 
       <!-- ================================================================= -->
       <!-- VIEW 1: BORANG DRAFTER                                            -->
@@ -1448,27 +1372,323 @@
     let rawDashboardData = { rekodSemua: [], isuSemua: [] };
     let lastSentSummary = '';
 
+    // =========================================================================
+    // LAPISAN KESERASIAN PREVIEW / SANDBOX (ELAK RALAT "google is not defined")
+    // Apabila dijalankan dalam Google Apps Script sebenar, google.script.run
+    // asal akan digunakan secara automatik.
+    // =========================================================================
+    (function ensureGasBridge() {
+      if (typeof window.google !== 'undefined' && window.google.script && window.google.script.run) {
+        return;
+      }
+
+      const LS_STAFF = 'jmc_qc_preview_staff_v1';
+      const LS_REKOD = 'jmc_qc_preview_rekod_v1';
+      const LS_ISU = 'jmc_qc_preview_isu_v1';
+
+      const FALLBACK_SCHEMAS = {
+        TOPO: {
+          tabName: 'TOPO',
+          tajukPenuh: 'CHECKLIST PELAN TOPOGRAFI',
+          kodDokumen: 'REV 02',
+          reviewerCols: ['DRAFTER', 'HOD 1', 'HOD 2'],
+          hasEvidenceTable: false,
+          rows: [
+            { type: 'section', bil: '1.0', perkara: 'DATUM' },
+            { type: 'item', bil: '1.1', perkara: 'Northing, Easting (X,Y)', nota: 'Nyatakan BKL-BKL yang terlibat di Catatan', bahagianKpi: 'Datum & koordinat', kritikal: true },
+            { type: 'item', bil: '1.2', perkara: 'Heighting (Z)', nota: 'Nyatakan pemilihan BM dan TBM di Catatan', bahagianKpi: 'Datum & koordinat', kritikal: true },
+            { type: 'section', bil: '2.0', perkara: 'MAKLUMAT' },
+            { type: 'item', bil: '2.1', perkara: 'Maklumat TBM', nota: 'Nama, No. File, N/E, Height', bahagianKpi: 'Maklumat ukur', kritikal: true },
+            { type: 'item', bil: '2.2', perkara: 'Maklumat Stesen GPS', nota: 'Nama, N/E', bahagianKpi: 'Maklumat ukur', kritikal: true },
+            { type: 'item', bil: '2.3', perkara: 'Ketinggian', nota: 'Tapis Ketinggian yang Bertindih', bahagianKpi: 'Maklumat ukur', kritikal: true },
+            { type: 'item', bil: '2.4', perkara: 'Paras Air', nota: 'Masa, Tarikh, Paras Air', bahagianKpi: 'Maklumat ukur', kritikal: true },
+            { type: 'item', bil: '2.5', perkara: 'Ikatan Stesen GPS - TBM - RM - BKL', nota: 'Garisan Dashed, Bearing & Distance', bahagianKpi: 'Maklumat ukur', kritikal: true },
+            { type: 'section', bil: '3.0', perkara: 'PERSEMBAHAN PELAN UKUR' },
+            { type: 'item', bil: '3.1', perkara: 'Skala & Format Tulisan', nota: 'Standard, Simplex.SHX, 1.8 x Skala', bahagianKpi: 'Persembahan A', kritikal: false },
+            { type: 'item', bil: '3.11', perkara: 'Lot NDCDB Terkini, No. Lot & No. PA', nota: 'Lot-lot disekitar', bahagianKpi: 'Persembahan B', kritikal: false },
+            { type: 'item', bil: '3.26', perkara: 'Contour & Nilai Height Contour', nota: 'Generate dan Gunakan Spline', bahagianKpi: 'Persembahan C', kritikal: false },
+            { type: 'section', bil: '4.0', perkara: 'TITLEBLOCK' },
+            { type: 'item', bil: '4.1', perkara: 'Nama Firma, Nama LSr & Cop LJT', nota: 'Lengkap & bertandatangan', bahagianKpi: 'Title block', kritikal: false },
+            { type: 'item', bil: '4.5', perkara: 'Tajuk Projek, Tajuk Pelan & No. Pelan', nota: 'Mengikut turutan', bahagianKpi: 'Title block', kritikal: false }
+          ]
+        },
+        UMAP: {
+          tabName: 'UMAP',
+          tajukPenuh: 'CHECKLIST PELAN UTILITI (UMAP)',
+          kodDokumen: 'REV 01',
+          reviewerCols: ['DRAFTER', 'HOD 1', 'HOD 2'],
+          hasEvidenceTable: false,
+          rows: [
+            { type: 'section', bil: '1.0', perkara: 'DATUM & MAKLUMAT DATUM' },
+            { type: 'item', bil: '1.1', perkara: 'Northing, Easting (X,Y)', nota: 'Nyatakan BKL-BKL yang terlibat di Catatan', bahagianKpi: 'Datum', kritikal: true },
+            { type: 'item', bil: '2.1', perkara: 'Maklumat RM & Stesen GPS', nota: 'Nama, No. File, N/E', bahagianKpi: 'Datum', kritikal: true },
+            { type: 'section', bil: '3.0', perkara: 'UTILITI & PERSEMBAHAN' },
+            { type: 'item', bil: '2.6a', perkara: 'Linetype & Label bagi Utiliti', nota: '11kV, 33kV, 150mm MS Water Pipe, Undetectable', bahagianKpi: 'Utiliti', kritikal: true },
+            { type: 'item', bil: '2.7', perkara: 'Jenis Manhole dan Keadaan', nota: 'MHW, MHX CANNOT BE OPENED, dll', bahagianKpi: 'Utiliti', kritikal: false },
+            { type: 'section', bil: '4.0', perkara: 'TITLEBLOCK' },
+            { type: 'item', bil: '4.1', perkara: 'Blok Tajuk, Cop LJT Umap & Nama LSr', nota: 'Lengkap mengikut piawaian', bahagianKpi: 'Title block', kritikal: false }
+          ]
+        },
+        PRECOMP: {
+          tabName: 'PRECOMP',
+          tajukPenuh: 'CHECKLIST PRECOMP (PELAN PRA-HITUNGAN)',
+          kodDokumen: 'REV 01',
+          reviewerCols: ['DRAFTER', 'HOD 1 (PRINT)', 'HOD 2 (DWG)'],
+          hasEvidenceTable: false,
+          rows: [
+            { type: 'section', bil: 'A', perkara: 'MAKLUMAT PELAN & BLOK TAJUK' },
+            { type: 'item', bil: 'A8', perkara: 'No. Lot/PT & Butiran Hakmilik', nota: 'Sepadan arahan kerja & hakmilik', bahagianKpi: 'Title block', kritikal: true },
+            { type: 'section', bil: 'B & C', perkara: 'DATUM & SEMPADAN LOT' },
+            { type: 'item', bil: 'B1', perkara: 'Datum / Proyeksi (GDM2000 / Cassini / MRSO)', nota: 'Betul mengikut negeri', bahagianKpi: 'Datum & Lot', kritikal: true },
+            { type: 'item', bil: 'C3', perkara: 'Bearing, Jarak & Luas Lot', nota: 'Ikut Pelan Akui & dalam toleransi', bahagianKpi: 'Datum & Lot', kritikal: true },
+            { type: 'section', bil: 'F', perkara: 'SEMAKAN PENGIRAAN' },
+            { type: 'item', bil: 'F1', perkara: 'Misclosure & Konsistensi Koordinat', nota: 'Dalam had toleransi & sedia 16 ASCII', bahagianKpi: 'Pengiraan', kritikal: true }
+          ]
+        },
+        TITLE: {
+          tabName: 'TITLE',
+          tajukPenuh: 'CHECKLIST KERJA TITLE',
+          kodDokumen: 'REV 01',
+          reviewerCols: ['DRAFTER', 'JUPEM 1', 'DRAFTER 2', 'JUPEM 2'],
+          hasEvidenceTable: false,
+          rows: [
+            { type: 'section', bil: '1.0', perkara: 'DOKUMEN SOKONGAN (FAIL 3 ASCII)' },
+            { type: 'item', bil: '1.1', perkara: 'Surat Pejabat Tanah & Salinan Hakmilik / Notis 5A', nota: 'Wajib', bahagianKpi: 'Dokumen sokongan', kritikal: true },
+            { type: 'section', bil: '2.0', perkara: 'PRECOMP 3 ASCII' },
+            { type: 'item', bil: '2.1', perkara: 'Tikaian & Keluaran Lot Baru / Lama', nota: 'Semakan lengkap', bahagianKpi: 'Precomp', kritikal: false },
+            { type: 'section', bil: '3.0', perkara: '16 ASCII & SIGN PA' },
+            { type: 'item', bil: '3.6', perkara: 'DFT (Differential Field Test) & Datum', nota: 'Wajib & state siap-siap', bahagianKpi: 'Kualiti & Datum', kritikal: true }
+          ]
+        },
+        GPS: {
+          tabName: 'GPS',
+          tajukPenuh: 'CHECKLIST PROSES DATA GPS',
+          kodDokumen: 'REV 01',
+          reviewerCols: ['PEMPROSES', 'HOD'],
+          hasEvidenceTable: true,
+          rows: [
+            { type: 'section', bil: '1.0', perkara: 'PENERIMAAN DATA' },
+            { type: 'item', bil: '1.1', perkara: 'Email data disemak & dimuat turun', nota: 'Tiada data tertinggal', bahagianKpi: 'Penerimaan data', kritikal: false },
+            { type: 'section', bil: '2.0', perkara: 'STN & HEIGHT' },
+            { type: 'item', bil: '2.1', perkara: 'Stakeout STN & Transfer Height TBM', nota: 'Catat nilai di Rekod STN & Height', bahagianKpi: 'STN & Height', kritikal: true },
+            { type: 'section', bil: '3.0 - 5.0', perkara: 'DATA FINAL, BKL & DWG' },
+            { type: 'item', bil: '3.2', perkara: 'Data final dimasukkan ke CDS & BKL okay dikira', nota: 'Bilangan point sama dengan Excel', bahagianKpi: 'Data final', kritikal: true }
+          ]
+        },
+        STATIK: {
+          tabName: 'STATIK',
+          tajukPenuh: 'CHECKLIST PROSES DATA STATIK (GNSS)',
+          kodDokumen: 'REV 01',
+          reviewerCols: ['PEMPROSES', 'HOD'],
+          hasEvidenceTable: true,
+          rows: [
+            { type: 'section', bil: '1.0 - 2.0', perkara: 'PERSEDIAAN & SEMAKAN BM' },
+            { type: 'item', bil: '2.2', perkara: 'BM disemak & Compare BM ke BM dalam had 0.06m', nota: 'Catat nilai di Rekod BM', bahagianKpi: 'Semakan BM', kritikal: true },
+            { type: 'section', bil: '3.0 - 4.0', perkara: 'PEMPROSESAN TBM & PENYERAHAN' },
+            { type: 'item', bil: '3.3', perkara: 'BM yang okay dipilih sebagai Base & TBM diproses', nota: 'Nilai Excel sama dengan report', bahagianKpi: 'Pemprosesan TBM', kritikal: true }
+          ]
+        }
+      };
+
+      const readLS = (k, def) => {
+        try {
+          const v = localStorage.getItem(k);
+          return v ? JSON.parse(v) : def;
+        } catch (e) {
+          return def;
+        }
+      };
+      const writeLS = (k, val) => {
+        try { localStorage.setItem(k, JSON.stringify(val)); } catch (e) {}
+      };
+
+      const mockBackend = {
+        getStaffList() {
+          return readLS(LS_STAFF, STAFF_NAMES.slice());
+        },
+        addStaffName(rawName) {
+          const name = String(rawName || '').trim().toUpperCase();
+          if (!name) throw new Error('Sila masukkan nama staf.');
+          const list = readLS(LS_STAFF, STAFF_NAMES.slice());
+          if (list.indexOf(name) !== -1) throw new Error('Nama "' + name + '" sudah wujud dalam senarai.');
+          list.push(name);
+          writeLS(LS_STAFF, list);
+          return list;
+        },
+        deleteStaffName(rawName) {
+          const target = String(rawName || '').trim().toUpperCase();
+          const list = readLS(LS_STAFF, STAFF_NAMES.slice()).filter(n => n !== target);
+          writeLS(LS_STAFF, list);
+          return list;
+        },
+        getChecklistSchema(tabName) {
+          return FALLBACK_SCHEMAS[tabName] || FALLBACK_SCHEMAS.TOPO;
+        },
+        submitDrafterChecklist(payload) {
+          const list = readLS(LS_REKOD, []);
+          const idSemakan = 'QC-DEMO-' + String(Date.now()).slice(-6);
+          const now = new Date();
+          const tarikhHantar = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+          const targetHod = String(payload.dihantar_kepada || 'HOD 1').toUpperCase();
+          const statusMenunggu = 'MENUNGGU SEMAKAN ' + targetHod;
+
+          let bilL = 0, bilTB = 0, bilD = 0;
+          (payload.items || []).forEach(it => {
+            if (it.drafter_status === 'L') bilL++;
+            else if (it.drafter_status === 'TB') bilTB++;
+            else if (it.drafter_status === 'D') bilD++;
+          });
+
+          list.unshift({
+            idSemakan: idSemakan,
+            id: idSemakan,
+            tarikhHantar: tarikhHantar,
+            tarikh: tarikhHantar,
+            jenis: payload.jenis_borang,
+            noFile: String(payload.no_file || '').toUpperCase(),
+            noSheet: String(payload.no_sheet || '-'),
+            namaPelukis: String(payload.nama_pelukis || '').toUpperCase(),
+            nama: String(payload.nama_pelukis || '').toUpperCase(),
+            tarikhMula: payload.tarikh_mula || '-',
+            tarikhSelesai: payload.tarikh_selesai || '-',
+            pusingan: '-',
+            dihantarKepada: targetHod,
+            status: statusMenunggu,
+            pemeriksa1: '-',
+            pemeriksa2: '-',
+            bilL: bilL,
+            bilG: 0,
+            bilTB: bilTB,
+            bilD: bilD,
+            skor: 0,
+            gagalKritikal: 'TIDAK',
+            ulasan: payload.ulasan_drafter || '',
+            items: payload.items || []
+          });
+          writeLS(LS_REKOD, list);
+          return { status: 'success', idSemakan: idSemakan, targetHod: targetHod, statusMenunggu: statusMenunggu };
+        },
+        getHodQueue() {
+          return readLS(LS_REKOD, []);
+        },
+        deleteChecklistRecord(idSemakan) {
+          const list = readLS(LS_REKOD, []).filter(r => r.idSemakan !== idSemakan);
+          const isu = readLS(LS_ISU, []).filter(u => u.idSemakan !== idSemakan);
+          writeLS(LS_REKOD, list);
+          writeLS(LS_ISU, isu);
+          return { status: 'success', idSemakan: idSemakan };
+        },
+        submitHodReview(payload) {
+          const list = readLS(LS_REKOD, []);
+          const isuList = readLS(LS_ISU, []);
+          const idx = list.findIndex(r => r.idSemakan === payload.idSemakan);
+          if (idx === -1) throw new Error('Rekod tidak dijumpai.');
+
+          let bilL = 0, bilG = 0, bilTB = 0, bilD = 0, gagalKritikal = false;
+          const now = new Date();
+          const tarikhStr = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+          (payload.items || []).forEach(it => {
+            if (payload.peranan_hod === 'HOD 2') it.hod2_status = it.hod_active_status || '';
+            else it.hod1_status = it.hod_active_status || '';
+            const eff = it.hod2_status || it.hod1_status || it.drafter_status || '';
+            if (eff === 'L') bilL++;
+            else if (eff === 'G') { bilG++; if (it.kritikal) gagalKritikal = true; }
+            else if (eff === 'TB') bilTB++;
+            else if (eff === 'D') bilD++;
+
+            if (eff === 'G' || eff === 'D') {
+              isuList.unshift({
+                idIsu: 'ISU-' + Math.floor(100000 + Math.random() * 900000),
+                idSemakan: payload.idSemakan,
+                tarikh: tarikhStr,
+                jenis: payload.jenis_borang,
+                noFile: payload.no_file,
+                noSheet: payload.no_sheet || '-',
+                nama: payload.nama_pelukis,
+                kodItem: it.bil,
+                perkara: it.perkara,
+                bahagianKpi: it.bahagian_kpi,
+                kritikal: it.kritikal ? 'Ya' : 'Tidak',
+                kodStatus: eff,
+                catatan: it.catatan,
+                statusTindakan: 'OPEN'
+              });
+            }
+          });
+
+          const itemDinilai = bilL + bilG;
+          const skorKeseluruhan = itemDinilai > 0 ? Number(((bilL / itemDinilai) * 100).toFixed(2)) : 100;
+          const statusKelulusan = gagalKritikal ? 'RETURNED (GAGAL KRITIKAL)' : (bilG > 0 ? 'RETURNED (PERLU PEMBETULAN)' : 'APPROVED (LULUS)');
+
+          if (payload.peranan_hod === 'HOD 2') list[idx].pemeriksa2 = payload.nama_pemeriksa;
+          else list[idx].pemeriksa1 = payload.nama_pemeriksa;
+
+          Object.assign(list[idx], {
+            bilL, bilG, bilTB, bilD,
+            skor: skorKeseluruhan,
+            gagalKritikal: gagalKritikal ? 'YA' : 'TIDAK',
+            status: statusKelulusan,
+            ulasan: payload.ulasan_keseluruhan || '',
+            items: payload.items || []
+          });
+
+          writeLS(LS_REKOD, list);
+          writeLS(LS_ISU, isuList);
+          return { status: 'success', idSemakan: payload.idSemakan, skorKeseluruhan, statusKelulusan, gagalKritikal, bilG, bilD };
+        },
+        getDashboardData() {
+          return {
+            rekodSemua: readLS(LS_REKOD, []),
+            isuSemua: readLS(LS_ISU, [])
+          };
+        }
+      };
+
+      function createRunner(onSuccess, onFailure) {
+        return new Proxy({}, {
+          get(_, prop) {
+            if (prop === 'withSuccessHandler') {
+              return (fn) => createRunner(fn, onFailure);
+            }
+            if (prop === 'withFailureHandler') {
+              return (fn) => createRunner(onSuccess, fn);
+            }
+            return (...args) => {
+              setTimeout(() => {
+                try {
+                  if (typeof mockBackend[prop] !== 'function') {
+                    throw new Error('Fungsi tidak disokong: ' + String(prop));
+                  }
+                  const res = mockBackend[prop](...args);
+                  if (typeof onSuccess === 'function') onSuccess(res);
+                } catch (err) {
+                  if (typeof onFailure === 'function') onFailure(err);
+                  else console.error(err);
+                }
+              }, 80);
+            };
+          }
+        });
+      }
+
+      window.google = {
+        script: {
+          run: createRunner(null, null)
+        }
+      };
+    })();
+
     function showToast(msg) {
       const t = document.getElementById('toast');
+      if (!t) return;
       t.textContent = msg;
       t.classList.add('on');
       clearTimeout(t._tm);
       t._tm = setTimeout(() => t.classList.remove('on'), 2800);
     }
 
-    function updateClock() {
-      const d = new Date();
-      const dd = String(d.getDate()).padStart(2, '0');
-      const mm = String(d.getMonth() + 1).padStart(2, '0');
-      const yy = d.getFullYear();
-      const hh = String(d.getHours()).padStart(2, '0');
-      const mi = String(d.getMinutes()).padStart(2, '0');
-      document.getElementById('clock').textContent = `${dd}/${mm}/${yy} · ${hh}:${mi}`;
-    }
-
     window.onload = function () {
-      updateClock();
-      setInterval(updateClock, 30000);
       renderStaffDropdowns();
       loadStaffListFromServer();
       loadDrafterChecklist();
@@ -1478,19 +1698,15 @@
     function switchTab(tab) {
       currentView = tab;
       ['drafter', 'hod', 'dashboard'].forEach(t => {
-        document.getElementById('view-' + t).classList.add('hidden');
-        document.getElementById('tab-btn-' + t).classList.remove('on');
+        const viewEl = document.getElementById('view-' + t);
+        const btnEl = document.getElementById('tab-btn-' + t);
+        if (viewEl) viewEl.classList.add('hidden');
+        if (btnEl) btnEl.classList.remove('on');
       });
-      document.getElementById('view-' + tab).classList.remove('hidden');
-      document.getElementById('tab-btn-' + tab).classList.add('on');
-
-      const titles = {
-        drafter: ['Borang Semakan Drafter', 'Jurukur Mahabob · Semakan kendiri & penghantaran ke HOD'],
-        hod: ['Semakan Kelulusan HOD', 'Jurukur Mahabob · Pengesahan semakan HOD 1 / HOD 2 & log isu QC'],
-        dashboard: ['Dashboard Pemantauan QC & KPI', 'Jurukur Mahabob · Analisis prestasi mengikut projek, sheet, dan drafter']
-      };
-      document.getElementById('pgTitle').textContent = titles[tab][0];
-      document.getElementById('pgCrumb').textContent = titles[tab][1];
+      const activeView = document.getElementById('view-' + tab);
+      const activeBtn = document.getElementById('tab-btn-' + tab);
+      if (activeView) activeView.classList.remove('hidden');
+      if (activeBtn) activeBtn.classList.add('on');
 
       if (tab === 'hod') {
         loadHodQueue();
@@ -1535,6 +1751,7 @@
 
     function renderStaffDropdowns() {
       const selNama = document.getElementById('inp-nama');
+      if (!selNama) return;
       const prevNama = selNama.value;
       selNama.innerHTML = '<option value="">-- Pilih Nama --</option>' +
         STAFF_NAMES.map(n => `<option value="${n}">${n}</option>`).join('');
@@ -1557,6 +1774,7 @@
 
     function renderStaffModalList() {
       const box = document.getElementById('staff-modal-list');
+      if (!box) return;
       if (!STAFF_NAMES.length) {
         box.innerHTML = '<div style="padding:16px;text-align:center;color:var(--muted);font-size:12.5px;">Tiada nama dalam senarai. Sila tambah nama di atas.</div>';
         return;
@@ -1625,6 +1843,7 @@
           hodQueueData = list || [];
           const pendingCount = hodQueueData.filter(x => x.status.indexOf('MENUNGGU SEMAKAN') !== -1).length;
           const badge = document.getElementById('hod-pending-badge');
+          if (!badge) return;
           if (pendingCount > 0) {
             badge.textContent = pendingCount;
             badge.classList.remove('hidden');
