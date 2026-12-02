@@ -392,9 +392,9 @@ tr:last-child td{border-bottom:0}
   <nav class="nav" id="nav" aria-label="Navigasi utama">
     <button data-v="home" class="on" title="Dashboard Utama"><i class="fa-solid fa-house"></i><span class="tx">Dashboard Utama</span></button>
 
-    <!-- Main nav (.gh) + sub nav dropdown (.sub). Tambah item baru: letak <button data-v="..."> dalam .inner kumpulan berkenaan. -->
+    <!-- Menu utama boleh buka modul terus atau kembangkan kumpulan yang ada submenu. -->
     <div class="ngrp" data-g="site">
-      <button class="gh" type="button" aria-expanded="false" aria-controls="sub-site" title="HOD Site / Tapak"><i class="fa-solid fa-location-dot"></i><span class="tx">HOD Site / Tapak</span><i class="fa-solid fa-chevron-down chev"></i></button>
+      <button class="gh" type="button" aria-expanded="false" aria-controls="sub-site" title="HOD Site"><i class="fa-solid fa-location-dot"></i><span class="tx">HOD Site</span><i class="fa-solid fa-chevron-down chev"></i></button>
       <div class="sub" id="sub-site"><div><div class="inner">
         <button data-v="app:site" title="Laporan Harian"><span class="tx">Laporan Harian</span></button>
         <button data-v="app:site-status" title="Status Site"><span class="tx">Status Site</span></button>
@@ -405,25 +405,15 @@ tr:last-child td{border-bottom:0}
       <button class="gh" type="button" aria-expanded="false" aria-controls="sub-pelan" title="HOD Pelan"><i class="fa-solid fa-map"></i><span class="tx">HOD Pelan</span><i class="fa-solid fa-chevron-down chev"></i></button>
       <div class="sub" id="sub-pelan"><div><div class="inner">
         <button data-v="app:pelan-status" title="Status Pelan"><span class="tx">Status Pelan</span></button>
-        <button data-v="app:pelan-qc" title="Kualiti Pelan (QC)"><span class="tx">Kualiti Pelan (QC)</span></button>
         <button data-v="app:pelan-checklist" title="Checklist Plan"><span class="tx">Checklist Plan</span></button>
+        <button data-v="app:pelan-qc" title="Kualiti Pelan (QC)"><span class="tx">Kualiti Pelan (QC)</span></button>
       </div></div></div>
     </div>
-    <div class="ngrp" data-g="bim">
-      <button class="gh" type="button" aria-expanded="false" aria-controls="sub-bim" title="HOD BIM"><i class="fa-solid fa-cube"></i><span class="tx">HOD BIM</span><i class="fa-solid fa-chevron-down chev"></i></button>
-      <div class="sub" id="sub-bim"><div><div class="inner">
-        <button data-v="app:bim" title="GEO-BIM Tracker"><span class="tx">GEO-BIM Tracker</span></button>
-      </div></div></div>
-    </div>
-    <div class="ngrp" data-g="hr">
-      <button class="gh" type="button" aria-expanded="false" aria-controls="sub-hr" title="HR &amp; Akaun"><i class="fa-solid fa-users"></i><span class="tx">HR &amp; Akaun</span><i class="fa-solid fa-chevron-down chev"></i></button>
-      <div class="sub" id="sub-hr"><div><div class="inner">
-        <button data-v="ops:hr" title="HOD HR"><span class="tx">HOD HR</span></button>
-        <button data-v="app:akaun" title="HOD Akaun"><span class="tx">HOD Akaun</span></button>
-      </div></div></div>
-    </div>
+    <button data-v="app:bim" title="HOD BIM"><i class="fa-solid fa-cube"></i><span class="tx">HOD BIM</span></button>
+    <button data-v="ops:hr" title="HOD HR"><i class="fa-solid fa-users"></i><span class="tx">HOD HR</span></button>
+    <button data-v="app:akaun" title="HOD Akaun"><i class="fa-solid fa-file-invoice-dollar"></i><span class="tx">HOD Akaun</span></button>
     <div class="ngrp" data-g="alat">
-      <button class="gh" type="button" aria-expanded="false" aria-controls="sub-alat" title="Alat Operasi"><i class="fa-solid fa-screwdriver-wrench"></i><span class="tx">Alat Operasi</span><i class="fa-solid fa-chevron-down chev"></i></button>
+      <button class="gh" type="button" aria-expanded="false" aria-controls="sub-alat" title="Pengurus Operasi"><i class="fa-solid fa-screwdriver-wrench"></i><span class="tx">Pengurus Operasi</span><i class="fa-solid fa-chevron-down chev"></i></button>
       <div class="sub" id="sub-alat"><div><div class="inner">
         <button data-v="tracking" title="Fail Tracking"><span class="tx">Fail Tracking</span></button>
         <button data-v="app:inventory" title="Inventori Peralatan"><span class="tx">Inventori Peralatan</span></button>
@@ -486,12 +476,12 @@ const MODULES={"ops": "modules/ops.html", "tracking": "Fail Tracking/Index.html"
 if(/^jm-app/.test(window.name)){try{parent.postMessage({jmHub:'nested'},'*');}catch(e){}document.body.innerHTML='';return;}
 /* ================= CONFIG ================= */
 const KEYS={ops:'mjt_ops_db',tracking:'survey_tracker_v1',inventory:'jmc_instrument_inventory_v1',quotation:'jmc_quotation_v1',planner:'jm_planner_v1'};
-/* stb_* = HOD BIM (GEO-BIM Tracker). Dulu tak masuk backup, jadi data BIM hilang bila restore. */
+/* stb_* = HOD BIM. Dulu tak masuk backup, jadi data BIM hilang bila restore. */
 const EXTRA_KEYS=['jmc_quotation_lib_v1','mjt_ops_sync','mjt_ops_lang','drafter_projects_data','drafter_drawings_data','geo_local_reports','stb_projects','stb_staff','stb_reports'];
 const BIM_KEYS={proj:'stb_projects',staff:'stb_staff',rpt:'stb_reports'};
 const BIM_DONE='Siap / Selesai';
 const BIM_ST={'Belum Mula':'#94A3B8','On-Site':'#D97706','Processing':'#6366F1','Drafting':'#1D4ED8','Sheet Final':'#EAB308','Siap / Selesai':'#059669'};
-const OPS_TITLES={overview:'Ringkasan Operasi',site:'HOD Site / Tapak',pelan:'HOD Pelan',hr:'HOD HR',akaun:'HOD Akaun',data:'Data & Sync'};
+const OPS_TITLES={overview:'Ringkasan Operasi',site:'HOD Site',pelan:'HOD Pelan',hr:'HOD HR',akaun:'HOD Akaun',data:'Data & Sync'};
 const MOD_TITLES={tracking:['Fail Tracking','Jejak fail dari kutipan data hingga tutup fail'],quotation:['Penjana Sebut Harga','Sebut harga rasmi atas kepala surat'],planner:['Perancangan & Ramalan','Ramal tempoh, krew & kos ikut tarikh akhir']};
 /* Aplikasi dalam folder repo — dimuat terus (iframe src), jadi kemas kini fail dalam folder terus nampak di hub */
 const APPS={
@@ -501,8 +491,8 @@ const APPS={
   'pelan-status':{url:'HOD Pelan/Status Pelan/index.html',t:'Status Pelan',c:'HOD Pelan · Laporan pelukis pelan'},
   'pelan-qc':{url:'HOD Pelan/Kualiti Pelan/index.html',t:'Kualiti Pelan (QC)',c:'HOD Pelan · Semakan QC dari Google Sheets'},
   'pelan-checklist':{url:'HOD Pelan/Checklist Plan/index.html',t:'Checklist Plan',c:'HOD Pelan · Senarai semak digital pelan'},
-  'bim':{url:'HOD BIM/index.html',t:'GEO-BIM Tracker',c:'HOD BIM · Pemodelan & koordinasi'},
-  'akaun':{url:'HOD Akaun/index.html',t:'HOD Akaun',c:'HR & Akaun · Jualan & invois dari Google Sheets'},
+  'bim':{url:'HOD BIM/index.html',t:'HOD BIM',c:'HOD BIM · Pemodelan & koordinasi'},
+  'akaun':{url:'HOD Akaun/index.html',t:'HOD Akaun',c:'HOD Akaun · Jualan & invois dari Google Sheets'},
   'inventory':{url:'Inventori Peralatan/index.html',t:'Inventori Peralatan',c:'Alat operasi · Google Sheets'}
 };
 const appUrl=k=>encodeURI(APPS[k].url);
