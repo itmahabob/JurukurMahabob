@@ -1,4 +1,4 @@
-https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5pPFi3EWvBXIeBQyo6GNXpRmN46HmA/exe<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ms">
 <head>
   <meta charset="UTF-8" />
@@ -65,22 +65,26 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
     .num-t { font-variant-numeric: tabular-nums; }
     .hidden { display: none !important; }
 
-    /* ---------- Bar Pilihan Tab Ringkas (Tanpa Header Duplikat) ---------- */
-    .sub-toolbar {
+    /* ---------- Top Bar Ringkas (Sesuai untuk JMC Main Dashboard) ---------- */
+    .top-bar {
+      flex: none;
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
+      padding: 10px 20px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 12px;
       flex-wrap: wrap;
-      margin-bottom: 14px;
+      z-index: 40;
     }
+
     .seg-nav {
       display: inline-flex;
       background: var(--ind-950);
       padding: 4px;
       border-radius: 11px;
       gap: 4px;
-      box-shadow: var(--sh-sm);
     }
     .seg-btn {
       all: unset;
@@ -116,6 +120,12 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
       padding: 1px 6px;
       border-radius: 999px;
       line-height: 1.35;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
 
     .btn {
@@ -176,7 +186,7 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
       flex: 1;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
-      padding: 16px 20px 48px;
+      padding: 18px 22px 48px;
       scroll-behavior: smooth;
     }
     .wrap {
@@ -451,7 +461,38 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
       margin-top: 12px;
     }
 
-    /* ---------- Interactive Option Buttons (L / G / TB / D) ---------- */
+    /* ---------- Checklist Tick Box (Khusus Drafter) ---------- */
+    .tick-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 34px;
+      height: 34px;
+      border: 2px solid #CBD5E1;
+      border-radius: 9px;
+      background: #fff;
+      color: transparent;
+      font-size: 15px;
+      font-weight: 800;
+      touch-action: manipulation;
+      transition: all .14s ease;
+    }
+    .tick-btn:hover {
+      border-color: var(--ok);
+      background: var(--ok-50);
+    }
+    .tick-btn.checked {
+      background: var(--ok);
+      border-color: var(--ok);
+      color: #fff;
+      box-shadow: 0 2px 6px rgba(5, 150, 105, .28);
+    }
+    .tick-btn .tick-lbl {
+      display: none;
+    }
+
+    /* ---------- Interactive Option Buttons HOD (L / G / TB / D) ---------- */
     .pill-group {
       display: inline-flex;
       align-items: center;
@@ -530,6 +571,7 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
       font-size: 12px;
       padding: 8px 11px;
     }
+    tbody tr.row-ticked td { background: #F4FBF8; }
     tbody tr.row-err td { background: var(--bad-50); }
     tbody tr.row-warn td { background: var(--warn-50); }
     tr:last-child td { border-bottom: 0; }
@@ -664,7 +706,7 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
     }
 
     @media (max-width: 768px) {
-      .sub-toolbar { gap: 8px; }
+      .top-bar { padding: 10px 14px; gap: 10px; }
       .seg-nav {
         width: 100%;
         display: grid;
@@ -675,10 +717,11 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
         font-size: 11.5px;
         gap: 4px;
       }
-      .toolbar-refresh {
-        display: none;
+      .top-actions {
+        width: 100%;
+        justify-content: flex-end;
       }
-      .content-scroll { padding: 12px 12px 40px; }
+      .content-scroll { padding: 14px 12px 40px; }
       .panel { padding: 14px; }
       .fgrid, .fgrid-3, .fgrid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -720,6 +763,10 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
         margin-bottom: 10px;
         box-shadow: var(--sh-sm);
       }
+      .qc-card-table tbody tr.row-ticked {
+        border-color: #A7F3D0;
+        background: #F4FBF8;
+      }
       .qc-card-table tbody tr.row-err {
         border-color: var(--bad);
         background: var(--bad-50);
@@ -735,7 +782,6 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
         background: transparent !important;
       }
 
-      /* Susunan kad pada skrin telefon menggunakan flex order */
       .qc-card-table td.m-bil {
         order: 1;
         display: inline-block !important;
@@ -794,6 +840,18 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
         border-radius: 9px;
         margin: 0;
       }
+      .qc-card-table td.m-actions .tick-btn {
+        width: 100%;
+        height: 42px;
+        font-size: 13px;
+        color: var(--ink2);
+      }
+      .qc-card-table td.m-actions .tick-btn.checked {
+        color: #fff;
+      }
+      .qc-card-table td.m-actions .tick-btn .tick-lbl {
+        display: inline;
+      }
       .qc-card-table td.m-note {
         order: 6;
         width: 100%;
@@ -809,7 +867,7 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
 
     @media print {
       body { overflow: visible; background: #fff; }
-      .sub-toolbar, .no-print, .toast, .modal, .hero .contour { display: none !important; }
+      .top-bar, .no-print, .toast, .modal, .hero .contour { display: none !important; }
       .content-scroll { overflow: visible; padding: 0; }
       .panel { box-shadow: none; border: 1px solid #cbd5e1; break-inside: avoid; }
     }
@@ -817,35 +875,40 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
 </head>
 <body>
 
-  <!-- KAWASAN KANDUNGAN UTAMA (TANPA HEADER DUPLIKAT) -->
+  <!-- BAR NAVIGASI TAB RINGKAS (TANPA DOUBLE HEADER) -->
+  <div class="top-bar no-print">
+    <nav class="seg-nav" aria-label="Menu aliran QC">
+      <button type="button" id="tab-btn-drafter" class="seg-btn on" onclick="switchTab('drafter')">
+        <i class="fa-solid fa-pen-to-square"></i>
+        <span>1. Borang Drafter</span>
+      </button>
+      <button type="button" id="tab-btn-hod" class="seg-btn" onclick="switchTab('hod')">
+        <i class="fa-solid fa-user-check"></i>
+        <span>2. Semakan HOD</span>
+        <span id="hod-pending-badge" class="nav-badge hidden">0</span>
+      </button>
+      <button type="button" id="tab-btn-dashboard" class="seg-btn" onclick="switchTab('dashboard')">
+        <i class="fa-solid fa-chart-line"></i>
+        <span>3. Dashboard KPI</span>
+      </button>
+    </nav>
+
+    <div class="top-actions">
+      <button type="button" class="btn" onclick="refreshCurrentView()">
+        <i class="fa-solid fa-arrows-rotate"></i><span>Refresh</span>
+      </button>
+      <button type="button" class="btn p" onclick="window.print()">
+        <i class="fa-solid fa-print"></i><span>Cetak</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- KAWASAN KANDUNGAN UTAMA -->
   <div class="content-scroll">
     <div class="wrap">
 
-      <!-- BAR PENUKAR PAPARAN RINGKAS -->
-      <div class="sub-toolbar no-print">
-        <nav class="seg-nav" aria-label="Menu aliran QC">
-          <button type="button" id="tab-btn-drafter" class="seg-btn on" onclick="switchTab('drafter')">
-            <i class="fa-solid fa-pen-to-square"></i>
-            <span>1. Borang Drafter</span>
-          </button>
-          <button type="button" id="tab-btn-hod" class="seg-btn" onclick="switchTab('hod')">
-            <i class="fa-solid fa-user-check"></i>
-            <span>2. Semakan HOD</span>
-            <span id="hod-pending-badge" class="nav-badge hidden">0</span>
-          </button>
-          <button type="button" id="tab-btn-dashboard" class="seg-btn" onclick="switchTab('dashboard')">
-            <i class="fa-solid fa-chart-line"></i>
-            <span>3. Dashboard KPI</span>
-          </button>
-        </nav>
-
-        <button type="button" class="btn toolbar-refresh" onclick="refreshCurrentView()" title="Muat semula data">
-          <i class="fa-solid fa-arrows-rotate"></i><span>Segar Semula</span>
-        </button>
-      </div>
-
       <!-- ================================================================= -->
-      <!-- VIEW 1: BORANG DRAFTER                                            -->
+      <!-- VIEW 1: BORANG DRAFTER (CHECKLIST TICK SAHAJA)                    -->
       <!-- ================================================================= -->
       <section id="view-drafter">
         <div id="drafter-success-banner" class="banner-ok hidden no-print">
@@ -873,8 +936,8 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
             <h3>Maklumat Pelan &amp; Penghantaran</h3>
             <span class="src">Drafter / Pemproses</span>
             <div class="sp"></div>
-            <button type="button" class="btn ok no-print" onclick="markAllDrafterL()">
-              <i class="fa-solid fa-check-double"></i> Tanda Semua "L"
+            <button type="button" id="btn-toggle-all-tick" class="btn ok no-print" onclick="toggleAllDrafterTick()">
+              <i class="fa-solid fa-check-double"></i> Tanda Semua (✓)
             </button>
           </div>
 
@@ -935,11 +998,9 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
         <div class="panel">
           <div class="ph">
             <h3>Senarai Item Semakan</h3>
-            <span class="chip ok">L = Lulus</span>
-            <span class="chip mute">TB = Tidak Berkenaan</span>
-            <span class="chip warn">D = Isu Data Lapangan</span>
+            <span class="chip ok" id="drafter-tick-counter">Ditanda: 0 / 0</span>
             <div class="sp"></div>
-            <span style="font-size:11.5px;color:var(--muted);">* Kod <b>G (Gagal)</b> khusus untuk HOD sahaja</span>
+            <span style="font-size:11.5px;color:var(--muted);">* Tick item yang telah disemak (tidak wajib tick semua)</span>
           </div>
 
           <div id="drafter-loading" style="text-align:center;padding:32px;color:var(--muted);font-weight:600;">
@@ -952,16 +1013,16 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
                 <col style="width:54px;" />
                 <col />
                 <col style="width:82px;" />
-                <col style="width:142px;" />
-                <col style="width:265px;" />
+                <col style="width:110px;" />
+                <col style="width:270px;" />
               </colgroup>
               <thead>
                 <tr>
                   <th class="tc">Bil.</th>
                   <th>Perkara Semakan</th>
                   <th class="tc">Kritikal</th>
-                  <th class="tc">Semakan Drafter</th>
-                  <th>Catatan Drafter (Wajib jika D)</th>
+                  <th class="tc">Semakan</th>
+                  <th>Catatan Drafter (Pilihan)</th>
                 </tr>
               </thead>
               <tbody id="drafter-tbody"></tbody>
@@ -1372,316 +1433,19 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
     let rawDashboardData = { rekodSemua: [], isuSemua: [] };
     let lastSentSummary = '';
 
-    // =========================================================================
-    // LAPISAN KESERASIAN PREVIEW / SANDBOX (ELAK RALAT "google is not defined")
-    // Apabila dijalankan dalam Google Apps Script sebenar, google.script.run
-    // asal akan digunakan secara automatik.
-    // =========================================================================
-    (function ensureGasBridge() {
-      if (typeof window.google !== 'undefined' && window.google.script && window.google.script.run) {
-        return;
+    // Keserasian jika dibuka luar Apps Script
+    function runServer(fnName, args, onSuccess, onFailure) {
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        let runner = google.script.run.withSuccessHandler(onSuccess || function () {});
+        if (onFailure) runner = runner.withFailureHandler(onFailure);
+        runner[fnName].apply(runner, args || []);
+      } else {
+        if (onFailure) onFailure(new Error('Sambungan Google Apps Script tidak aktif. Buka melalui URL WebApp /exec.'));
       }
-
-      const LS_STAFF = 'jmc_qc_preview_staff_v1';
-      const LS_REKOD = 'jmc_qc_preview_rekod_v1';
-      const LS_ISU = 'jmc_qc_preview_isu_v1';
-
-      const FALLBACK_SCHEMAS = {
-        TOPO: {
-          tabName: 'TOPO',
-          tajukPenuh: 'CHECKLIST PELAN TOPOGRAFI',
-          kodDokumen: 'REV 02',
-          reviewerCols: ['DRAFTER', 'HOD 1', 'HOD 2'],
-          hasEvidenceTable: false,
-          rows: [
-            { type: 'section', bil: '1.0', perkara: 'DATUM' },
-            { type: 'item', bil: '1.1', perkara: 'Northing, Easting (X,Y)', nota: 'Nyatakan BKL-BKL yang terlibat di Catatan', bahagianKpi: 'Datum & koordinat', kritikal: true },
-            { type: 'item', bil: '1.2', perkara: 'Heighting (Z)', nota: 'Nyatakan pemilihan BM dan TBM di Catatan', bahagianKpi: 'Datum & koordinat', kritikal: true },
-            { type: 'section', bil: '2.0', perkara: 'MAKLUMAT' },
-            { type: 'item', bil: '2.1', perkara: 'Maklumat TBM', nota: 'Nama, No. File, N/E, Height', bahagianKpi: 'Maklumat ukur', kritikal: true },
-            { type: 'item', bil: '2.2', perkara: 'Maklumat Stesen GPS', nota: 'Nama, N/E', bahagianKpi: 'Maklumat ukur', kritikal: true },
-            { type: 'item', bil: '2.3', perkara: 'Ketinggian', nota: 'Tapis Ketinggian yang Bertindih', bahagianKpi: 'Maklumat ukur', kritikal: true },
-            { type: 'item', bil: '2.4', perkara: 'Paras Air', nota: 'Masa, Tarikh, Paras Air', bahagianKpi: 'Maklumat ukur', kritikal: true },
-            { type: 'item', bil: '2.5', perkara: 'Ikatan Stesen GPS - TBM - RM - BKL', nota: 'Garisan Dashed, Bearing & Distance', bahagianKpi: 'Maklumat ukur', kritikal: true },
-            { type: 'section', bil: '3.0', perkara: 'PERSEMBAHAN PELAN UKUR' },
-            { type: 'item', bil: '3.1', perkara: 'Skala & Format Tulisan', nota: 'Standard, Simplex.SHX, 1.8 x Skala', bahagianKpi: 'Persembahan A', kritikal: false },
-            { type: 'item', bil: '3.11', perkara: 'Lot NDCDB Terkini, No. Lot & No. PA', nota: 'Lot-lot disekitar', bahagianKpi: 'Persembahan B', kritikal: false },
-            { type: 'item', bil: '3.26', perkara: 'Contour & Nilai Height Contour', nota: 'Generate dan Gunakan Spline', bahagianKpi: 'Persembahan C', kritikal: false },
-            { type: 'section', bil: '4.0', perkara: 'TITLEBLOCK' },
-            { type: 'item', bil: '4.1', perkara: 'Nama Firma, Nama LSr & Cop LJT', nota: 'Lengkap & bertandatangan', bahagianKpi: 'Title block', kritikal: false },
-            { type: 'item', bil: '4.5', perkara: 'Tajuk Projek, Tajuk Pelan & No. Pelan', nota: 'Mengikut turutan', bahagianKpi: 'Title block', kritikal: false }
-          ]
-        },
-        UMAP: {
-          tabName: 'UMAP',
-          tajukPenuh: 'CHECKLIST PELAN UTILITI (UMAP)',
-          kodDokumen: 'REV 01',
-          reviewerCols: ['DRAFTER', 'HOD 1', 'HOD 2'],
-          hasEvidenceTable: false,
-          rows: [
-            { type: 'section', bil: '1.0', perkara: 'DATUM & MAKLUMAT DATUM' },
-            { type: 'item', bil: '1.1', perkara: 'Northing, Easting (X,Y)', nota: 'Nyatakan BKL-BKL yang terlibat di Catatan', bahagianKpi: 'Datum', kritikal: true },
-            { type: 'item', bil: '2.1', perkara: 'Maklumat RM & Stesen GPS', nota: 'Nama, No. File, N/E', bahagianKpi: 'Datum', kritikal: true },
-            { type: 'section', bil: '3.0', perkara: 'UTILITI & PERSEMBAHAN' },
-            { type: 'item', bil: '2.6a', perkara: 'Linetype & Label bagi Utiliti', nota: '11kV, 33kV, 150mm MS Water Pipe, Undetectable', bahagianKpi: 'Utiliti', kritikal: true },
-            { type: 'item', bil: '2.7', perkara: 'Jenis Manhole dan Keadaan', nota: 'MHW, MHX CANNOT BE OPENED, dll', bahagianKpi: 'Utiliti', kritikal: false },
-            { type: 'section', bil: '4.0', perkara: 'TITLEBLOCK' },
-            { type: 'item', bil: '4.1', perkara: 'Blok Tajuk, Cop LJT Umap & Nama LSr', nota: 'Lengkap mengikut piawaian', bahagianKpi: 'Title block', kritikal: false }
-          ]
-        },
-        PRECOMP: {
-          tabName: 'PRECOMP',
-          tajukPenuh: 'CHECKLIST PRECOMP (PELAN PRA-HITUNGAN)',
-          kodDokumen: 'REV 01',
-          reviewerCols: ['DRAFTER', 'HOD 1 (PRINT)', 'HOD 2 (DWG)'],
-          hasEvidenceTable: false,
-          rows: [
-            { type: 'section', bil: 'A', perkara: 'MAKLUMAT PELAN & BLOK TAJUK' },
-            { type: 'item', bil: 'A8', perkara: 'No. Lot/PT & Butiran Hakmilik', nota: 'Sepadan arahan kerja & hakmilik', bahagianKpi: 'Title block', kritikal: true },
-            { type: 'section', bil: 'B & C', perkara: 'DATUM & SEMPADAN LOT' },
-            { type: 'item', bil: 'B1', perkara: 'Datum / Proyeksi (GDM2000 / Cassini / MRSO)', nota: 'Betul mengikut negeri', bahagianKpi: 'Datum & Lot', kritikal: true },
-            { type: 'item', bil: 'C3', perkara: 'Bearing, Jarak & Luas Lot', nota: 'Ikut Pelan Akui & dalam toleransi', bahagianKpi: 'Datum & Lot', kritikal: true },
-            { type: 'section', bil: 'F', perkara: 'SEMAKAN PENGIRAAN' },
-            { type: 'item', bil: 'F1', perkara: 'Misclosure & Konsistensi Koordinat', nota: 'Dalam had toleransi & sedia 16 ASCII', bahagianKpi: 'Pengiraan', kritikal: true }
-          ]
-        },
-        TITLE: {
-          tabName: 'TITLE',
-          tajukPenuh: 'CHECKLIST KERJA TITLE',
-          kodDokumen: 'REV 01',
-          reviewerCols: ['DRAFTER', 'JUPEM 1', 'DRAFTER 2', 'JUPEM 2'],
-          hasEvidenceTable: false,
-          rows: [
-            { type: 'section', bil: '1.0', perkara: 'DOKUMEN SOKONGAN (FAIL 3 ASCII)' },
-            { type: 'item', bil: '1.1', perkara: 'Surat Pejabat Tanah & Salinan Hakmilik / Notis 5A', nota: 'Wajib', bahagianKpi: 'Dokumen sokongan', kritikal: true },
-            { type: 'section', bil: '2.0', perkara: 'PRECOMP 3 ASCII' },
-            { type: 'item', bil: '2.1', perkara: 'Tikaian & Keluaran Lot Baru / Lama', nota: 'Semakan lengkap', bahagianKpi: 'Precomp', kritikal: false },
-            { type: 'section', bil: '3.0', perkara: '16 ASCII & SIGN PA' },
-            { type: 'item', bil: '3.6', perkara: 'DFT (Differential Field Test) & Datum', nota: 'Wajib & state siap-siap', bahagianKpi: 'Kualiti & Datum', kritikal: true }
-          ]
-        },
-        GPS: {
-          tabName: 'GPS',
-          tajukPenuh: 'CHECKLIST PROSES DATA GPS',
-          kodDokumen: 'REV 01',
-          reviewerCols: ['PEMPROSES', 'HOD'],
-          hasEvidenceTable: true,
-          rows: [
-            { type: 'section', bil: '1.0', perkara: 'PENERIMAAN DATA' },
-            { type: 'item', bil: '1.1', perkara: 'Email data disemak & dimuat turun', nota: 'Tiada data tertinggal', bahagianKpi: 'Penerimaan data', kritikal: false },
-            { type: 'section', bil: '2.0', perkara: 'STN & HEIGHT' },
-            { type: 'item', bil: '2.1', perkara: 'Stakeout STN & Transfer Height TBM', nota: 'Catat nilai di Rekod STN & Height', bahagianKpi: 'STN & Height', kritikal: true },
-            { type: 'section', bil: '3.0 - 5.0', perkara: 'DATA FINAL, BKL & DWG' },
-            { type: 'item', bil: '3.2', perkara: 'Data final dimasukkan ke CDS & BKL okay dikira', nota: 'Bilangan point sama dengan Excel', bahagianKpi: 'Data final', kritikal: true }
-          ]
-        },
-        STATIK: {
-          tabName: 'STATIK',
-          tajukPenuh: 'CHECKLIST PROSES DATA STATIK (GNSS)',
-          kodDokumen: 'REV 01',
-          reviewerCols: ['PEMPROSES', 'HOD'],
-          hasEvidenceTable: true,
-          rows: [
-            { type: 'section', bil: '1.0 - 2.0', perkara: 'PERSEDIAAN & SEMAKAN BM' },
-            { type: 'item', bil: '2.2', perkara: 'BM disemak & Compare BM ke BM dalam had 0.06m', nota: 'Catat nilai di Rekod BM', bahagianKpi: 'Semakan BM', kritikal: true },
-            { type: 'section', bil: '3.0 - 4.0', perkara: 'PEMPROSESAN TBM & PENYERAHAN' },
-            { type: 'item', bil: '3.3', perkara: 'BM yang okay dipilih sebagai Base & TBM diproses', nota: 'Nilai Excel sama dengan report', bahagianKpi: 'Pemprosesan TBM', kritikal: true }
-          ]
-        }
-      };
-
-      const readLS = (k, def) => {
-        try {
-          const v = localStorage.getItem(k);
-          return v ? JSON.parse(v) : def;
-        } catch (e) {
-          return def;
-        }
-      };
-      const writeLS = (k, val) => {
-        try { localStorage.setItem(k, JSON.stringify(val)); } catch (e) {}
-      };
-
-      const mockBackend = {
-        getStaffList() {
-          return readLS(LS_STAFF, STAFF_NAMES.slice());
-        },
-        addStaffName(rawName) {
-          const name = String(rawName || '').trim().toUpperCase();
-          if (!name) throw new Error('Sila masukkan nama staf.');
-          const list = readLS(LS_STAFF, STAFF_NAMES.slice());
-          if (list.indexOf(name) !== -1) throw new Error('Nama "' + name + '" sudah wujud dalam senarai.');
-          list.push(name);
-          writeLS(LS_STAFF, list);
-          return list;
-        },
-        deleteStaffName(rawName) {
-          const target = String(rawName || '').trim().toUpperCase();
-          const list = readLS(LS_STAFF, STAFF_NAMES.slice()).filter(n => n !== target);
-          writeLS(LS_STAFF, list);
-          return list;
-        },
-        getChecklistSchema(tabName) {
-          return FALLBACK_SCHEMAS[tabName] || FALLBACK_SCHEMAS.TOPO;
-        },
-        submitDrafterChecklist(payload) {
-          const list = readLS(LS_REKOD, []);
-          const idSemakan = 'QC-DEMO-' + String(Date.now()).slice(-6);
-          const now = new Date();
-          const tarikhHantar = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-          const targetHod = String(payload.dihantar_kepada || 'HOD 1').toUpperCase();
-          const statusMenunggu = 'MENUNGGU SEMAKAN ' + targetHod;
-
-          let bilL = 0, bilTB = 0, bilD = 0;
-          (payload.items || []).forEach(it => {
-            if (it.drafter_status === 'L') bilL++;
-            else if (it.drafter_status === 'TB') bilTB++;
-            else if (it.drafter_status === 'D') bilD++;
-          });
-
-          list.unshift({
-            idSemakan: idSemakan,
-            id: idSemakan,
-            tarikhHantar: tarikhHantar,
-            tarikh: tarikhHantar,
-            jenis: payload.jenis_borang,
-            noFile: String(payload.no_file || '').toUpperCase(),
-            noSheet: String(payload.no_sheet || '-'),
-            namaPelukis: String(payload.nama_pelukis || '').toUpperCase(),
-            nama: String(payload.nama_pelukis || '').toUpperCase(),
-            tarikhMula: payload.tarikh_mula || '-',
-            tarikhSelesai: payload.tarikh_selesai || '-',
-            pusingan: '-',
-            dihantarKepada: targetHod,
-            status: statusMenunggu,
-            pemeriksa1: '-',
-            pemeriksa2: '-',
-            bilL: bilL,
-            bilG: 0,
-            bilTB: bilTB,
-            bilD: bilD,
-            skor: 0,
-            gagalKritikal: 'TIDAK',
-            ulasan: payload.ulasan_drafter || '',
-            items: payload.items || []
-          });
-          writeLS(LS_REKOD, list);
-          return { status: 'success', idSemakan: idSemakan, targetHod: targetHod, statusMenunggu: statusMenunggu };
-        },
-        getHodQueue() {
-          return readLS(LS_REKOD, []);
-        },
-        deleteChecklistRecord(idSemakan) {
-          const list = readLS(LS_REKOD, []).filter(r => r.idSemakan !== idSemakan);
-          const isu = readLS(LS_ISU, []).filter(u => u.idSemakan !== idSemakan);
-          writeLS(LS_REKOD, list);
-          writeLS(LS_ISU, isu);
-          return { status: 'success', idSemakan: idSemakan };
-        },
-        submitHodReview(payload) {
-          const list = readLS(LS_REKOD, []);
-          const isuList = readLS(LS_ISU, []);
-          const idx = list.findIndex(r => r.idSemakan === payload.idSemakan);
-          if (idx === -1) throw new Error('Rekod tidak dijumpai.');
-
-          let bilL = 0, bilG = 0, bilTB = 0, bilD = 0, gagalKritikal = false;
-          const now = new Date();
-          const tarikhStr = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-
-          (payload.items || []).forEach(it => {
-            if (payload.peranan_hod === 'HOD 2') it.hod2_status = it.hod_active_status || '';
-            else it.hod1_status = it.hod_active_status || '';
-            const eff = it.hod2_status || it.hod1_status || it.drafter_status || '';
-            if (eff === 'L') bilL++;
-            else if (eff === 'G') { bilG++; if (it.kritikal) gagalKritikal = true; }
-            else if (eff === 'TB') bilTB++;
-            else if (eff === 'D') bilD++;
-
-            if (eff === 'G' || eff === 'D') {
-              isuList.unshift({
-                idIsu: 'ISU-' + Math.floor(100000 + Math.random() * 900000),
-                idSemakan: payload.idSemakan,
-                tarikh: tarikhStr,
-                jenis: payload.jenis_borang,
-                noFile: payload.no_file,
-                noSheet: payload.no_sheet || '-',
-                nama: payload.nama_pelukis,
-                kodItem: it.bil,
-                perkara: it.perkara,
-                bahagianKpi: it.bahagian_kpi,
-                kritikal: it.kritikal ? 'Ya' : 'Tidak',
-                kodStatus: eff,
-                catatan: it.catatan,
-                statusTindakan: 'OPEN'
-              });
-            }
-          });
-
-          const itemDinilai = bilL + bilG;
-          const skorKeseluruhan = itemDinilai > 0 ? Number(((bilL / itemDinilai) * 100).toFixed(2)) : 100;
-          const statusKelulusan = gagalKritikal ? 'RETURNED (GAGAL KRITIKAL)' : (bilG > 0 ? 'RETURNED (PERLU PEMBETULAN)' : 'APPROVED (LULUS)');
-
-          if (payload.peranan_hod === 'HOD 2') list[idx].pemeriksa2 = payload.nama_pemeriksa;
-          else list[idx].pemeriksa1 = payload.nama_pemeriksa;
-
-          Object.assign(list[idx], {
-            bilL, bilG, bilTB, bilD,
-            skor: skorKeseluruhan,
-            gagalKritikal: gagalKritikal ? 'YA' : 'TIDAK',
-            status: statusKelulusan,
-            ulasan: payload.ulasan_keseluruhan || '',
-            items: payload.items || []
-          });
-
-          writeLS(LS_REKOD, list);
-          writeLS(LS_ISU, isuList);
-          return { status: 'success', idSemakan: payload.idSemakan, skorKeseluruhan, statusKelulusan, gagalKritikal, bilG, bilD };
-        },
-        getDashboardData() {
-          return {
-            rekodSemua: readLS(LS_REKOD, []),
-            isuSemua: readLS(LS_ISU, [])
-          };
-        }
-      };
-
-      function createRunner(onSuccess, onFailure) {
-        return new Proxy({}, {
-          get(_, prop) {
-            if (prop === 'withSuccessHandler') {
-              return (fn) => createRunner(fn, onFailure);
-            }
-            if (prop === 'withFailureHandler') {
-              return (fn) => createRunner(onSuccess, fn);
-            }
-            return (...args) => {
-              setTimeout(() => {
-                try {
-                  if (typeof mockBackend[prop] !== 'function') {
-                    throw new Error('Fungsi tidak disokong: ' + String(prop));
-                  }
-                  const res = mockBackend[prop](...args);
-                  if (typeof onSuccess === 'function') onSuccess(res);
-                } catch (err) {
-                  if (typeof onFailure === 'function') onFailure(err);
-                  else console.error(err);
-                }
-              }, 80);
-            };
-          }
-        });
-      }
-
-      window.google = {
-        script: {
-          run: createRunner(null, null)
-        }
-      };
-    })();
+    }
 
     function showToast(msg) {
       const t = document.getElementById('toast');
-      if (!t) return;
       t.textContent = msg;
       t.classList.add('on');
       clearTimeout(t._tm);
@@ -1698,15 +1462,11 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
     function switchTab(tab) {
       currentView = tab;
       ['drafter', 'hod', 'dashboard'].forEach(t => {
-        const viewEl = document.getElementById('view-' + t);
-        const btnEl = document.getElementById('tab-btn-' + t);
-        if (viewEl) viewEl.classList.add('hidden');
-        if (btnEl) btnEl.classList.remove('on');
+        document.getElementById('view-' + t).classList.add('hidden');
+        document.getElementById('tab-btn-' + t).classList.remove('on');
       });
-      const activeView = document.getElementById('view-' + tab);
-      const activeBtn = document.getElementById('tab-btn-' + tab);
-      if (activeView) activeView.classList.remove('hidden');
-      if (activeBtn) activeBtn.classList.add('on');
+      document.getElementById('view-' + tab).classList.remove('hidden');
+      document.getElementById('tab-btn-' + tab).classList.add('on');
 
       if (tab === 'hod') {
         loadHodQueue();
@@ -1738,20 +1498,17 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
     // PENGURUSAN SENARAI NAMA STAF (TAMBAH & DELETE)
     // =========================================================================
     function loadStaffListFromServer() {
-      google.script.run
-        .withSuccessHandler(list => {
-          if (Array.isArray(list)) {
-            STAFF_NAMES = list;
-            renderStaffDropdowns();
-            renderStaffModalList();
-          }
-        })
-        .getStaffList();
+      runServer('getStaffList', [], list => {
+        if (Array.isArray(list)) {
+          STAFF_NAMES = list;
+          renderStaffDropdowns();
+          renderStaffModalList();
+        }
+      });
     }
 
     function renderStaffDropdowns() {
       const selNama = document.getElementById('inp-nama');
-      if (!selNama) return;
       const prevNama = selNama.value;
       selNama.innerHTML = '<option value="">-- Pilih Nama --</option>' +
         STAFF_NAMES.map(n => `<option value="${n}">${n}</option>`).join('');
@@ -1774,7 +1531,6 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
 
     function renderStaffModalList() {
       const box = document.getElementById('staff-modal-list');
-      if (!box) return;
       if (!STAFF_NAMES.length) {
         box.innerHTML = '<div style="padding:16px;text-align:center;color:var(--muted);font-size:12.5px;">Tiada nama dalam senarai. Sila tambah nama di atas.</div>';
         return;
@@ -1800,8 +1556,8 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
       btn.disabled = true;
       btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
 
-      google.script.run
-        .withSuccessHandler(updatedList => {
+      runServer('addStaffName', [name],
+        updatedList => {
           btn.disabled = false;
           btn.innerHTML = '<i class="fa-solid fa-plus"></i> Tambah';
           inp.value = '';
@@ -1810,13 +1566,13 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
           document.getElementById('inp-nama').value = name;
           renderStaffModalList();
           showToast('Nama "' + name + '" berjaya ditambah');
-        })
-        .withFailureHandler(err => {
+        },
+        err => {
           btn.disabled = false;
           btn.innerHTML = '<i class="fa-solid fa-plus"></i> Tambah';
           alert('Ralat: ' + err.message);
-        })
-        .addStaffName(name);
+        }
+      );
     }
 
     function removeStaffAt(idx) {
@@ -1824,46 +1580,43 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
       if (!name) return;
       if (!confirm('Padam nama "' + name + '" daripada senarai dropdown?')) return;
 
-      google.script.run
-        .withSuccessHandler(updatedList => {
+      runServer('deleteStaffName', [name],
+        updatedList => {
           STAFF_NAMES = updatedList;
           renderStaffDropdowns();
           renderStaffModalList();
           showToast('Nama "' + name + '" telah dipadam');
-        })
-        .withFailureHandler(err => {
+        },
+        err => {
           alert('Ralat memadam nama: ' + err.message);
-        })
-        .deleteStaffName(name);
+        }
+      );
     }
 
     function refreshHodPendingBadge() {
-      google.script.run
-        .withSuccessHandler(list => {
-          hodQueueData = list || [];
-          const pendingCount = hodQueueData.filter(x => x.status.indexOf('MENUNGGU SEMAKAN') !== -1).length;
-          const badge = document.getElementById('hod-pending-badge');
-          if (!badge) return;
-          if (pendingCount > 0) {
-            badge.textContent = pendingCount;
-            badge.classList.remove('hidden');
-          } else {
-            badge.classList.add('hidden');
-          }
-        })
-        .getHodQueue();
+      runServer('getHodQueue', [], list => {
+        hodQueueData = list || [];
+        const pendingCount = hodQueueData.filter(x => x.status.indexOf('MENUNGGU SEMAKAN') !== -1).length;
+        const badge = document.getElementById('hod-pending-badge');
+        if (pendingCount > 0) {
+          badge.textContent = pendingCount;
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      });
     }
 
     // =========================================================================
-    // LOGIK VIEW 1: BORANG DRAFTER
+    // LOGIK VIEW 1: BORANG DRAFTER (CHECKLIST TICK SAHAJA)
     // =========================================================================
     function loadDrafterChecklist() {
       const jenis = document.getElementById('inp-jenis').value;
       document.getElementById('drafter-loading').classList.remove('hidden');
       document.getElementById('drafter-table-wrap').classList.add('hidden');
 
-      google.script.run
-        .withSuccessHandler(schema => {
+      runServer('getChecklistSchema', [jenis],
+        schema => {
           drafterSchema = schema;
           drafterItemsState = schema.rows.map(r => ({
             type: r.type,
@@ -1878,11 +1631,25 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
             catatan: ''
           }));
           renderDrafterTable();
-        })
-        .withFailureHandler(err => {
-          alert('Ralat memuatkan checklist: ' + err.message);
-        })
-        .getChecklistSchema(jenis);
+        },
+        err => {
+          document.getElementById('drafter-loading').innerHTML =
+            '<span style="color:var(--bad);">Ralat memuatkan checklist: ' + err.message + '</span>';
+        }
+      );
+    }
+
+    function updateDrafterTickCounter() {
+      const items = drafterItemsState.filter(r => r.type === 'item');
+      const ticked = items.filter(r => r.drafter_status === '✓').length;
+      document.getElementById('drafter-tick-counter').textContent = `Ditanda: ${ticked} / ${items.length}`;
+
+      const toggleBtn = document.getElementById('btn-toggle-all-tick');
+      if (items.length > 0 && ticked === items.length) {
+        toggleBtn.innerHTML = '<i class="fa-regular fa-square"></i> Kosongkan Semua';
+      } else {
+        toggleBtn.innerHTML = '<i class="fa-solid fa-check-double"></i> Tanda Semua (✓)';
+      }
     }
 
     function renderDrafterTable() {
@@ -1898,15 +1665,8 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
           tr.className = 'sec-row';
           tr.innerHTML = `<td class="tc">${row.bil}</td><td colspan="4">${row.perkara}</td>`;
         } else {
-          const st = row.drafter_status;
-          const isD = (st === 'D');
-          const missingDNote = isD && (!row.catatan || row.catatan.trim() === '');
-          if (missingDNote) tr.className = 'row-warn';
-
-          const optsHtml = ['L', 'TB', 'D'].map(code => {
-            const activeCls = st === code ? `active-${code}` : '';
-            return `<button type="button" onclick="setDrafterItemStatus(${idx}, '${code}')" class="pill-btn ${activeCls}">${code}</button>`;
-          }).join('');
+          const isTicked = (row.drafter_status === '✓');
+          if (isTicked) tr.className = 'row-ticked';
 
           tr.innerHTML = `
             <td class="tc num-t m-bil" style="font-weight:700;">${row.bil}</td>
@@ -1915,19 +1675,24 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
               ${row.nota ? `<div style="font-size:11.5px;color:var(--muted);">(${row.nota})</div>` : ''}
             </td>
             <td class="tc m-krit ${row.kritikal ? '' : 'is-empty'}">${row.kritikal ? '<span class="chip bad">Kritikal</span>' : '<span style="color:var(--muted);">–</span>'}</td>
-            <td class="tc m-actions" style="white-space:nowrap;">
-              <div class="pill-group">${optsHtml}</div>
+            <td class="tc m-actions">
+              <button type="button" onclick="toggleDrafterTick(${idx})" class="tick-btn ${isTicked ? 'checked' : ''}" aria-pressed="${isTicked}" title="${isTicked ? 'Ditanda' : 'Klik untuk tanda'}">
+                <i class="fa-solid fa-check"></i>
+                <span class="tick-lbl">${isTicked ? 'Telah Disemak' : 'Tandakan Semakan'}</span>
+              </button>
             </td>
             <td class="m-note">
-              <input type="text" class="ctrl" style="padding:6px 10px;font-size:12.5px;${missingDNote ? 'border-color:var(--warn);' : ''}"
+              <input type="text" class="ctrl" style="padding:6px 10px;font-size:12.5px;"
                 value="${(row.catatan || '').replace(/"/g, '&quot;')}"
                 oninput="drafterItemsState[${idx}].catatan = this.value"
-                placeholder="${isD ? 'WAJIB ISI CATATAN ISU LAPANGAN...' : 'Catatan (jika ada)'}" />
+                placeholder="Catatan (jika ada)" />
             </td>
           `;
         }
         tbody.appendChild(tr);
       });
+
+      updateDrafterTickCounter();
 
       const evWrap = document.getElementById('drafter-evidence-wrap');
       if (drafterSchema && drafterSchema.hasEvidenceTable) {
@@ -1954,18 +1719,21 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
       }
     }
 
-    function setDrafterItemStatus(idx, code) {
-      const current = drafterItemsState[idx].drafter_status;
-      drafterItemsState[idx].drafter_status = (current === code) ? '' : code;
+    function toggleDrafterTick(idx) {
+      const isTicked = (drafterItemsState[idx].drafter_status === '✓');
+      drafterItemsState[idx].drafter_status = isTicked ? '' : '✓';
       renderDrafterTable();
     }
 
-    function markAllDrafterL() {
+    function toggleAllDrafterTick() {
+      const items = drafterItemsState.filter(r => r.type === 'item');
+      const allTicked = items.length > 0 && items.every(r => r.drafter_status === '✓');
+      const nextVal = allTicked ? '' : '✓';
       drafterItemsState.forEach(r => {
-        if (r.type === 'item') r.drafter_status = 'L';
+        if (r.type === 'item') r.drafter_status = nextVal;
       });
       renderDrafterTable();
-      showToast('Semua item ditanda L');
+      showToast(nextVal ? 'Semua item ditanda (✓)' : 'Semua tandaan dikosongkan');
     }
 
     function submitToHod() {
@@ -1983,12 +1751,6 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
       if (!nama) { alert('Sila pilih Nama Pelukis / Pemproses.'); return; }
 
       const itemsOnly = drafterItemsState.filter(r => r.type === 'item');
-      const missingD = itemsOnly.find(it => it.drafter_status === 'D' && (!it.catatan || it.catatan.trim() === ''));
-      if (missingD) {
-        renderDrafterTable();
-        alert(`Item ${missingD.bil} bertanda D (Isu Data Lapangan) wajib mempunyai Catatan sebelum dihantar.`);
-        return;
-      }
 
       const bukti = [];
       if (jenis === 'GPS' && document.getElementById('ev-gps-stn')) {
@@ -2021,8 +1783,8 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
         rekod_bukti: bukti
       };
 
-      google.script.run
-        .withSuccessHandler(res => {
+      runServer('submitDrafterChecklist', [payload],
+        res => {
           btn.disabled = false;
           btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Hantar Checklist ke HOD';
 
@@ -2037,13 +1799,13 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
           lastSentSummary = `Salam ${res.targetHod}, mohon semakan QC:\n*${kodPelan}*\n• Drafter: ${nama}\n• ID Rekod: ${res.idSemakan}\nSila buka sistem Smart QC -> 2. Semakan HOD.`;
           refreshHodPendingBadge();
           showToast('Checklist ' + kodPelan + ' berjaya dihantar ke ' + res.targetHod);
-        })
-        .withFailureHandler(err => {
+        },
+        err => {
           btn.disabled = false;
           btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Hantar Checklist ke HOD';
           alert('Ralat Penghantaran: ' + err.message);
-        })
-        .submitDrafterChecklist(payload);
+        }
+      );
     }
 
     function copyWhatsAppNotice() {
@@ -2058,8 +1820,8 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
     // =========================================================================
     function loadHodQueue() {
       document.getElementById('hod-queue-loading').classList.remove('hidden');
-      google.script.run
-        .withSuccessHandler(list => {
+      runServer('getHodQueue', [],
+        list => {
           document.getElementById('hod-queue-loading').classList.add('hidden');
           hodQueueData = list || [];
           renderHodQueueTable();
@@ -2072,12 +1834,12 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
           } else {
             badge.classList.add('hidden');
           }
-        })
-        .withFailureHandler(err => {
+        },
+        err => {
           document.getElementById('hod-queue-loading').classList.add('hidden');
           alert('Ralat memuatkan senarai HOD: ' + err.message);
-        })
-        .getHodQueue();
+        }
+      );
     }
 
     function renderHodQueueTable() {
@@ -2152,15 +1914,15 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
         return;
       }
 
-      google.script.run
-        .withSuccessHandler(() => {
+      runServer('deleteChecklistRecord', [idSemakan],
+        () => {
           showToast('Rekod berjaya dipadam');
           loadHodQueue();
-        })
-        .withFailureHandler(err => {
+        },
+        err => {
           alert('Ralat memadam rekod: ' + err.message);
-        })
-        .deleteChecklistRecord(idSemakan);
+        }
+      );
     }
 
     function openHodReview(idSemakan) {
@@ -2213,8 +1975,10 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
         if (missingNote) tr.className = 'row-err';
         else if (isIssue) tr.className = 'row-warn';
 
-        const dCode = it.drafter_status || '–';
-        const dChipCls = dCode === 'L' ? 'ok' : (dCode === 'D' ? 'warn' : 'mute');
+        const isDrafterTicked = (it.drafter_status === '✓' || it.drafter_status === 'L');
+        const dBadgeHtml = isDrafterTicked
+          ? '<span class="chip ok">✓</span>'
+          : '<span style="color:var(--muted);">–</span>';
 
         const hodBtns = ['L', 'G', 'TB', 'D'].map(code => {
           const activeCls = st === code ? `active-${code}` : '';
@@ -2228,7 +1992,7 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
             <div style="font-size:11px;color:var(--muted);">${it.bahagian_kpi}</div>
           </td>
           <td class="tc m-krit ${it.kritikal ? '' : 'is-empty'}">${it.kritikal ? '<span class="chip bad">Kritikal</span>' : '<span style="color:var(--muted);">–</span>'}</td>
-          <td class="tc m-drafter-badge"><span class="chip ${dChipCls}">${dCode}</span></td>
+          <td class="tc m-drafter-badge">${dBadgeHtml}</td>
           <td class="tc m-actions" style="white-space:nowrap;">
             <div class="pill-group">${hodBtns}</div>
           </td>
@@ -2261,7 +2025,7 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
 
     function markAllHodL() {
       activeHodRecord.items.forEach(it => {
-        it.hod_active_status = (it.drafter_status === 'D') ? 'D' : 'L';
+        it.hod_active_status = 'L';
       });
       renderHodReviewTable();
       showToast('Semua item ditanda L');
@@ -2310,34 +2074,32 @@ https://script.google.com/macros/s/AKfycbzhNG2SljZJSfA257AqwJpeN_z49Z8J4lXGXNjm5
         items: activeHodRecord.items
       };
 
-      google.script.run
-        .withSuccessHandler(res => {
+      runServer('submitHodReview', [payload],
+        res => {
           btn.disabled = false;
           btn.innerHTML = '<i class="fa-solid fa-check-circle"></i> Sahkan & Simpan Keputusan KPI';
           closeHodReview();
           refreshHodPendingBadge();
           showToast(`Keputusan Disahkan · Skor KPI: ${res.skorKeseluruhan}%`);
           switchTab('dashboard');
-        })
-        .withFailureHandler(err => {
+        },
+        err => {
           btn.disabled = false;
           btn.innerHTML = '<i class="fa-solid fa-check-circle"></i> Sahkan & Simpan Keputusan KPI';
           alert('Ralat Simpanan: ' + err.message);
-        })
-        .submitHodReview(payload);
+        }
+      );
     }
 
     // =========================================================================
     // LOGIK VIEW 3: DASHBOARD KPI
     // =========================================================================
     function loadDashboard() {
-      google.script.run
-        .withSuccessHandler(data => {
-          rawDashboardData = data || { rekodSemua: [], isuSemua: [] };
-          populateDashboardFilterDropdowns();
-          applyDashboardFilters();
-        })
-        .getDashboardData();
+      runServer('getDashboardData', [], data => {
+        rawDashboardData = data || { rekodSemua: [], isuSemua: [] };
+        populateDashboardFilterDropdowns();
+        applyDashboardFilters();
+      });
     }
 
     function populateDashboardFilterDropdowns() {
