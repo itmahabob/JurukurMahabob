@@ -194,6 +194,17 @@
       margin: 0 auto;
     }
 
+    /* ---------- Banner Tetapan URL API ---------- */
+    .api-setup-card {
+      background: var(--warn-50);
+      border: 1.5px solid #FDE68A;
+      border-left: 5px solid var(--warn);
+      border-radius: var(--r-lg);
+      padding: 16px 20px;
+      margin-bottom: 18px;
+      box-shadow: var(--sh-sm);
+    }
+
     /* ---------- Hero Banner ---------- */
     .hero {
       position: relative;
@@ -894,6 +905,9 @@
     </nav>
 
     <div class="top-actions">
+      <button type="button" class="btn" title="Tetapan URL WebApp Apps Script" onclick="toggleApiSetupBox()">
+        <i class="fa-solid fa-link"></i><span>URL API</span>
+      </button>
       <button type="button" class="btn" onclick="refreshCurrentView()">
         <i class="fa-solid fa-arrows-rotate"></i><span>Refresh</span>
       </button>
@@ -906,6 +920,23 @@
   <!-- KAWASAN KANDUNGAN UTAMA -->
   <div class="content-scroll">
     <div class="wrap">
+
+      <!-- KOTAK SAMBUNGAN URL WEBAPP /EXEC (MUNCUL AUTOMATIK JIKA BELUM DISAMBUNG) -->
+      <div id="api-setup-box" class="api-setup-card hidden no-print">
+        <div style="font-weight:800;color:#92400E;font-size:13.5px;margin-bottom:4px;">
+          <i class="fa-solid fa-plug-circle-exclamation" style="margin-right:6px;"></i>
+          Sambungkan Google Sheets (URL WebApp <code>/exec</code>)
+        </div>
+        <p style="font-size:12px;color:#78350F;margin-bottom:10px;">
+          Tampal URL WebApp Google Apps Script yang berakhir dengan <b><code>/exec</code></b> di bawah untuk menyambungkan borang ini dengan Google Sheets anda:
+        </p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input type="url" id="inp-webapp-url" class="ctrl" style="flex:1;min-width:240px;font-family:monospace;font-size:12px;" placeholder="https://script.google.com/macros/s/.../exec" />
+          <button type="button" class="btn p" onclick="saveAndConnectApiUrl()">
+            <i class="fa-solid fa-check"></i> Simpan &amp; Sambung
+          </button>
+        </div>
+      </div>
 
       <!-- ================================================================= -->
       <!-- VIEW 1: BORANG DRAFTER (CHECKLIST TICK SAHAJA)                    -->
@@ -1395,7 +1426,7 @@
     </div>
   </div>
 
-  <!-- MODAL URUS SENARAI NAMA PELUKIS / PEMPROSES -->
+  <!-- MODAL URUS SENARAI NAMA STAF -->
   <div class="modal" id="staff-modal">
     <div class="modal-box">
       <div class="ph" style="margin-bottom:8px;">
@@ -1423,6 +1454,9 @@
   <div class="toast" id="toast"></div>
 
   <script>
+    // Tampal URL WebApp Google Apps Script (/exec) anda di bawah jika fail ini dibuka dari JMC Operations Hub
+    const GAS_WEBAPP_URL = 'https://script.google.com/macros/s/PAUTAN_ANDA/exec';
+
     let STAFF_NAMES = ['NABILA', 'NAIM', 'ARINA', 'HANA', 'ALIF', 'AIN', 'SYAZANA', 'KAKLAH', 'ABG MIZI'];
     const JENIS_ORDER = ['TOPO', 'UMAP', 'PRECOMP', 'TITLE', 'GPS', 'STATIK'];
     let currentView = 'drafter';
@@ -1433,15 +1467,79 @@
     let rawDashboardData = { rekodSemua: [], isuSemua: [] };
     let lastSentSummary = '';
 
-    // Keserasian jika dibuka luar Apps Script
+    function getConfiguredApiUrl() {
+      return (GAS_WEBAPP_URL || localStorage.getItem('jmc_qc_webapp_url') || '').trim();
+    }
+
+    function toggleApiSetupBox(forceShow) {
+      const box = document.getElementById('api-setup-box');
+      const inp = document.getElementById('inp-webapp-url');
+      inp.value = getConfiguredApiUrl();
+      if (typeof forceShow === 'boolean') {
+        box.classList.toggle('hidden', !forceShow);
+      } else {
+        box.classList.toggle('hidden');
+      }
+    }
+
+    function saveAndConnectApiUrl() {
+      const val = document.getElementById('inp-webapp-url').value.trim();
+      if (!val || val.indexOf('script.google.com') === -1 || val.indexOf('/exec') === -1) {
+        alert('Sila masukkan pautan WebApp Google Apps Script yang sah (berakhir dengan /exec).');
+        return;
+      }
+      localStorage.setItem('jmc_qc_webapp_url', val);
+      document.getElementById('api-setup-box').classList.add('hidden');
+      showToast('URL WebApp disimpan. Menyambung ke Google Sheets...');
+      loadStaffListFromServer();
+      loadDrafterChecklist();
+      refreshHodPendingBadge();
+    }
+
+    // Pemanggil hibrid: guna google.script.run jika dalam Apps Script, atau fetch POST ke URL /exec jika dalam JMC Hub
     function runServer(fnName, args, onSuccess, onFailure) {
       if (typeof google !== 'undefined' && google.script && google.script.run) {
         let runner = google.script.run.withSuccessHandler(onSuccess || function () {});
         if (onFailure) runner = runner.withFailureHandler(onFailure);
         runner[fnName].apply(runner, args || []);
-      } else {
-        if (onFailure) onFailure(new Error('Sambungan Google Apps Script tidak aktif. Buka melalui URL WebApp /exec.'));
+        return;
       }
+
+      const apiUrl = getConfiguredApiUrl();
+      if (!apiUrl) {
+        toggleApiSetupBox(true);
+        if (onFailure) {
+          onFailure(new Error('Sila tampal URL WebApp (/exec) anda pada kotak kuning di atas untuk menyambung ke Google Sheets.'));
+        }
+        return;
+      }
+
+      fetch(apiUrl, {
+        method: 'POST',
+        redirect: 'follow',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ fn: fnName, args: args || [] })
+      })
+        .then(res => {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.text();
+        })
+        .then(txt => {
+          let parsed;
+          try {
+            parsed = JSON.parse(txt);
+          } catch (e) {
+            throw new Error('Respons tidak sah. Pastikan Deploy "Who has access" ditetapkan kepada "Anyone" dan sudah Deploy New Version.');
+          }
+          if (!parsed || parsed.ok !== true) {
+            throw new Error((parsed && parsed.error) || 'Ralat pelayan Apps Script');
+          }
+          if (onSuccess) onSuccess(parsed.result);
+        })
+        .catch(err => {
+          if (onFailure) onFailure(err);
+        });
     }
 
     function showToast(msg) {
@@ -1612,7 +1710,9 @@
     // =========================================================================
     function loadDrafterChecklist() {
       const jenis = document.getElementById('inp-jenis').value;
-      document.getElementById('drafter-loading').classList.remove('hidden');
+      const loadEl = document.getElementById('drafter-loading');
+      loadEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="margin-right:8px;"></i>Memuatkan senarai item checklist...';
+      loadEl.classList.remove('hidden');
       document.getElementById('drafter-table-wrap').classList.add('hidden');
 
       runServer('getChecklistSchema', [jenis],
@@ -1633,8 +1733,7 @@
           renderDrafterTable();
         },
         err => {
-          document.getElementById('drafter-loading').innerHTML =
-            '<span style="color:var(--bad);">Ralat memuatkan checklist: ' + err.message + '</span>';
+          loadEl.innerHTML = '<span style="color:var(--bad);">Ralat memuatkan checklist: ' + err.message + '</span>';
         }
       );
     }
