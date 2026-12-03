@@ -3339,7 +3339,7 @@ function checkSetup() {
         const MACRO_URL = "https://script.google.com/macros/s/AKfycbzu234tM0u-2HvyWmrFoNQsjv7clAORvnP5ssRD4Zbw6MRghG66PozhVI9pyV4_QQjL/exec";
 
         // URL CSV Fallback (bacaan sandaran)
-        const currentSheetUrl = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRF-BgmNrwBZVwf0ZWrePsiV2pCBo22Ud7_-m6KDIjSYVkOlvoKvzSeq0AzDUj5Hyx19FEVwyMtKIk8/pub?gid=0&single=true&output=csv";
+        const currentSheetUrl = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSH0LPy0PAc7sxVnTTJkN2hFmMqvzVsCbE7DanW1WVd9RrAkOeW06xiRYt7RdOPJ2ZFTGbtScHyms6m/pub?gid=0&single=true&output=csv";
 
         // Gambar disimpan dalam Google Drive (bukan dalam sel Sheet), jadi boleh resolusi lebih tinggi.
         // Had ~3MB selepas mampatan supaya upload laju di tapak (data mobile).
@@ -3375,8 +3375,8 @@ function checkSetup() {
         ];
 
         // Senarai No File & Kawasan (sheet master, published CSV)
-        const MASTER_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSW5BxrFQw07_bCiTfbARTgXh8qYvbMnLo4Uur7iM6ROw42DMmluHxrxXd3bKxVADyj_dLu_pCoEob8/pub?gid=1800236702&single=true&output=csv";
-        const MASTER_CACHE_KEY = 'drafter_master_files_v3';
+        const MASTER_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTiPquW-mu4szQ_bobiFeASM9MFhtx55roSl8QcZj2H7JrKO1s-GBeTID_7zvjokCkIVYjQaMMM92Aq/pub?gid=0&single=true&output=csv";
+        const MASTER_CACHE_KEY = 'drafter_master_files_v4';
         const NAMA_PREF_KEY = 'drafter_last_nama';
         let masterRows = [];      // [{ noFile, kawasan, tugas, kuantiti, unit, status }]
 
@@ -3531,9 +3531,9 @@ function checkSetup() {
 
         const sameText = (a, b) => String(a || '').trim().toUpperCase() === String(b || '').trim().toUpperCase();
 
-        // Header sheet master: No File | Kawasan | Tugas | Kuantiti | Unit (tak kira huruf besar/kecil)
-        // 'status' pilihan: jika ada & bertanda Siap/Selesai, tugas dikira siap walaupun kuantiti belum cukup
-        const MASTER_HEADERS = { noFile: 'no file', kawasan: 'kawasan', tugas: 'tugas', kuantiti: 'kuantiti', unit: 'unit', status: 'status' };
+        // Header sheet master: No File | Lokasi Site | Tugasan | Kuantiti | Unit (tak kira huruf besar/kecil)
+        // Hanya 5 header ini dibaca; lajur lain dalam sheet diabaikan. 'Lokasi Site' -> dropdown Kawasan.
+        const MASTER_HEADERS = { noFile: 'no file', kawasan: 'lokasi site', tugas: 'tugasan', kuantiti: 'kuantiti', unit: 'unit' };
 
         function parseMasterRows(rows) {
             if (!Array.isArray(rows) || rows.length === 0) return [];
