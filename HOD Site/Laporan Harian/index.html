@@ -3376,7 +3376,7 @@ function checkSetup() {
 
         // Senarai No File & Kawasan (sheet master, published CSV)
         const MASTER_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTiPquW-mu4szQ_bobiFeASM9MFhtx55roSl8QcZj2H7JrKO1s-GBeTID_7zvjokCkIVYjQaMMM92Aq/pub?gid=0&single=true&output=csv";
-        const MASTER_CACHE_KEY = 'drafter_master_files_v4';
+        const MASTER_CACHE_KEY = 'drafter_master_files_v5';
         const NAMA_PREF_KEY = 'drafter_last_nama';
         let masterRows = [];      // [{ noFile, kawasan, tugas, kuantiti, unit, status }]
 
@@ -3421,7 +3421,9 @@ function checkSetup() {
             return '';
         }
 
+        let lastSyncStatus = '';
         function setSyncStatus(text) {
+            lastSyncStatus = text;
             const el = document.getElementById('syncStatus');
             if (el) el.textContent = text;
         }
@@ -3438,6 +3440,7 @@ function checkSetup() {
                 renderTable(reportsData);
                 updateKPIs(reportsData);
             }
+            initConnectionWatch();
         });
 
         // Klik butang "Lihat" gambar (event delegation, tiada inline JS dengan data user)
@@ -3548,6 +3551,9 @@ function checkSetup() {
 
             const out = [];
             const seen = new Set();
+            // Sel bergabung (merge) / dibiar kosong di bawah: CSV cuma bagi nilai pada baris pertama.
+            // Isi ke bawah supaya setiap baris tahu No File & Lokasi Site induknya.
+            let lastNoFile = '', lastKawasan = '';
             rows.slice(1).forEach(r => {
                 const row = {
                     noFile: cell(r, 'noFile'),
@@ -3558,6 +3564,12 @@ function checkSetup() {
                     status: cell(r, 'status')
                 };
                 if (!row.noFile && !row.kawasan && !row.tugas) return;
+                if (row.noFile && !sameText(row.noFile, lastNoFile)) lastKawasan = '';
+                if (!row.noFile) row.noFile = lastNoFile;
+                if (!row.kawasan && row.tugas) row.kawasan = lastKawasan;
+                lastNoFile = row.noFile;
+                if (row.kawasan) lastKawasan = row.kawasan;
+                if (!row.noFile) return;   // baris tanpa No File langsung (di atas fail pertama): abaikan
                 const key = [row.noFile, row.kawasan, row.tugas].join('||').toUpperCase();
                 if (seen.has(key)) return;
                 seen.add(key);
@@ -3675,10 +3687,10 @@ function checkSetup() {
             refreshTaskOptions();
         }
 
-        // Kawasan ikut No File dipilih. Jika No File tiada kawasan khusus, papar semua kawasan.
+        // Kawasan HANYA dari No File yang dipilih. Tiada No File / fail tiada Lokasi Site -> senarai kosong.
         function kawasanFor(noFile) {
             const linked = noFile ? masterRows.filter(r => sameText(r.noFile, noFile) && r.kawasan).map(r => r.kawasan) : [];
-            return { list: uniqueSorted(linked.length ? linked : masterRows.map(r => r.kawasan)), linked: linked.length > 0 };
+            return { list: uniqueSorted(linked), linked: linked.length > 0 };
         }
 
         // Baris master untuk No File & Kawasan dipilih.
@@ -3765,8 +3777,10 @@ function checkSetup() {
         function renderKawasanOptions(preferred) {
             const sel = document.getElementById('f_kawasan');
             if (!sel) return;
-            const { list, linked } = kawasanFor(document.getElementById('f_noFile').value);
-            sel.innerHTML = `<option value="">${list.length ? 'Pilih kawasan...' : 'Tiada senarai kawasan'}</option>` +
+            const nfSel = document.getElementById('f_noFile').value;
+            const { list, linked } = kawasanFor(nfSel);
+            const placeholder = list.length ? 'Pilih kawasan...' : (nfSel ? 'Tiada kawasan untuk fail ini' : 'Pilih No File dahulu');
+            sel.innerHTML = `<option value="">${placeholder}</option>` +
                 list.map(k => `<option value="${escapeHtml(k)}">${escapeHtml(k)}</option>`).join('');
             if (preferred) setSelectValue(sel, preferred);
             else if (linked && list.length === 1) sel.value = list[0];
@@ -3929,6 +3943,7 @@ function checkSetup() {
             updateTaskStatusHint();
             if (taskRows().length === 0) addTaskRow(null, false);
             updateTaskRemoveButtons();
+            scheduleDraftSave();
         }
 
         // Sorok butang buang bila tinggal satu baris
@@ -4092,6 +4107,7 @@ function checkSetup() {
             document.querySelectorAll('#reportForm .is-invalid').forEach(el => el.classList.remove('is-invalid'));
             updateHoursHint();
             updateDelayHint();
+            scheduleDraftSave();
         }
 
         // Kosongkan borang. Nama dikekalkan (orang sama biasanya hantar dari phone sama).
@@ -4109,6 +4125,7 @@ function checkSetup() {
             document.getElementById('templateHint').classList.add('hidden');
             updateHoursHint();
             updateDelayHint();
+            clearDraft();
         }
 
         // Senarai tugas -> medan Tugas / Kuantiti / Unit (berbilang baris, sejajar)
@@ -4213,6 +4230,249 @@ function checkSetup() {
                 el.addEventListener('change', () => el.classList.remove('is-invalid'));
             });
             loadMasterData(false);
+            initDraftAutosave();
+        }
+
+        // ============================================================================
+        // DRAF BORANG: simpan automatik dalam peranti
+        // Isi borang disimpan setiap kali ditaip/dipilih, dan sebelum tab ditutup / app ke belakang.
+        // Bila web dibuka semula (tab terbuang, browser ditutup, phone restart), borang dipulihkan.
+        // Teks dalam localStorage; gambar dalam IndexedDB (lebih besar, tak ganggu simpanan laporan pending).
+        // Draf dibuang bila laporan dihantar atau butang Reset ditekan. Draf lebih 7 hari dibuang.
+        // ============================================================================
+        const DRAFT_KEY = 'drafter_form_draft_v1';
+        const DRAFT_MAX_AGE = 7 * 86400000;
+        const DRAFT_FIELDS = ['f_tarikh', 'f_noFile', 'f_kawasan', 'f_nama', 'f_waktuMula', 'f_waktuTamat',
+            'f_jangkaAsal', 'f_jangkaSemasa', 'f_isu', 'f_perancangan'];
+        let draftRestoring = false;
+        let draftTimer = null;
+
+        function draftDb() {
+            return new Promise((resolve, reject) => {
+                if (!window.indexedDB) return reject(new Error('Tiada IndexedDB'));
+                const req = indexedDB.open('jm_laporan_draft', 1);
+                req.onupgradeneeded = () => req.result.createObjectStore('kv');
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function draftImageSet(value) {
+            try {
+                const db = await draftDb();
+                await new Promise((resolve, reject) => {
+                    const tx = db.transaction('kv', 'readwrite');
+                    if (value) tx.objectStore('kv').put(value, 'image');
+                    else tx.objectStore('kv').delete('image');
+                    tx.oncomplete = resolve;
+                    tx.onerror = () => reject(tx.error);
+                });
+                db.close();
+                return true;
+            } catch (e) {
+                console.warn('Gambar draf tak dapat disimpan:', e);
+                return false;
+            }
+        }
+
+        async function draftImageGet() {
+            try {
+                const db = await draftDb();
+                const value = await new Promise((resolve, reject) => {
+                    const req = db.transaction('kv', 'readonly').objectStore('kv').get('image');
+                    req.onsuccess = () => resolve(req.result || '');
+                    req.onerror = () => reject(req.error);
+                });
+                db.close();
+                return value;
+            } catch (e) {
+                return '';
+            }
+        }
+
+        function saveDraftNow() {
+            clearTimeout(draftTimer);
+            draftTimer = null;
+            if (draftRestoring) return;
+            try {
+                if (!formHasContent()) { localStorage.removeItem(DRAFT_KEY); return; }
+                const imageUrl = getField('imageUrlInput');
+                const draft = {
+                    at: Date.now(),
+                    fields: Object.fromEntries(DRAFT_FIELDS.map(id => [id, getField(id)])),
+                    tasks: taskRows().map(r => ({ ...rowValue(r), auto: r.dataset.auto === '1' }))
+                        .filter(t => t.tugas || t.kuantiti || t.unit),
+                    imageUrl,
+                    hasImage: !!attachedImageData && !imageUrl
+                };
+                localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+            } catch (e) {
+                console.warn('Draf borang tak dapat disimpan:', e);
+            }
+        }
+
+        function scheduleDraftSave() {
+            if (draftRestoring) return;
+            clearTimeout(draftTimer);
+            draftTimer = setTimeout(saveDraftNow, 400);
+        }
+
+        function clearDraft() {
+            clearTimeout(draftTimer);
+            draftTimer = null;
+            try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+            draftImageSet('');
+        }
+
+        function initDraftAutosave() {
+            const form = document.getElementById('reportForm');
+            form.addEventListener('input', scheduleDraftSave);
+            form.addEventListener('change', scheduleDraftSave);
+            // Phone: tab ditutup / tukar app / skrin dikunci -> simpan TERUS (tak tunggu debounce)
+            window.addEventListener('pagehide', () => { if (draftTimer) saveDraftNow(); });
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'hidden' && draftTimer) saveDraftNow();
+            });
+            restoreDraft();
+        }
+
+        async function restoreDraft() {
+            let d = null;
+            try { d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (e) {}
+            if (!d || !d.fields) return;
+            if (!d.at || Date.now() - d.at > DRAFT_MAX_AGE) { clearDraft(); return; }
+
+            draftRestoring = true;
+            let imageNote = '';
+            try {
+                const f = d.fields;
+                if (f.f_tarikh) setField('f_tarikh', f.f_tarikh);
+                setSelectValue(document.getElementById('f_noFile'), f.f_noFile);
+                renderKawasanOptions(f.f_kawasan);
+                if (f.f_nama) { setNama(f.f_nama); syncTemplateWithNama(); }
+                ['f_waktuMula', 'f_waktuTamat', 'f_jangkaAsal', 'f_jangkaSemasa', 'f_isu', 'f_perancangan']
+                    .forEach(id => setField(id, f[id] || ''));
+                const tasks = (d.tasks || []).filter(t => t.tugas);
+                setTaskRows(tasks);
+                if (tasks.length) taskRows().forEach((r, i) => { if (tasks[i] && tasks[i].auto) r.dataset.auto = '1'; });
+                updateTaskStatusHint();
+                updateHoursHint();
+                updateDelayHint();
+
+                if (d.imageUrl) {
+                    const el = document.getElementById('imageUrlInput');
+                    el.value = d.imageUrl;
+                    handleImageUrl({ target: el });
+                } else if (d.hasImage) {
+                    const img = await draftImageGet();
+                    if (img && !attachedImageData && !imageJob) {
+                        attachedImageData = img;
+                        updateImagePreview(img);
+                        setImageStatus('ok', `Gambar dipulihkan (${kbOf(img)} KB)`);
+                    } else if (!img) {
+                        imageNote = ' Gambar tak dapat dipulihkan, sila lampir semula.';
+                    }
+                }
+            } finally {
+                draftRestoring = false;
+            }
+            const t = new Date(d.at);
+            const masa = `${String(t.getDate()).padStart(2, '0')}/${String(t.getMonth() + 1).padStart(2, '0')}/${t.getFullYear()} ` +
+                `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+            showToast('info', 'Draf Dipulihkan', `Borang yang belum dihantar (disimpan ${masa}) dipulihkan. Tekan Reset untuk kosongkan.${imageNote}`);
+        }
+
+        // ============================================================================
+        // SAMBUNGAN INTERNET: hantar semula laporan pending secara automatik
+        // Bila: internet pulih (event 'online'), web dibuka semula, kembali ke tab ini,
+        // dan cuba lagi setiap 60 saat selagi ada pending. Server tolak duplikat ikut ID,
+        // jadi hantar semula tak akan cipta laporan berganda.
+        // Laporan yang DITOLAK server (bukan masalah line) tak diulang automatik.
+        // ============================================================================
+        const AUTO_RESEND_RETRY_MS = 60000;
+        const autoResendSkip = new Set();
+        let autoResendBusy = false;
+        let autoResendTimer = null;
+
+        function autoResendCandidates() {
+            return reportsData.filter(r => isPendingLocal(r) && !resendingIds.has(r.id) && !autoResendSkip.has(r.id));
+        }
+
+        function scheduleAutoResend(ms = AUTO_RESEND_RETRY_MS) {
+            clearTimeout(autoResendTimer);
+            autoResendTimer = null;
+            if (!isMacroConfigured() || autoResendCandidates().length === 0) return;
+            autoResendTimer = setTimeout(() => autoResendPending('retry'), ms);
+        }
+
+        async function autoResendPending(source) {
+            if (autoResendBusy || !isMacroConfigured()) return;
+            if (navigator.onLine === false) { scheduleAutoResend(); return; }
+            const list = autoResendCandidates().reverse(); // paling lama dahulu
+            if (!list.length) return;
+
+            clearTimeout(autoResendTimer);
+            autoResendBusy = true;
+            let ok = 0, fail = 0, offline = false;
+            setSyncStatus('Menghantar semula...');
+            try {
+                for (const rec of list) {
+                    if (!isPendingLocal(rec)) continue;
+                    resendingIds.add(rec.id);
+                    filterReports();
+                    try {
+                        const out = await submitCreate(rec);
+                        if (out.state === 'saved') ok++;
+                        else if (out.state === 'offline') { offline = true; break; }
+                        else {
+                            fail++;
+                            if (out.state === 'rejected') autoResendSkip.add(rec.id);
+                        }
+                    } catch (e) {
+                        offline = true;
+                        break;
+                    } finally {
+                        resendingIds.delete(rec.id);
+                        filterReports();
+                    }
+                }
+            } finally {
+                autoResendBusy = false;
+            }
+
+            if (ok) showToast('success', 'Dihantar Semula Automatik', `${ok} laporan pending dah masuk Google Sheet.`);
+            if (fail) showToast('warning', 'Ada Laporan Belum Masuk', `${fail} laporan belum masuk Sheet. Semak baris berlabel pending dan tekan "Hantar Semula".`);
+            if (offline) {
+                setSyncStatus('Offline');
+                if (source === 'online') showToast('error', 'Masih Tiada Sambungan', 'Laporan pending akan dihantar semula automatik bila line stabil.');
+            } else if (ok && !fail) {
+                setSyncStatus('Saved to Cloud');
+            }
+            scheduleAutoResend();
+        }
+
+        function initConnectionWatch() {
+            window.addEventListener('offline', () => {
+                setSyncStatus('Offline');
+                showToast('warning', 'Tiada Internet', 'Isi borang disimpan dalam peranti. Laporan yang dihantar akan masuk Sheet bila line pulih.');
+            });
+            window.addEventListener('online', () => {
+                const pending = autoResendCandidates().length;
+                if (pending) {
+                    showToast('info', 'Internet Pulih', `Menghantar semula ${pending} laporan pending...`);
+                    autoResendPending('online');
+                } else if (/offline|gagal|ralat/i.test(lastSyncStatus)) {
+                    // Sync sebelum ni gagal sebab line: tarik semula data terkini
+                    fetchGoogleSheetData();
+                } else {
+                    setSyncStatus('Online');
+                }
+            });
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') autoResendPending('visible');
+            });
+            // Web dibuka semula dengan laporan pending dari sesi lepas
+            setTimeout(() => autoResendPending('load'), 2500);
         }
 
         // ============================================================================
@@ -4433,6 +4693,7 @@ function checkSetup() {
                 document.getElementById('imageUrlInput').value = '';
                 updateImagePreview(data);
                 setImageStatus('ok', `Gambar sedia (${kbOf(data)} KB)`);
+                draftImageSet(data).then(() => saveDraftNow());
             }).catch(err => {
                 if (token !== imageToken) return;
                 attachedImageData = '';
@@ -4482,6 +4743,7 @@ function checkSetup() {
             document.getElementById('imageUrlInput').value = "";
             document.getElementById('imagePreviewContainer').classList.add('hidden');
             document.getElementById('removeImgBtn').classList.add('hidden');
+            if (!draftRestoring) { draftImageSet(''); scheduleDraftSave(); }
         }
 
         function openImageModal(src, title, link) {
@@ -4568,11 +4830,16 @@ function checkSetup() {
                 return;
             }
 
+            resendingIds.add(record.id);
             try {
                 setSubmitting(true, 'Menghantar Ke Google Sheet...');
-                await submitAndReport(record);
+                const out = await submitAndReport(record);
+                if (out && out.state === 'rejected') autoResendSkip.add(record.id);
             } finally {
+                resendingIds.delete(record.id);
                 setSubmitting(false);
+                filterReports();
+                scheduleAutoResend();
             }
         }
 
@@ -4703,7 +4970,7 @@ function checkSetup() {
                 showToast('warning', 'Belum Masuk Sheet', `Laporan ${label} tak jumpa dalam Sheet. Tekan "Hantar Semula" pada baris tu.`);
             } else {
                 setSyncStatus('Offline');
-                showToast('error', 'Tiada Sambungan', `Laporan ${label} disimpan dalam pelayar. Tekan "Hantar Semula" bila ada line.`);
+                showToast('error', 'Tiada Sambungan', `Laporan ${label} disimpan dalam peranti dan akan dihantar semula automatik bila line pulih.`);
             }
             return out;
         }
@@ -4725,10 +4992,12 @@ function checkSetup() {
                 if (rec.imageDropped && !rec.image) {
                     showToast('info', 'Gambar Tak Dapat Dihantar', 'Gambar laporan ni tak sempat disimpan dalam pelayar. Lampir semula melalui Edit selepas laporan masuk Sheet.');
                 }
-                await submitAndReport(rec);
+                const out = await submitAndReport(rec);
+                if (out && out.state !== 'rejected') autoResendSkip.delete(id);
             } finally {
                 resendingIds.delete(id);
                 filterReports();
+                scheduleAutoResend();
             }
         }
 
