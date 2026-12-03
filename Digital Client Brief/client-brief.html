@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Digital Client Brief — Jurukur Mahabob</title>
+  <style>
+    .dcb-container {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      max-width: 820px;
+      margin: 20px auto;
+      padding: 24px;
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+      border: 1px solid #e2e8f0;
+      color: #1e293b;
+      box-sizing: border-box;
+    }
+    .dcb-container * {
+      box-sizing: border-box;
+    }
+    .dcb-header {
+      border-bottom: 2px solid #0f4c81;
+      padding-bottom: 14px;
+      margin-bottom: 22px;
+    }
+    .dcb-header h2 {
+      margin: 0 0 6px 0;
+      font-size: 1.45rem;
+      color: #0f4c81;
+    }
+    .dcb-header p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: #64748b;
+    }
+    .dcb-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+    .dcb-full {
+      grid-column: span 2;
+    }
+    .dcb-field label {
+      display: block;
+      font-size: 0.86rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #334155;
+    }
+    .dcb-field label span.req {
+      color: #dc2626;
+    }
+    .dcb-field input,
+    .dcb-field select,
+    .dcb-field textarea {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #f8fafc;
+      color: #0f172a;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .dcb-field input:focus,
+    .dcb-field select:focus,
+    .dcb-field textarea:focus {
+      outline: none;
+      border-color: #0f4c81;
+      background: #ffffff;
+    }
+    .dcb-actions {
+      margin-top: 22px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    .dcb-btn-submit {
+      flex: 1;
+      background: #0f4c81;
+      color: #ffffff;
+      border: none;
+      padding: 13px 20px;
+      font-size: 1rem;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .dcb-btn-submit:hover {
+      background: #0a365c;
+    }
+    .dcb-btn-submit:disabled {
+      background: #94a3b8;
+      cursor: not-allowed;
+    }
+    .dcb-btn-reset {
+      background: #e2e8f0;
+      color: #334155;
+      border: none;
+      padding: 13px 18px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .dcb-status {
+      margin-top: 16px;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      font-weight: 500;
+      display: none;
+    }
+    .dcb-status.success {
+      display: block;
+      background: #dcfce7;
+      color: #166534;
+      border: 1px solid #86efac;
+    }
+    .dcb-status.error {
+      display: block;
+      background: #fee2e2;
+      color: #991b1b;
+      border: 1px solid #fca5a5;
+    }
+    @media (max-width: 640px) {
+      .dcb-grid {
+        grid-template-columns: 1fr;
+      }
+      .dcb-full {
+        grid-column: span 1;
+      }
+      .dcb-container {
+        margin: 10px;
+        padding: 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="dcb-container">
+  <div class="dcb-header">
+    <h2>Digital Client Brief</h2>
+    <p>Rekod maklumat projek tapak terus ke pangkalan data Jurukur Mahabob</p>
+  </div>
+
+  <form id="clientBriefForm" onsubmit="hantarClientBrief(event)">
+    <div class="dcb-grid">
+      <div class="dcb-field">
+        <label for="noFile">No File <span class="req">*</span></label>
+        <input type="text" id="noFile" name="noFile" placeholder="Contoh: JM/2026/018" required />
+      </div>
+
+      <div class="dcb-field">
+        <label for="picSite">PIC Site / Surveyor <span class="req">*</span></label>
+        <input type="text" id="picSite" name="picSite" placeholder="Nama ketua team site" required />
+      </div>
+
+      <div class="dcb-field">
+        <label for="namaClient">Nama Client <span class="req">*</span></label>
+        <input type="text" id="namaClient" name="namaClient" placeholder="Nama syarikat / individu / agensi" required />
+      </div>
+
+      <div class="dcb-field">
+        <label for="namaProject">Nama Project <span class="req">*</span></label>
+        <input type="text" id="namaProject" name="namaProject" placeholder="Tajuk projek ukur" required />
+      </div>
+
+      <div class="dcb-field dcb-full">
+        <label for="lokasiSite">Lokasi Site <span class="req">*</span></label>
+        <input type="text" id="lokasiSite" name="lokasiSite" placeholder="Alamat, mukim, daerah atau pautan koordinat" required />
+      </div>
+
+      <div class="dcb-field">
+        <label for="jenisKerja">Jenis Kerja <span class="req">*</span></label>
+        <select id="jenisKerja" name="jenisKerja" required>
+          <option value="">-- Pilih Jenis Kerja --</option>
+          <option value="Ukur Topografi">Ukur Topografi</option>
+          <option value="Engineering Survey">Engineering Survey</option>
+          <option value="UMAP / Utiliti">UMAP / Utiliti</option>
+          <option value="Ukur Kadaster / Sempadan">Ukur Kadaster / Sempadan</option>
+          <option value="Setting Out">Setting Out</option>
+          <option value="As-Built Survey">As-Built Survey</option>
+          <option value="Lain-lain">Lain-lain</option>
+        </select>
+      </div>
+
+      <div class="dcb-field">
+        <label for="bilanganKawasan">Bilangan Kawasan & Unit</label>
+        <div style="display: flex; gap: 8px;">
+          <input type="number" step="any" id="bilanganKawasan" name="bilanganKawasan" placeholder="Kuantiti" style="flex: 1;" />
+          <select id="unit" name="unit" style="width: 120px;">
+            <option value="Lot">Lot</option>
+            <option value="Ekar">Ekar</option>
+            <option value="Hektar">Hektar</option>
+            <option value="KM">KM</option>
+            <option value="Tapak">Tapak</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="dcb-field">
+        <label for="tarikhKerja">Tarikh Kerja (Mula) <span class="req">*</span></label>
+        <input type="date" id="tarikhKerja" name="tarikhKerja" required />
+      </div>
+
+      <div class="dcb-field">
+        <label for="tarikhJangkaSiap">Tarikh Jangka Siap (Deadline) <span class="req">*</span></label>
+        <input type="date" id="tarikhJangkaSiap" name="tarikhJangkaSiap" required />
+      </div>
+
+      <div class="dcb-field dcb-full">
+        <label for="tugasan">Tugasan / Skop Kerja</label>
+        <textarea id="tugasan" name="tugasan" rows="2" placeholder="Senarai tugasan utama di tapak..."></textarea>
+      </div>
+
+      <div class="dcb-field dcb-full">
+        <label for="catatan">Catatan Tambahan</label>
+        <textarea id="catatan" name="catatan" rows="2" placeholder="Isu akses tapak, hubungi siapa di site, dll."></textarea>
+      </div>
+    </div>
+
+    <div class="dcb-actions">
+      <button type="submit" id="btnSubmit" class="dcb-btn-submit">SUBMIT CLIENT BRIEF</button>
+      <button type="reset" class="dcb-btn-reset">Reset</button>
+    </div>
+
+    <div id="statusBox" class="dcb-status"></div>
+  </form>
+</div>
+
+<script>
+  // GANTIKAN DENGAN URL WEB APP APPS SCRIPT ANDA
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzJSupTLP_WEcqIJMfO7kTy48qTNXw6boU3CTE4eYRVfAW8q5VSo2ftgi0rFvyOe4gnrw/exec";
+
+  async function hantarClientBrief(event) {
+    event.preventDefault();
+
+    const btnSubmit = document.getElementById("btnSubmit");
+    const statusBox = document.getElementById("statusBox");
+    const form = document.getElementById("clientBriefForm");
+
+    if (!SCRIPT_URL || SCRIPT_URL.includes("TAMPAL_URL")) {
+      statusBox.className = "dcb-status error";
+      statusBox.textContent = "Ralat: Sila masukkan URL Web App Apps Script dalam kod client-brief.html terlebih dahulu.";
+      return;
+    }
+
+    btnSubmit.disabled = true;
+    btnSubmit.textContent = "Menghantar ke Google Sheet...";
+    statusBox.className = "dcb-status";
+    statusBox.style.display = "none";
+
+    const payload = {
+      noFile: document.getElementById("noFile").value.trim(),
+      namaClient: document.getElementById("namaClient").value.trim(),
+      namaProject: document.getElementById("namaProject").value.trim(),
+      lokasiSite: document.getElementById("lokasiSite").value.trim(),
+      jenisKerja: document.getElementById("jenisKerja").value,
+      bilanganKawasan: document.getElementById("bilanganKawasan").value.trim(),
+      unit: document.getElementById("unit").value,
+      tarikhKerja: document.getElementById("tarikhKerja").value,
+      tarikhJangkaSiap: document.getElementById("tarikhJangkaSiap").value,
+      picSite: document.getElementById("picSite").value.trim(),
+      tugasan: document.getElementById("tugasan").value.trim(),
+      catatan: document.getElementById("catatan").value.trim()
+    };
+
+    try {
+      // Guna text/plain supaya browser tidak tersangkut pada CORS preflight dengan Google Apps Script
+      const response = await fetch(SCRIPT_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "text/plain;charset=utf-8"
+        },
+        body: JSON.stringify(payload)
+      });
+
+      const result = await response.json();
+
+      if (result.status === "success") {
+        statusBox.className = "dcb-status success";
+        statusBox.style.display = "block";
+        statusBox.textContent = "Berjaya! Rekod projek (" + payload.noFile + " - " + payload.namaProject + ") telah masuk ke Google Sheet.";
+        form.reset();
+      } else {
+        throw new Error(result.message || "Gagal menyimpan data.");
+      }
+    } catch (err) {
+      statusBox.className = "dcb-status error";
+      statusBox.style.display = "block";
+      statusBox.textContent = "Gagal menghantar data: " + err.message;
+    } finally {
+      btnSubmit.disabled = false;
+      btnSubmit.textContent = "SUBMIT CLIENT BRIEF";
+    }
+  }
+</script>
+
+</body>
+</html>
