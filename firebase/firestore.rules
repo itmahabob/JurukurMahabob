@@ -1,0 +1,66 @@
+rules_version = '2';
+
+// JMC Operations Hub — Firestore Security Rules
+// Tampal dalam Firebase Console → Firestore Database → Rules → Publish.
+//
+// Struktur:
+//   users/{uid}                 profil: name, email, role (admin|hod|staff|pending), dept, active
+//   users/{uid}/inbox/{id}      notifikasi (ditulis oleh JMC Core / service account sahaja)
+//   users/{uid}/devices/{token} token FCM bagi setiap telefon/browser pengguna
+//
+// Service account (JMC Core) melepasi rules ini — itu yang membolehkan ia menulis inbox semua orang.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function myDoc() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function isAdmin() {
+      return signedIn() && exists(myDoc())
+        && get(myDoc()).data.role == 'admin'
+        && get(myDoc()).data.active == true;
+    }
+    function validRole(r) { return r in ['admin', 'hod', 'staff', 'pending']; }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+
+      // Log masuk kali pertama: pengguna hanya boleh cipta profil sendiri sebagai "pending" & tidak aktif.
+      // Admin boleh cipta profil sesiapa (panel "Tambah staf").
+      allow create: if isAdmin() && validRole(request.resource.data.role)
+        || (signedIn() && request.auth.uid == uid
+            && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'dept', 'active', 'createdAt'])
+            && request.resource.data.role == 'pending'
+            && request.resource.data.active == false
+            && request.resource.data.dept == ''
+            && request.resource.data.email == request.auth.token.email
+            && request.resource.data.name is string && request.resource.data.name.size() <= 80);
+
+      // Pengguna hanya boleh kemas kini lastSeen sendiri. Peranan/jabatan/aktif: admin sahaja.
+      allow update: if (isAdmin() && validRole(request.resource.data.role))
+        || (signedIn() && request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeen']));
+
+      allow delete: if isAdmin();
+
+      match /inbox/{id} {
+        allow read, delete: if signedIn() && request.auth.uid == uid;
+        allow update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+        allow create: if false; // server sahaja
+      }
+
+      match /devices/{token} {
+        allow read, delete: if signedIn() && request.auth.uid == uid;
+        allow create, update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.token == token
+          && request.resource.data.keys().hasOnly(['token', 'platform', 'standalone', 'ua', 'lastSeen']);
+      }
+    }
+
+    // Selain di atas: tutup semua.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

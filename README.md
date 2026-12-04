@@ -150,6 +150,8 @@ stb_projects, stb_staff, stb_reports, jm_status_site_v1, mahabob_active_user_id
 
 ## Keselamatan dan Had Sistem
 
+> **Log masuk & notifikasi (Firebase):** semua modul kini dikunci dengan log masuk staf, dan hub ada loceng notifikasi serta push ke telefon. Panduan setup penuh: [SETUP-AUTH-NOTIFIKASI.md](SETUP-AUTH-NOTIFIKASI.md). Isu di bawah kekal benar sehingga Langkah 4 dan 5 dalam panduan itu siap (JMCAuth dalam setiap Apps Script, dan CSV ditukar daripada publish kepada JMC Core).
+
 Perkara berikut perlu diambil kira sebelum sistem digunakan untuk data sebenar:
 
 - **Data CSV yang diterbitkan boleh diakses secara awam.** Sesiapa yang mempunyai URL boleh membaca data tersebut. Hanya terbitkan tab yang diperlukan oleh dashboard dan elakkan menerbitkan maklumat sensitif.

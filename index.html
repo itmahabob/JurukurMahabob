@@ -2,6 +2,8 @@
 <html lang="ms">
 <head>
 <meta charset="UTF-8">
+<!-- Log masuk Firebase: mesti dimuat sebelum skrip lain -->
+<script src="auth/jmc-auth.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>JMC Operations Hub</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -1602,5 +1604,6 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
 }
 })();
 </script>
+<script src="auth/hub-ui.js"></script>
 </body>
 </html>

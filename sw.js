@@ -6,9 +6,11 @@
    - Data Google (Apps Script, Sheets CSV, Drive): TIDAK disentuh langsung.
      Sengaja — supaya data jualan/invois tak tersimpan dalam cache telefon
      dan dashboard tak papar data lapuk.
+   - Push (FCM): papar notifikasi & buka modul bila ditekan. Tiada Firebase SDK
+     di sini — mesej dihantar oleh JMC Core sebagai data {title, body, link}.
    Bila ubah fail ini, naikkan VERSION supaya cache lama dibuang.
    ============================================================ */
-const VERSION = 'jmc-v2';
+const VERSION = 'jmc-v3';
 const CORE = `${VERSION}-core`;
 const PAGES = `${VERSION}-pages`;
 const CDN = `${VERSION}-cdn`;
@@ -18,6 +20,10 @@ const CORE_FILES = [
   './',
   './index.html',
   './offline.html',
+  './login.html',
+  './auth/firebase-config.js',
+  './auth/jmc-auth.js',
+  './auth/hub-ui.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png'
@@ -29,7 +35,8 @@ const CDN_HOSTS = [
   'cdnjs.cloudflare.com',
   'cdn.jsdelivr.net',
   'cdn.tailwindcss.com',
-  'unpkg.com'
+  'unpkg.com',
+  'www.gstatic.com' // Firebase JS SDK (berversi, selamat di-cache)
 ];
 
 // Jangan sekali-kali cache: data & auth
@@ -40,6 +47,8 @@ const BYPASS_HOSTS = [
   'drive.google.com',
   'googleusercontent.com'
 ];
+// Nota: Firebase Auth / Firestore / FCM (*.googleapis.com) tiada dalam CDN_HOSTS,
+// jadi ia tidak di-cache — terus ke rangkaian.
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -127,4 +136,36 @@ async function trim(cacheName, max) {
 
 self.addEventListener('message', (e) => {
   if (e.data === 'SKIP_WAITING') self.skipWaiting();
+});
+
+/* ================= Push notifikasi (FCM) ================= */
+self.addEventListener('push', (e) => {
+  let p = {};
+  try { p = e.data ? e.data.json() : {}; } catch (err) { p = { data: { title: 'JMC Hub', body: e.data ? e.data.text() : '' } }; }
+  const d = Object.assign({}, p.notification || {}, p.data || {});
+  const title = d.title || 'JMC Operations Hub';
+  // iOS/Safari WAJIB papar notifikasi untuk setiap push — jika tidak, langganan boleh ditarik balik
+  e.waitUntil(self.registration.showNotification(title, {
+    body: d.body || '',
+    icon: './icons/icon-192.png',
+    badge: './icons/icon-maskable-192.png',
+    tag: d.tag || d.id || undefined,
+    data: { link: d.link || '' }
+  }));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const link = (e.notification.data && e.notification.data.link) || '';
+  const hub = new URL('./', self.registration.scope).href;
+  e.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const open = all.find((c) => c.url.startsWith(hub));
+    if (open) {
+      await open.focus();
+      if (link) open.postMessage({ jmcNav: link });
+      return;
+    }
+    await self.clients.openWindow(link ? hub + '?nav=' + encodeURIComponent(link) : hub);
+  })());
 });
