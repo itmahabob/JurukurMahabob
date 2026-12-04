@@ -10,7 +10,7 @@
      di sini — mesej dihantar oleh JMC Core sebagai data {title, body, link}.
    Bila ubah fail ini, naikkan VERSION supaya cache lama dibuang.
    ============================================================ */
-const VERSION = 'jmc-v3';
+const VERSION = 'jmc-v4';
 const CORE = `${VERSION}-core`;
 const PAGES = `${VERSION}-pages`;
 const CDN = `${VERSION}-cdn`;
@@ -75,8 +75,7 @@ self.addEventListener('fetch', (e) => {
   if (url.origin === self.location.origin) {
     // sw.js sendiri jangan cache
     if (url.pathname.endsWith('/sw.js')) return;
-    if (req.mode === 'navigate' || req.destination === 'iframe' || req.destination === 'document') {
-      e.respondWith(networkFirst(req));
+    if (req.mode === 'navigate' || req.destination === 'iframe' || req.destination === 'document' || url.pathname.endsWith('/firebase-config.js')) {
     } else {
       e.respondWith(staleWhileRevalidate(req, PAGES));
     }
