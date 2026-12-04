@@ -536,6 +536,7 @@
       <button type="button" id="tab-btn-drafter" class="seg-btn on" onclick="switchTab('drafter')">
         <i class="fa-solid fa-pen-to-square"></i>
         <span>1. Borang Drafter</span>
+        <span id="drafter-return-nav-badge" class="nav-badge hidden">0</span>
       </button>
       <button type="button" id="tab-btn-hod" class="seg-btn" onclick="switchTab('hod')">
         <i class="fa-solid fa-user-check"></i>
@@ -603,6 +604,35 @@
 
       <!-- VIEW 1: BORANG DRAFTER -->
       <section id="view-drafter">
+        <div id="drafter-returned-panel" class="panel hidden no-print" style="border-left:4px solid var(--bad);background:#FFFDFD;">
+          <div class="ph" style="margin-bottom:10px;">
+            <h3>Senarai Pelan Return (Perlu Pembetulan Drafter)</h3>
+            <span class="chip bad" id="drafter-returned-count-chip">0 Pelan Return</span>
+            <div class="sp"></div>
+            <button type="button" class="btn" onclick="refreshHodPendingBadge()">
+              <i class="fa-solid fa-rotate"></i> Semak Semula
+            </button>
+          </div>
+          <p style="font-size:12px;color:var(--ink2);margin-bottom:10px;">
+            Pelan di bawah telah disemak oleh HOD dan dipulangkan untuk pembetulan. Klik <b>Buka &amp; Buat Pembetulan</b> untuk membuat semakan kali kedua dan hantar semula ke HOD.
+          </p>
+          <div class="tw">
+            <table>
+              <thead>
+                <tr>
+                  <th>Jenis</th>
+                  <th>No. Projek (Sheet)</th>
+                  <th>Drafter</th>
+                  <th>Status Semakan HOD</th>
+                  <th>Ulasan / Arahan HOD</th>
+                  <th class="tc">Tindakan</th>
+                </tr>
+              </thead>
+              <tbody id="drafter-returned-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
         <div id="drafter-success-banner" class="banner-ok hidden no-print">
           <div>
             <div style="font-weight:800;color:#065F46;font-size:13.5px;">
@@ -1769,6 +1799,7 @@
       correctionRecordId = '';
       document.getElementById('drafter-correction-banner').classList.add('hidden');
       document.getElementById('drafter-round-badge').textContent = 'Pusingan 1';
+      document.getElementById('btn-submit-hod').innerHTML = '<i class="fa-solid fa-paper-plane"></i> Hantar Checklist ke HOD';
       localStorage.removeItem(LS_KEYS.DRAFTER_DRAFT);
       document.getElementById('inp-nofile').value = '';
       document.getElementById('inp-nosheet').value = '';
@@ -1792,6 +1823,7 @@
       correctionRecordId = '';
       document.getElementById('drafter-correction-banner').classList.add('hidden');
       document.getElementById('drafter-round-badge').textContent = 'Pusingan 1';
+      document.getElementById('btn-submit-hod').innerHTML = '<i class="fa-solid fa-paper-plane"></i> Hantar Checklist ke HOD';
       drafterItemsState.forEach(r => {
         if (r.type === 'item') {
           r.return_reason = '';
@@ -1819,7 +1851,8 @@
 
       document.getElementById('drafter-correction-banner').classList.remove('hidden');
       document.getElementById('corr-id-label').textContent = `${rec.noFile}-${rec.noSheet} ${rec.jenis} (${rec.idSemakan})`;
-      document.getElementById('drafter-round-badge').textContent = 'Pusingan 2 (Pembetulan)';
+      document.getElementById('drafter-round-badge').textContent = 'Pusingan 2 (Semakan Kedua Drafter)';
+      document.getElementById('btn-submit-hod').innerHTML = '<i class="fa-solid fa-paper-plane"></i> Hantar Semakan Kedua ke HOD';
 
       const applyCorrectionItems = (schema) => {
         const cleanSchemaRows = renumberClientRows(schema.rows || []);
@@ -1937,6 +1970,7 @@
             hodQueueData = res.hodQueue;
             localStorage.setItem(LS_KEYS.HOD_QUEUE_CACHE, JSON.stringify(res.hodQueue));
             updateHodPendingBadgeCount(res.hodQueue);
+            renderDrafterReturnedQueue();
             if (currentView === 'hod') renderHodQueueTable();
           }
         },
@@ -1962,7 +1996,8 @@
       document.getElementById('view-' + tab).classList.remove('hidden');
       document.getElementById('tab-btn-' + tab).classList.add('on');
 
-      if (tab === 'hod') loadHodQueue();
+      if (tab === 'drafter') renderDrafterReturnedQueue();
+      else if (tab === 'hod') loadHodQueue();
       else if (tab === 'dashboard') loadDashboard();
     }
 
@@ -2074,6 +2109,58 @@
       } else {
         badge.classList.add('hidden');
       }
+      renderDrafterReturnedQueue();
+    }
+
+    function renderDrafterReturnedQueue() {
+      const panel = document.getElementById('drafter-returned-panel');
+      const tbody = document.getElementById('drafter-returned-tbody');
+      const chip = document.getElementById('drafter-returned-count-chip');
+      const navBadge = document.getElementById('drafter-return-nav-badge');
+      if (!panel || !tbody) return;
+
+      const isDrafterRole = currentUserSession && currentUserSession.role === 'DRAFTER';
+      const userName = currentUserSession ? String(currentUserSession.displayName || currentUserSession.username || '').trim().toUpperCase() : '';
+
+      const returnedList = (hodQueueData || []).filter(r => {
+        const isRet = String(r.status || '').indexOf('RETURNED') === 0;
+        if (!isRet) return false;
+        if (isDrafterRole && userName) {
+          return String(r.namaPelukis || '').trim().toUpperCase() === userName;
+        }
+        return true;
+      });
+
+      if (navBadge) {
+        navBadge.textContent = returnedList.length;
+        navBadge.classList.toggle('hidden', returnedList.length === 0);
+      }
+
+      if (!returnedList.length) {
+        panel.classList.add('hidden');
+        return;
+      }
+
+      panel.classList.remove('hidden');
+      if (chip) chip.textContent = `${returnedList.length} Pelan Return`;
+
+      tbody.innerHTML = returnedList.map(r => {
+        const isMinor = String(r.status || '').indexOf('KESALAHAN KECIL') !== -1;
+        return `
+          <tr class="${isMinor ? 'row-minor' : 'row-err'}">
+            <td><span class="chip info" style="font-weight:750;">${r.jenis}</span></td>
+            <td><b>${r.noFile}</b> <span style="color:var(--muted);">(Sheet ${r.noSheet})</span></td>
+            <td style="font-weight:650;">${r.namaPelukis}</td>
+            <td><span class="chip ${isMinor ? 'minor' : 'bad'}">${r.status}</span></td>
+            <td style="font-size:12px;color:var(--ink2);">${r.ulasan || 'Sila semak item bertanda merah di dalam borang.'}</td>
+            <td class="tc">
+              <button type="button" class="btn yel" style="padding:6px 12px;font-size:12px;" onclick="openDrafterCorrectionFromHod('${r.idSemakan}')">
+                <i class="fa-solid fa-pen-to-square"></i> Buka &amp; Buat Pembetulan
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
     }
 
     function refreshHodPendingBadge() {
@@ -2082,6 +2169,7 @@
           hodQueueData = list;
           localStorage.setItem(LS_KEYS.HOD_QUEUE_CACHE, JSON.stringify(list));
           updateHodPendingBadgeCount(list);
+          renderDrafterReturnedQueue();
         }
       }, null, 10000);
     }
@@ -2345,6 +2433,7 @@
       correctionRecordId = '';
       document.getElementById('drafter-correction-banner').classList.add('hidden');
       document.getElementById('drafter-round-badge').textContent = 'Pusingan 1';
+      document.getElementById('btn-submit-hod').innerHTML = '<i class="fa-solid fa-paper-plane"></i> Hantar Checklist ke HOD';
 
       const draft = getDrafterDraftObj();
       const jenis = document.getElementById('inp-jenis').value;
@@ -2534,7 +2623,7 @@
 
       const isSecondRound = String(rec.pusingan || '').indexOf('2') !== -1 || String(rec.status || '').indexOf('KEDUA') !== -1;
       const sessionRole = (currentUserSession && (currentUserSession.role === 'HOD 1' || currentUserSession.role === 'HOD 2')) ? currentUserSession.role : '';
-      const targetRole = sessionRole || (isSecondRound ? 'HOD 2' : (rec.dihantarKepada === 'HOD 2' ? 'HOD 2' : 'HOD 1'));
+      const targetRole = sessionRole || (rec.dihantarKepada === 'HOD 2' ? 'HOD 2' : 'HOD 1');
 
       activeHodRecord.items.forEach(it => {
         it.hod_active_status = (targetRole === 'HOD 2') ? (it.hod2_status || it.hod1_status || '') : (it.hod1_status || '');
