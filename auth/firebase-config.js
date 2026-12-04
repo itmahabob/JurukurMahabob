@@ -18,7 +18,7 @@ window.JMC_CONFIG = {
   vapidKey: 'BNwERIEuwghDzHypIIxznlZ4wqp3l1-_l1EucZexO6yzssUcxDBzP5tzpdJid3r-7U-o_CF-Q0umfkjAxC7ADFk',
 
   // URL /exec bagi Apps Script pusat (apps-script/JMCCore.gs)
-  coreUrl: 'ISI_URL_JMC_CORE_EXEC',
+  coreUrl: 'https://script.google.com/macros/s/AKfycbwzamd5O8QEZl9mN8pzrN3P1uQXGWj2ogXO9QVh4C1K59dBnnW5hfFPuJi_JSsv5bj_/exec',
 
   sdkVersion: '13.4.0',
 
