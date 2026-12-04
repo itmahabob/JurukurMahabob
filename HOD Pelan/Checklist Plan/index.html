@@ -387,6 +387,8 @@
                   <option value="TITLE">TITLE (Kerja Title)</option>
                   <option value="GPS">GPS (Proses Data GPS)</option>
                   <option value="STATIK">STATIK (GNSS)</option>
+                  <option value="SEK4">SEK4 (Pengambilan Seksyen 4)</option>
+                  <option value="SEK8">SEK8 (Pengambilan Seksyen 8)</option>
                 </select>
               </div>
               <div class="field">
@@ -491,6 +493,7 @@
                     <option value="ALL">Semua Jenis Kerja</option>
                     <option value="TOPO">TOPO</option><option value="UMAP">UMAP</option><option value="PRECOMP">PRECOMP</option>
                     <option value="TITLE">TITLE</option><option value="GPS">GPS</option><option value="STATIK">STATIK</option>
+                    <option value="SEK4">SEK4</option><option value="SEK8">SEK8</option>
                   </select>
                 </div>
                 <div class="field">
@@ -778,7 +781,7 @@
 
       let STAFF_NAMES = JSON.parse(localStorage.getItem(LS_KEYS.STAFF_CACHE) || 'null') ||
         ['NABILA', 'NAIM', 'ARINA', 'HANA', 'ALIF', 'AIN', 'SYAZANA', 'KAKLAH', 'ABG MIZI'];
-      const JENIS_ORDER = ['TOPO', 'UMAP', 'PRECOMP', 'TITLE', 'GPS', 'STATIK'];
+      const JENIS_ORDER = ['TOPO', 'UMAP', 'PRECOMP', 'TITLE', 'GPS', 'STATIK', 'SEK4', 'SEK8'];
       let currentView = 'drafter';
       let drafterSchema = null;
       let drafterItemsState = [];
