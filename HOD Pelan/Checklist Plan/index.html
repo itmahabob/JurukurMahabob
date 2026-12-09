@@ -87,53 +87,21 @@
       box-shadow: 0 25px 50px -12px rgba(0, 0, 0, .45);
       border-top: 5px solid var(--yel);
     }
-    .login-brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 18px;
-    }
+    .login-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
     .login-logo {
-      width: 46px;
-      height: 46px;
-      border-radius: 12px;
-      background: var(--ind-950);
-      color: var(--yel);
-      display: grid;
-      place-items: center;
-      font-weight: 800;
-      font-size: 16px;
-      letter-spacing: .5px;
-      flex: none;
+      width: 46px; height: 46px; border-radius: 12px;
+      background: var(--ind-950); color: var(--yel);
+      display: grid; place-items: center;
+      font-weight: 800; font-size: 16px; letter-spacing: .5px; flex: none;
       border: 2px solid rgba(250, 204, 21, .35);
     }
-    .login-brand h1 {
-      font-size: 16px;
-      font-weight: 800;
-      color: var(--ind-950);
-      line-height: 1.25;
-    }
-    .login-brand p {
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 2px;
-    }
-    .pwd-wrap {
-      position: relative;
-      display: flex;
-      align-items: center;
-    }
-    .pwd-wrap input {
-      padding-right: 40px;
-    }
+    .login-brand h1 { font-size: 16px; font-weight: 800; color: var(--ind-950); line-height: 1.25; }
+    .login-brand p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .pwd-wrap { position: relative; display: flex; align-items: center; }
+    .pwd-wrap input { padding-right: 40px; }
     .pwd-toggle {
-      position: absolute;
-      right: 8px;
-      border: 0;
-      background: transparent;
-      color: var(--muted);
-      padding: 6px;
-      font-size: 13px;
+      position: absolute; right: 8px; border: 0; background: transparent;
+      color: var(--muted); padding: 6px; font-size: 13px;
     }
     .pwd-toggle:hover { color: var(--ind-600); }
 
@@ -185,17 +153,9 @@
       flex-wrap: wrap;
     }
     .user-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 11.5px;
-      font-weight: 750;
-      padding: 5px 10px;
-      border-radius: 999px;
-      background: var(--ind-50);
-      color: var(--ind-900);
-      border: 1px solid var(--ind-100);
-      white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11.5px; font-weight: 750; padding: 5px 10px; border-radius: 999px;
+      background: var(--ind-50); color: var(--ind-900); border: 1px solid var(--ind-100); white-space: nowrap;
     }
     .sync-pill {
       display: inline-flex; align-items: center; gap: 5px;
@@ -444,7 +404,7 @@
 <body>
 
   <!-- =======================================================================
-       SKRIN LOG MASUK (LOGIN GATE — STAF DRAFTER / HOD 1 / HOD 2 / ADMIN)
+       SKRIN LOG MASUK (akaun disahkan di pelayan — tiada kata laluan dalam kod)
        ======================================================================= -->
   <div id="login-gate" class="login-gate no-print">
     <div class="login-card">
@@ -460,43 +420,14 @@
 
       <form onsubmit="handleUserLogin(event)">
         <div class="field" style="margin-bottom:12px;">
-          <label for="login-username">ID Pengguna / Nama Staf *</label>
-          <input
-            type="text"
-            id="login-username"
-            list="login-user-suggestions"
-            class="ctrl bold upper"
-            placeholder="cth: ALIF / HOD1 / HOD2 / ADMIN"
-            autocomplete="username"
-            required
-          />
-          <datalist id="login-user-suggestions">
-            <option value="HOD1">HOD 1 — PN. SALWA</option>
-            <option value="HOD2">HOD 2 — PN. KHADIJAH</option>
-            <option value="ADMIN">ADMIN QC</option>
-            <option value="NABILA"></option>
-            <option value="NAIM"></option>
-            <option value="ARINA"></option>
-            <option value="HANA"></option>
-            <option value="ALIF"></option>
-            <option value="AIN"></option>
-            <option value="SYAZANA"></option>
-            <option value="KAKLAH"></option>
-            <option value="ABG MIZI"></option>
-          </datalist>
+          <label for="login-username">ID Pengguna *</label>
+          <input type="text" id="login-username" class="ctrl bold upper" placeholder="ID Pengguna" autocomplete="username" required />
         </div>
 
         <div class="field" style="margin-bottom:16px;">
           <label for="login-password">Kata Laluan *</label>
           <div class="pwd-wrap">
-            <input
-              type="password"
-              id="login-password"
-              class="ctrl bold"
-              placeholder="Masukkan kata laluan..."
-              autocomplete="current-password"
-              required
-            />
+            <input type="password" id="login-password" class="ctrl bold" placeholder="Masukkan kata laluan..." autocomplete="current-password" required />
             <button type="button" class="pwd-toggle" onclick="toggleLoginPwdVisibility()" title="Lihat / Sembunyi Kata Laluan">
               <i id="login-pwd-eye" class="fa-solid fa-eye"></i>
             </button>
@@ -1167,8 +1098,8 @@
           Tukar Kata Laluan Akaun (<span id="acc-modal-username">-</span>)
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;">
-          <input type="password" id="acc-old-pwd" class="ctrl" placeholder="Kata laluan semasa" />
-          <input type="password" id="acc-new-pwd" class="ctrl" placeholder="Kata laluan baharu (minima 4 aksara)" />
+          <input type="password" id="acc-old-pwd" class="ctrl" placeholder="Kata laluan semasa" autocomplete="current-password" />
+          <input type="password" id="acc-new-pwd" class="ctrl" placeholder="Kata laluan baharu (minima 8 aksara)" autocomplete="new-password" />
           <button type="button" id="btn-change-pwd" class="btn p" style="justify-content:center;" onclick="submitChangePassword()">
             <i class="fa-solid fa-key"></i> Kemas Kini Kata Laluan
           </button>
@@ -1177,11 +1108,11 @@
 
       <div id="admin-account-manager" class="hidden">
         <div style="font-size:12px;font-weight:800;color:var(--ind-950);margin-bottom:6px;">
-          <i class="fa-solid fa-users-gear" style="margin-right:5px;"></i>Daftar / Kemas Kini Akaun Pengguna (Admin)
+          <i class="fa-solid fa-users-gear" style="margin-right:5px;"></i>Daftar / Reset Akaun Pengguna (Admin)
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
           <input type="text" id="adm-new-user" class="ctrl bold upper" placeholder="Username (cth: FARAH)" />
-          <input type="text" id="adm-new-pass" class="ctrl" placeholder="Kata laluan (cth: jmc123)" />
+          <input type="password" id="adm-new-pass" class="ctrl" placeholder="Kata laluan (min. 8 aksara)" autocomplete="new-password" />
           <input type="text" id="adm-new-display" class="ctrl bold upper" placeholder="Nama Paparan" />
           <select id="adm-new-role" class="ctrl bold">
             <option value="DRAFTER">DRAFTER</option>
@@ -1217,9 +1148,6 @@
 
   <script>
     // KONFIGURASI APLIKASI
-    // UBAH IS_PREVIEW KE false JIKA SUDAH DI-DEPLOY DAN DI-HUBUNGKAN KE GAS BACKEND
-    const IS_PREVIEW = false;
-
     const GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxlPUr-OKiOCPbmnfSsCP6yPHiER58R--6sUMlRefz8Hcxu_R8cT-RiLSVi2We7ebPvEA/exec';
 
     const HOD_DEFAULT_NAMES = {
@@ -1229,7 +1157,7 @@
 
     const LS_KEYS = {
       API_URL: 'jmc_qc_webapp_url',
-      AUTH_SESSION: 'jmc_qc_auth_session_v1',
+      AUTH_SESSION: 'jmc_qc_auth_session_v2',
       STAFF_CACHE: 'jmc_qc_staff_cache_v1',
       DRAFTER_DRAFT: 'jmc_qc_drafter_draft_v2',
       SCHEMA_PREFIX: 'jmc_qc_schema_v6_',
@@ -1320,42 +1248,25 @@
     }
 
     // =========================================================================
-    // SISTEM LOG MASUK & KAWALAN HAK AKSES ROLE
+    // SISTEM LOG MASUK, TOKEN SESI & KAWALAN HAK AKSES ROLE
+    // Kata laluan TIDAK disimpan / disemak dalam pelayar. Semua disahkan di pelayan.
     // =========================================================================
+    function getSessionToken() {
+      return (currentUserSession && currentUserSession.token) ? currentUserSession.token : '';
+    }
+
     function toggleLoginPwdVisibility() {
       const inp = document.getElementById('login-password');
       const eye = document.getElementById('login-pwd-eye');
-      if (inp.type === 'password') {
-        inp.type = 'text';
-        eye.className = 'fa-solid fa-eye-slash';
-      } else {
-        inp.type = 'password';
-        eye.className = 'fa-solid fa-eye';
-      }
-    }
-
-    function evaluateLocalFallbackLogin(username, password) {
-      const u = String(username || '').trim().toUpperCase();
-      const p = String(password || '').trim();
-      if (u === 'ADMIN' && (p === 'admin2026' || p === 'edudigital')) {
-        return { username: 'ADMIN', displayName: 'ADMIN QC', role: 'ADMIN' };
-      }
-      if ((u === 'HOD1' || u === 'HOD 1' || u === 'PN. SALWA') && p === 'hod2026') {
-        return { username: 'HOD1', displayName: 'PN. SALWA', role: 'HOD 1' };
-      }
-      if ((u === 'HOD2' || u === 'HOD 2' || u === 'PN. KHADIJAH') && p === 'hod2026') {
-        return { username: 'HOD2', displayName: 'PN. KHADIJAH', role: 'HOD 2' };
-      }
-      if (STAFF_NAMES.indexOf(u) !== -1 && (p === 'jmc123' || p === 'edudigital')) {
-        return { username: u, displayName: u, role: 'DRAFTER' };
-      }
-      return null;
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      eye.className = show ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye';
     }
 
     function handleUserLogin(event) {
       event.preventDefault();
       const username = document.getElementById('login-username').value.trim().toUpperCase();
-      const password = document.getElementById('login-password').value.trim();
+      const password = document.getElementById('login-password').value;
       const errBox = document.getElementById('login-error-box');
       const btn = document.getElementById('btn-login-submit');
 
@@ -1365,15 +1276,9 @@
         errBox.classList.remove('hidden');
         return;
       }
-
-      if (IS_PREVIEW) {
-        const previewUser = evaluateLocalFallbackLogin(username, password);
-        if (!previewUser) {
-          errBox.textContent = 'ID Pengguna atau Kata Laluan tidak sah (Mod Preview).';
-          errBox.classList.remove('hidden');
-          return;
-        }
-        completeLoginSession(previewUser);
+      if (!navigator.onLine) {
+        errBox.textContent = 'Tiada sambungan internet. Log masuk memerlukan talian internet.';
+        errBox.classList.remove('hidden');
         return;
       }
 
@@ -1384,23 +1289,20 @@
         userObj => {
           btn.disabled = false;
           btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Log Masuk ke Sistem QC';
+          if (!userObj || !userObj.token) {
+            errBox.textContent = 'Pelayan belum dikemas kini (tiada token sesi). Sila Deploy New Version Code.gs.';
+            errBox.classList.remove('hidden');
+            return;
+          }
           completeLoginSession(userObj);
         },
         err => {
           btn.disabled = false;
           btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Log Masuk ke Sistem QC';
-          // Jika sambungan offline atau backend belum dikemas kini, benarkan akaun lalai asas
-          if (!navigator.onLine || /Fungsi tidak dibenarkan/i.test(String(err.message))) {
-            const fallbackUser = evaluateLocalFallbackLogin(username, password);
-            if (fallbackUser) {
-              completeLoginSession(fallbackUser);
-              return;
-            }
-          }
           errBox.textContent = err.message || 'ID Pengguna atau Kata Laluan tidak sah.';
           errBox.classList.remove('hidden');
         },
-        10000
+        15000
       );
     }
 
@@ -1414,13 +1316,31 @@
       showToast(`Selamat datang, ${userObj.displayName} (${userObj.role})`);
     }
 
-    function logoutUser() {
-      if (!confirm('Log keluar daripada sesi semasa?')) return;
+    function showLoginGate(msg) {
       currentUserSession = null;
       localStorage.removeItem(LS_KEYS.AUTH_SESSION);
       document.getElementById('app-top-bar').classList.add('hidden');
       document.getElementById('app-main-scroll').classList.add('hidden');
       document.getElementById('login-gate').classList.remove('hidden');
+      document.querySelectorAll('.modal.on').forEach(m => m.classList.remove('on'));
+      const errBox = document.getElementById('login-error-box');
+      if (msg) { errBox.textContent = msg; errBox.classList.remove('hidden'); }
+      else errBox.classList.add('hidden');
+    }
+
+    // Dipanggil automatik bila pelayan balas "SESI_TAMAT"
+    let sessionExpiredHandled = false;
+    function handleSessionExpired(msg) {
+      if (sessionExpiredHandled) return;
+      sessionExpiredHandled = true;
+      showLoginGate(String(msg || '').replace(/^.*SESI_TAMAT:\s*/, '') || 'Sesi tamat. Sila log masuk semula.');
+      setTimeout(() => { sessionExpiredHandled = false; }, 2000);
+    }
+
+    function logoutUser() {
+      if (!confirm('Log keluar daripada sesi semasa?')) return;
+      if (getSessionToken()) runServer('logoutSession', [], null, null, 8000);
+      showLoginGate('');
     }
 
     function applyUserRolePermissions() {
@@ -1437,15 +1357,16 @@
       const isAdmin = (role === 'ADMIN');
       const canAccessHod = (isHod || isAdmin);
 
-      // Kawalan paparan tab mengikut role
+      // Paparan ikut peranan (kawalan sebenar dibuat di pelayan)
       document.getElementById('tab-btn-hod').classList.toggle('hidden', !canAccessHod);
       document.getElementById('btn-banner-open-hod').classList.toggle('hidden', !canAccessHod);
       document.getElementById('btn-manage-staff').classList.toggle('hidden', !isAdmin);
       document.getElementById('btn-url-api').classList.toggle('hidden', !isAdmin);
 
-      // Auto-set nama staf pada Borang Drafter jika login sebagai Drafter
+      const selNama = document.getElementById('inp-nama');
+      selNama.disabled = (role === 'DRAFTER');
+
       if (role === 'DRAFTER') {
-        const selNama = document.getElementById('inp-nama');
         if (STAFF_NAMES.indexOf(displayName) === -1) {
           STAFF_NAMES.push(displayName);
           renderStaffDropdowns();
@@ -1476,10 +1397,10 @@
 
     function submitChangePassword() {
       if (!currentUserSession) return;
-      const oldPwd = document.getElementById('acc-old-pwd').value.trim();
-      const newPwd = document.getElementById('acc-new-pwd').value.trim();
-      if (!oldPwd || newPwd.length < 4) {
-        alert('Sila masukkan kata laluan semasa dan kata laluan baharu (sekurang-kurangnya 4 aksara).');
+      const oldPwd = document.getElementById('acc-old-pwd').value;
+      const newPwd = document.getElementById('acc-new-pwd').value;
+      if (!oldPwd || newPwd.trim().length < 8) {
+        alert('Sila masukkan kata laluan semasa dan kata laluan baharu (sekurang-kurangnya 8 aksara).');
         return;
       }
       const btn = document.getElementById('btn-change-pwd');
@@ -1491,23 +1412,24 @@
           btn.disabled = false;
           btn.innerHTML = '<i class="fa-solid fa-key"></i> Kemas Kini Kata Laluan';
           closeAccountModal();
-          showToast(res.message || 'Kata laluan berjaya ditukar');
+          showToast((res && res.message) || 'Kata laluan berjaya ditukar');
         },
         err => {
           btn.disabled = false;
           btn.innerHTML = '<i class="fa-solid fa-key"></i> Kemas Kini Kata Laluan';
           alert('Ralat: ' + err.message);
-        }
+        },
+        20000
       );
     }
 
     function adminSaveUserAccount() {
       const u = document.getElementById('adm-new-user').value.trim().toUpperCase();
-      const p = document.getElementById('adm-new-pass').value.trim();
+      const p = document.getElementById('adm-new-pass').value;
       const d = document.getElementById('adm-new-display').value.trim().toUpperCase() || u;
       const r = document.getElementById('adm-new-role').value;
-      if (!u || !p) {
-        alert('Sila lengkapkan Username dan Kata Laluan.');
+      if (!u || p.trim().length < 8) {
+        alert('Sila lengkapkan Username dan Kata Laluan (sekurang-kurangnya 8 aksara).');
         return;
       }
       const btn = document.getElementById('btn-admin-save-user');
@@ -1521,13 +1443,14 @@
           document.getElementById('adm-new-user').value = '';
           document.getElementById('adm-new-pass').value = '';
           document.getElementById('adm-new-display').value = '';
-          showToast(res.message || 'Akaun pengguna berjaya disimpan');
+          showToast((res && res.message) || 'Akaun pengguna berjaya disimpan');
         },
         err => {
           btn.disabled = false;
           btn.innerHTML = '<i class="fa-solid fa-user-check"></i> Simpan Akaun Pengguna';
           alert('Ralat: ' + err.message);
-        }
+        },
+        20000
       );
     }
 
@@ -1580,7 +1503,13 @@
       bootstrapInitialAppData();
     }
 
-    function runServer(fnName, args, onSuccess, onFailure, timeoutMs) {
+    function runServer(fnName, args, onSuccess, onFailureOrig, timeoutMs) {
+      const onFailure = (err) => {
+        const msg = String((err && err.message) || err || '');
+        if (msg.indexOf('SESI_TAMAT') !== -1) handleSessionExpired(msg);
+        if (onFailureOrig) onFailureOrig(err instanceof Error ? err : new Error(msg));
+      };
+      const token = getSessionToken();
       let finished = false;
       const limit = timeoutMs || 10000;
       const timer = setTimeout(() => {
@@ -1605,7 +1534,7 @@
             clearTimeout(timer);
             if (onFailure) onFailure(err);
           });
-        runner[fnName].apply(runner, args || []);
+        runner.apiCall(fnName, args || [], token);
         return;
       }
 
@@ -1622,7 +1551,7 @@
         redirect: 'follow',
         cache: 'no-store',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ fn: fnName, args: args || [] })
+        body: JSON.stringify({ fn: fnName, args: args || [], token: token })
       })
         .then(res => {
           if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -2105,11 +2034,8 @@
       const userName = currentUserSession ? String(currentUserSession.displayName || currentUserSession.username || '').trim().toUpperCase() : '';
 
       const returnedList = (hodQueueData || []).filter(r => {
-        const isRet = String(r.status || '').indexOf('RETURNED') === 0;
-        if (!isRet) return false;
-        if (isDrafterRole && userName) {
-          return String(r.namaPelukis || '').trim().toUpperCase() === userName;
-        }
+        if (String(r.status || '').indexOf('RETURNED') !== 0) return false;
+        if (isDrafterRole && userName) return String(r.namaPelukis || '').trim().toUpperCase() === userName;
         return true;
       });
 
@@ -3194,10 +3120,12 @@
       renderStaffDropdowns();
       restoreDrafterHeaderFromLocal();
 
-      // Pulihkan sesi log masuk sedia ada jika pengguna belum log keluar
+      // Buang sesi versi lama (tanpa token) — paksa semua log masuk semula sekali
+      try { localStorage.removeItem('jmc_qc_auth_session_v1'); } catch (e) {}
+
       try {
         const savedAuth = JSON.parse(localStorage.getItem(LS_KEYS.AUTH_SESSION) || 'null');
-        if (savedAuth && savedAuth.username && savedAuth.role) {
+        if (savedAuth && savedAuth.username && savedAuth.role && savedAuth.token) {
           currentUserSession = savedAuth;
           applyUserRolePermissions();
           bootstrapInitialAppData();
