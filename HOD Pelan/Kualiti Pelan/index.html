@@ -21,8 +21,40 @@
     <script>
         // Use the /exec URL shown under Deploy > Manage deployments.
         const webAppUrl = 'https://script.google.com/macros/s/AKfycbzQnaETdF91va_0MYUjtKBgh3geIQMbjEvlfSXtFgRwpDW30lSVvkHxU9U9pj1TxPAR/exec';
+        const qcFrame = document.getElementById('qcFrame');
+        const portalOrigin = 'https://itmahabob.github.io';
+
+        function isQcFrame(source) {
+            try {
+                while (source && source !== window) {
+                    if (source === qcFrame.contentWindow) return true;
+                    const parent = source.parent;
+                    if (source === parent) return false;
+                    source = parent;
+                }
+            } catch (error) {
+                return false;
+            }
+            return false;
+        }
+
+        window.addEventListener('message', event => {
+            if (event.data?.type !== 'jmc-qc-portal-request' ||
+                typeof event.data.nonce !== 'string' || event.data.nonce.length > 64 ||
+                !/^https:\/\/(?:script\.google\.com|[a-z0-9-]+-script\.googleusercontent\.com)$/.test(event.origin) ||
+                !isQcFrame(event.source)) return;
+
+            // Also reject attempts to put the entire portal inside another site.
+            try {
+                if (location.origin !== portalOrigin || window.top.location.origin !== portalOrigin) return;
+            } catch (error) {
+                return;
+            }
+            event.source.postMessage({ type: 'jmc-qc-portal-confirm', nonce: event.data.nonce }, event.origin);
+        });
+
         document.getElementById('openQc').href = webAppUrl;
-        document.getElementById('qcFrame').src = webAppUrl;
+        qcFrame.src = webAppUrl;
     </script>
 </body>
 </html>
