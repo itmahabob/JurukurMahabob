@@ -173,7 +173,10 @@
                         <h3 class="font-bold text-jm-navy text-lg">Rekod Fail &amp; Keputusan Semakan QC</h3>
                         <p id="recordsCount" class="text-xs text-slate-500 mt-0.5">Menyiapkan rekod...</p>
                     </div>
-                    <div class="no-print flex items-center gap-2">
+                    <div class="no-print flex flex-wrap items-center gap-2">
+                        <button type="button" id="btnAddFile" class="px-3.5 py-2 bg-jm-gold hover:bg-jm-amber text-jm-navy rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                            <i class="fa-solid fa-plus" aria-hidden="true"></i><span>Tambah Fail</span>
+                        </button>
                         <button type="button" id="btnCSV" class="px-3.5 py-2 bg-white hover:bg-blue-50 text-jm-navy border border-slate-300 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors">
                             <i class="fa-solid fa-file-arrow-down text-jm-blue"></i><span>Eksport</span>
                         </button>
@@ -275,6 +278,55 @@
         </div>
     </div>
 
+    <dialog id="addFileDialog" aria-labelledby="addFileTitle" class="no-print m-auto w-[calc(100%-2rem)] max-w-2xl max-h-[90vh] overflow-auto rounded-2xl bg-white text-jm-navy shadow-xl backdrop:bg-jm-navy/50">
+        <form id="addFileForm">
+            <div class="bg-jm-navy px-5 py-4 border-b-4 border-jm-gold">
+                <h4 id="addFileTitle" class="text-base font-extrabold text-white">Tambah Fail QC</h4>
+            </div>
+            <div class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                <label class="grid gap-1 font-semibold">Bidang
+                    <select name="category" id="addFileCategory" required class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"></select>
+                </label>
+                <label class="grid gap-1 font-semibold">No. Fail
+                    <input name="fileNumber" required maxlength="100" placeholder="Contoh 001/2026" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                </label>
+                <label class="grid gap-1 font-semibold sm:col-span-2">Perkara / Projek
+                    <textarea name="project" required rows="3" maxlength="2000" class="w-full px-3 py-2 border border-slate-300 rounded-lg"></textarea>
+                </label>
+                <label class="grid gap-1 font-semibold">Tetuan / Pelanggan
+                    <input name="client" maxlength="200" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                </label>
+                <label class="grid gap-1 font-semibold">Surveyor / Pegawai
+                    <input name="surveyor" maxlength="150" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                </label>
+                <label class="grid gap-1 font-semibold">Tarikh Fail
+                    <input type="date" name="fileDate" required class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg">
+                </label>
+                <label class="grid gap-1 font-semibold">Status Semakan QC
+                    <select name="status" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
+                        <option value="LULUS">LULUS</option>
+                        <option value="DALAM PROSES QC" selected>DALAM SEMAKAN</option>
+                        <option value="REWORK REQUIRED">REWORK</option>
+                    </select>
+                </label>
+                <label class="grid gap-1 font-semibold">Tarikh Mula
+                    <input type="date" name="startDate" class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg">
+                </label>
+                <label class="grid gap-1 font-semibold">Tarikh Akhir
+                    <input type="date" name="endDate" class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg">
+                </label>
+            </div>
+            <div class="px-5 pb-3">
+                <p class="text-xs text-slate-600">Rekod disimpan dalam browser ini sahaja.</p>
+                <p id="addFileError" role="alert" class="text-sm text-red-700"></p>
+            </div>
+            <div class="border-t border-slate-200 px-5 py-4 flex flex-wrap justify-end gap-2">
+                <button type="button" id="btnCancelAdd" class="px-4 py-2 rounded-lg border border-slate-300 text-sm font-semibold">Batal</button>
+                <button type="submit" class="px-4 py-2 rounded-lg bg-jm-navy text-white text-sm font-semibold">Simpan Fail</button>
+            </div>
+        </form>
+    </dialog>
+
     <!-- Toast -->
     <div id="toast" class="fixed bottom-6 right-6 z-[120] px-4 py-3 rounded-xl text-sm flex items-center gap-3 transition-all transform translate-y-2 opacity-0 hidden max-w-sm shadow-xl">
         <i id="toastIcon" class="w-5 text-center shrink-0"></i>
@@ -337,7 +389,7 @@
         { MAKLUMAT: 'UTILITI', TARIKH: '2026-02-08', 'NO. FAIL': 'JMB/UMP/2026/003', PERKARA: 'Pengumpulan Data Spasial & Pemetaan GIS UMAP', TETUAN: 'Pihak Berkuasa Tempatan', 'NAMA SURVEYOR': 'Siti Nurhaliza QC', 'TARIKH MULA': '2026-02-09', 'TARIKH AKHIR': '2026-02-18', STATUS: 'DALAM PROSES QC', REWORK: 'TIADA' }
     ];
     const PREFERRED_TAB_ORDER = ['ENGINEERING', 'TITLE', 'UTILITI', 'FOC & AMAL', 'LASER SCANNING'];
-    const CAT_SRC_LABEL = { col: 'Dari column sheet', section: 'Dari tajuk seksyen sheet', tab: 'Dari tab sheet', auto: 'Dikesan auto dari No. Fail / Perkara', none: 'Kategori tidak dapat dikesan' };
+    const CAT_SRC_LABEL = { local: 'Disimpan dalam browser ini', col: 'Dari column sheet', section: 'Dari tajuk seksyen sheet', tab: 'Dari tab sheet', auto: 'Dikesan auto dari No. Fail / Perkara', none: 'Kategori tidak dapat dikesan' };
     // [label, kelas chip Tailwind, warna carta, kelas kotak modal]
     const ST_META = {
         'LULUS': ['Lulus / Selesai', 'bg-blue-100 text-jm-royal', '#1D4ED8', 'bg-blue-50 text-jm-royal'],
@@ -346,6 +398,9 @@
     };
     const NO_SURVEYOR = '(Tiada nama)';
     const STATUS_STORAGE_PREFIX = 'jmc-qc-status:' + SHEET_PUB_ID + ':';
+    const FILE_STORAGE_PREFIX = 'jmc-qc-file:' + SHEET_PUB_ID + ':';
+    const localFileKey = (category, noFail) =>
+        FILE_STORAGE_PREFIX + JSON.stringify([category, noFail.trim().toUpperCase()]);
 
     function applySavedStatuses() {
         const keys = new Map();
@@ -461,6 +516,7 @@
             setSync('bad', 'Data sampel (offline)');
             showToast('Gagal memuat Google Sheets, papar data sampel.', 'error');
         }
+        rawData = [...loadLocalFiles(rawData), ...rawData];
         applySavedStatuses();
         initDashboard();
         $('#loader').style.display = 'none';
@@ -636,6 +692,7 @@
             cl.innerHTML = `<div class="text-center py-10 px-4 text-sm text-slate-400">${empty}</div>`;
             return;
         }
+        const localBadge = i => i.CAT_SRC === 'local' ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-semibold">Setempat</span>' : '';
         const catChip = i => `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold inline-flex items-center gap-1 ${i.CAT_SRC === 'none' ? 'bg-slate-100 text-slate-500' : 'bg-blue-100 text-jm-royal'}" title="${esc(CAT_SRC_LABEL[i.CAT_SRC] || '')}">${i.CAT_SRC === 'auto' ? '<i class="fa-solid fa-wand-magic-sparkles text-[9px]"></i>' : ''}${esc(i.MAKLUMAT)}</span>`;
         cl.innerHTML = filteredData.map(i => {
             const m = ST_META[i.STATUS] || ST_META['DALAM PROSES QC'];
@@ -644,7 +701,7 @@
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-1.5 mb-1">${catChip(i)}<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold inline-block ${m[1]}">${esc(i.STATUS)}</span>${rw}</div>
-                        <p class="font-bold text-jm-navy text-sm break-words">${esc(i['NO. FAIL'])}</p>
+                        <p class="font-bold text-jm-navy text-sm break-words">${esc(i['NO. FAIL'])}${localBadge(i)}</p>
                     </div>
                     <button type="button" data-view="${esc(i.id)}" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-jm-blue/10 text-jm-blue hover:bg-jm-blue/20 font-semibold text-[11px] transition" aria-label="Papar perincian ${esc(i['NO. FAIL'])}"><i class="fa-solid fa-eye"></i> Lihat</button>
                 </div>
@@ -667,7 +724,7 @@
                 <td class="px-3 py-3 text-slate-400">${n + 1}</td>
                 <td class="px-3 py-3">${catChip(i)}</td>
                 <td class="px-3 py-3 text-slate-600 whitespace-nowrap">${esc(fmtDate(i.TARIKH))}</td>
-                <td class="px-3 py-3 font-bold text-jm-navy break-words">${esc(i['NO. FAIL'])}</td>
+                <td class="px-3 py-3 font-bold text-jm-navy break-words">${esc(i['NO. FAIL'])}${localBadge(i)}</td>
                 <td class="px-3 py-3 text-slate-800 font-medium">${esc(i.PERKARA)}</td>
                 <td class="px-3 py-3 text-slate-600">${esc(i.TETUAN)}</td>
                 <td class="px-3 py-3 text-slate-800 font-semibold whitespace-nowrap">${esc(i['NAMA SURVEYOR'])}</td>
@@ -797,6 +854,111 @@
     }
     $('#detailModal').addEventListener('click', e => { if (e.target.id === 'detailModal' || e.target.closest('[data-close]')) closeModal(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#detailModal').classList.contains('hidden')) closeModal(); });
+
+    /* ================= TAMBAH FAIL ================= */
+    const addDialog = $('#addFileDialog');
+    const addForm = $('#addFileForm');
+    const addCategory = $('#addFileCategory');
+    addCategory.replaceChildren(...QC_TABS.map(tab => new Option(tab.name, tab.name)));
+
+    function localFileRecord(fields) {
+        const category = fields?.MAKLUMAT;
+        const noFail = fields?.['NO. FAIL'];
+        if (!QC_TABS.some(tab => tab.name === category) || typeof noFail !== 'string' || !noFail.trim()) return null;
+        const key = localFileKey(category, noFail);
+        const [record] = cleanData([fields], category, key);
+        return record ? { ...record, CAT_SRC: 'local' } : null;
+    }
+
+    function loadLocalFiles(existing) {
+        const existingKeys = new Set(existing.filter(record => !record.id.startsWith('SAMPLE-'))
+            .map(record => localFileKey(record.MAKLUMAT, record['NO. FAIL'])));
+        const records = [];
+        try {
+            for (let index = 0; index < localStorage.length; index++) {
+                const key = localStorage.key(index);
+                if (!key?.startsWith(FILE_STORAGE_PREFIX) || existingKeys.has(key)) continue;
+                try {
+                    const record = localFileRecord(JSON.parse(localStorage.getItem(key)));
+                    if (record && key === localFileKey(record.MAKLUMAT, record['NO. FAIL'])) records.push(record);
+                } catch (error) {
+                    console.warn('Rekod QC setempat tidak dapat dibaca.', error);
+                }
+            }
+        } catch (error) {
+            console.warn('Simpanan fail QC tidak dapat dibuka.', error);
+        }
+        return records.reverse();
+    }
+
+    $('#btnAddFile').addEventListener('click', () => {
+        addForm.reset();
+        const today = new Date();
+        addForm.elements.fileDate.value = [today.getFullYear(), pad2(today.getMonth() + 1), pad2(today.getDate())].join('-');
+        if (QC_TABS.some(tab => tab.name === currentTab)) addCategory.value = currentTab;
+        $('#addFileError').textContent = '';
+        addDialog.showModal();
+        addForm.elements.fileNumber.focus();
+    });
+    $('#btnCancelAdd').addEventListener('click', () => addDialog.close());
+    addForm.addEventListener('submit', event => {
+        event.preventDefault();
+        const error = $('#addFileError');
+        error.textContent = '';
+        const data = new FormData(addForm);
+        const value = name => String(data.get(name) || '').trim();
+        const category = value('category');
+        const noFail = value('fileNumber');
+        const project = value('project');
+        const start = value('startDate');
+        const end = value('endDate');
+        if (!noFail || noFail === '-' || !project) {
+            error.textContent = 'Isi No. Fail dan Perkara / Projek.';
+            return;
+        }
+        if (start && end && end < start) {
+            error.textContent = 'Tarikh Akhir mesti sama atau selepas Tarikh Mula.';
+            return;
+        }
+        const key = localFileKey(category, noFail);
+        const fields = {
+            MAKLUMAT: category,
+            TARIKH: value('fileDate'),
+            'NO. FAIL': noFail,
+            PERKARA: project,
+            TETUAN: value('client'),
+            'NAMA SURVEYOR': value('surveyor'),
+            'TARIKH MULA': start,
+            'TARIKH AKHIR': end,
+            STATUS: value('status'),
+            REWORK: 'TIADA'
+        };
+        const record = localFileRecord(fields);
+        if (!record || !fields.TARIKH || !Object.hasOwn(ST_META, fields.STATUS)) {
+            error.textContent = 'Semak bidang, tarikh fail dan status.';
+            return;
+        }
+        try {
+            const duplicate = rawData.some(row =>
+                !row.id.startsWith('SAMPLE-') && localFileKey(row.MAKLUMAT, row['NO. FAIL']) === key
+            );
+            if (duplicate || localStorage.getItem(key) !== null) {
+                error.textContent = 'Nombor fail ini sudah wujud dalam bidang yang dipilih.';
+                return;
+            }
+            localStorage.setItem(key, JSON.stringify(fields));
+        } catch (exception) {
+            error.textContent = 'Pelayar tidak dapat menyimpan fail. Cuba semula.';
+            return;
+        }
+        rawData.unshift(record);
+        if (currentTab !== 'main') currentTab = category;
+        $('#filterSearch').value = '';
+        ['#filterStatus', '#filterSurveyor', '#filterRework'].forEach(selector => $(selector).value = 'ALL');
+        initDashboard();
+        addDialog.close();
+        showToast('Fail baharu disimpan dalam browser ini.');
+    });
 
     /* ================= EKSPORT / CETAK ================= */
     function exportCSV() {
