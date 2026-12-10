@@ -2,8 +2,6 @@
 <html lang="ms">
 <head>
     <meta charset="UTF-8">
-<!-- Log masuk Firebase: mesti dimuat sebelum skrip lain -->
-<script src="../../auth/jmc-auth.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Semakan Data QC | JURUKUR MAHABOB</title>
     <!-- Tailwind CSS (CDN). Untuk production: guna assets/tailwind.css (npm run build:css) -->
@@ -317,7 +315,7 @@
                 </label>
             </div>
             <div class="px-5 pb-3">
-                <p class="text-xs text-slate-600">Rekod disimpan dalam browser ini sahaja.</p>
+                <p class="text-xs text-slate-600">Rekod disimpan ke Google Sheets dalam tab bidang yang dipilih.</p>
                 <p id="addFileError" role="alert" class="text-sm text-red-700"></p>
             </div>
             <div class="border-t border-slate-200 px-5 py-4 flex flex-wrap justify-end gap-2">
@@ -344,27 +342,26 @@
 <script>
 (function () {
     'use strict';
+    // The Apps Script runtime nests this page in a Google frame. Restrict
+    // editing UI to the known portal or a standalone Apps Script window.
+    const ancestors = Array.from(window.location.ancestorOrigins || []);
+    const topOrigin = window.top === window ? location.origin : ancestors.at(-1);
+    const allowed = topOrigin === 'https://itmahabob.github.io' || topOrigin === 'https://script.google.com';
+    if (!allowed || !window.google?.script?.run) {
+        const notice = document.createElement('p');
+        notice.className = 'm-5 text-slate-700';
+        notice.textContent = 'Buka modul ini melalui portal Jurukur Mahabob atau pautan Web App Google Apps Script dalam Chrome.';
+        document.body.replaceChildren(notice);
+        return;
+    }
     /* ================= CONFIG ================= */
-    const SHEET_PUB_ID = '2PACX-1vT9VxT7lq3YC30mu8I2jIDQoor9MyxaegkRkHD6geR5KEAmuf9sO88LIzGgw3a83aiYA7H-egUhcbex';
-    const pubURL = gid => `https://docs.google.com/spreadsheets/d/e/${SHEET_PUB_ID}/pub?${gid ? `gid=${encodeURIComponent(gid)}&single=true&` : ''}output=csv`;
-    /* KATEGORI QC — cara kategori ditentukan (ikut keutamaan):
-       1. Nama tab dalam QC_TABS (data dipecah ikut tab)
-       2. Column MAKLUMAT / BIDANG / KATEGORI dalam sheet
-       3. Baris tajuk seksyen dalam sheet (cth satu baris "ENGINEERING" sahaja, rekod di bawahnya ikut seksyen tu)
-       4. Auto-kesan dari kod No. Fail / Perkara (CAT_RULES)
-       5. FALLBACK_CATEGORY
-       Kalau data dipecah ikut tab: buka Sheet, klik tab, salin nombor selepas "#gid=" dalam URL dan isi di bawah.
-       Tab dengan gid kosong diabaikan. Kalau semua kosong, baca tab pertama sahaja. */
-    const QC_TABS = [
-        { name: 'ENGINEERING', gid: '399274151' },
-        { name: 'TITLE', gid: '1201764382' },
-        { name: 'UTILITI', gid: '421455856' },
-        { name: 'FOC & AMAL', gid: '1388053727' }
-    ];
+    const QC_TABS = ['ENGINEERING', 'TITLE', 'UTILITI', 'FOC & AMAL'].map(name => ({ name }));
     const FALLBACK_CATEGORY = 'UMUM';
-    const CSV_SOURCES = QC_TABS.some(t => t.gid)
-        ? QC_TABS.filter(t => t.gid).map(t => ({ name: t.name, url: pubURL(t.gid), defaultCategory: t.name }))
-        : [{ name: 'QC', url: pubURL(''), defaultCategory: '' }];
+    const STATUS_TO_SHEET = {
+        'LULUS': 'LULUS',
+        'DALAM PROSES QC': 'DALAM SEMAKAN',
+        'REWORK REQUIRED': 'REWORK'
+    };
     /* Auto-kesan kategori. Urutan penting: rule pertama yang padan menang. */
     const CAT_RULES = [
         ['LASER SCANNING', /\b(TLS|LIDAR|LASER|SCAN|SCANNING|POINT ?CLOUD)\b/],
@@ -380,16 +377,8 @@
         }
         return '';
     }
-    const SAMPLE_DATA = [
-        { MAKLUMAT: 'ENGINEERING', TARIKH: '2026-02-03', 'NO. FAIL': 'JMB/ENG/2026/005', PERKARA: 'Ukur Aras Terperinci & Topografi Tapak Projek', TETUAN: 'Jabatan Kerja Raya (JKR)', 'NAMA SURVEYOR': 'Sr. Ahmad Zaki', 'TARIKH MULA': '2026-02-04', 'TARIKH AKHIR': '2026-02-11', STATUS: 'LULUS', REWORK: 'TIADA' },
-        { MAKLUMAT: 'TITLE', TARIKH: '2026-01-15', 'NO. FAIL': 'JMB/TTL/2026/014', PERKARA: 'Ukur Penentuan Sempadan Lot 40822 Mukim Pekan', TETUAN: 'Perbadanan Kemajuan Negeri Pahang', 'NAMA SURVEYOR': 'Sr. Khairul Anuar', 'TARIKH MULA': '2026-01-16', 'TARIKH AKHIR': '2026-01-22', STATUS: 'LULUS', REWORK: 'TIADA' },
-        { MAKLUMAT: 'TITLE', TARIKH: '2026-01-18', 'NO. FAIL': 'JMB/TTL/2026/018', PERKARA: 'Ukur Pecah Sempadan Bangunan Kondominium Vista', TETUAN: 'Tropicana Land Corp', 'NAMA SURVEYOR': 'Sr. Ahmad Zaki', 'TARIKH MULA': '2026-01-19', 'TARIKH AKHIR': '2026-02-05', STATUS: 'DALAM PROSES QC', REWORK: 'TIADA' },
-        { MAKLUMAT: 'UTILITI', TARIKH: '2026-02-01', 'NO. FAIL': 'JMB/UMP/2026/001', PERKARA: 'Pemetaan Sempadan Zon UMAP & GIS Koridor Paip', TETUAN: 'Petronas Gas Berhad', 'NAMA SURVEYOR': 'Hafizuddin Bakar', 'TARIKH MULA': '2026-02-02', 'TARIKH AKHIR': '2026-02-10', STATUS: 'LULUS', REWORK: 'TIADA' },
-        { MAKLUMAT: 'TITLE', TARIKH: '2026-02-04', 'NO. FAIL': 'JMB/TTL/2026/029', PERKARA: 'Ukur Penandaan Sempadan Lot Industri Gebeng', TETUAN: 'BASF Petronas Chemicals', 'NAMA SURVEYOR': 'Sr. Khairul Anuar', 'TARIKH MULA': '2026-02-05', 'TARIKH AKHIR': '2026-02-12', STATUS: 'LULUS', REWORK: 'TIADA' },
-        { MAKLUMAT: 'UTILITI', TARIKH: '2026-02-08', 'NO. FAIL': 'JMB/UMP/2026/003', PERKARA: 'Pengumpulan Data Spasial & Pemetaan GIS UMAP', TETUAN: 'Pihak Berkuasa Tempatan', 'NAMA SURVEYOR': 'Siti Nurhaliza QC', 'TARIKH MULA': '2026-02-09', 'TARIKH AKHIR': '2026-02-18', STATUS: 'DALAM PROSES QC', REWORK: 'TIADA' }
-    ];
     const PREFERRED_TAB_ORDER = ['ENGINEERING', 'TITLE', 'UTILITI', 'FOC & AMAL', 'LASER SCANNING'];
-    const CAT_SRC_LABEL = { local: 'Disimpan dalam browser ini', col: 'Dari column sheet', section: 'Dari tajuk seksyen sheet', tab: 'Dari tab sheet', auto: 'Dikesan auto dari No. Fail / Perkara', none: 'Kategori tidak dapat dikesan' };
+    const CAT_SRC_LABEL = { col: 'Dari column sheet', section: 'Dari tajuk seksyen sheet', tab: 'Dari tab sheet', auto: 'Dikesan auto dari No. Fail / Perkara', none: 'Kategori tidak dapat dikesan' };
     // [label, kelas chip Tailwind, warna carta, kelas kotak modal]
     const ST_META = {
         'LULUS': ['Lulus / Selesai', 'bg-blue-100 text-jm-royal', '#1D4ED8', 'bg-blue-50 text-jm-royal'],
@@ -397,35 +386,7 @@
         'REWORK REQUIRED': ['Rework Required', 'bg-red-100 text-red-700', '#DC2626', 'bg-red-50 text-red-700']
     };
     const NO_SURVEYOR = '(Tiada nama)';
-    const STATUS_STORAGE_PREFIX = 'jmc-qc-status:' + SHEET_PUB_ID + ':';
-    const FILE_STORAGE_PREFIX = 'jmc-qc-file:' + SHEET_PUB_ID + ':';
-    const localFileKey = (category, noFail) =>
-        FILE_STORAGE_PREFIX + JSON.stringify([category, noFail.trim().toUpperCase()]);
-
-    function applySavedStatuses() {
-        const keys = new Map();
-        for (const record of rawData) {
-            if (!record.statusKey) continue;
-            keys.set(record.statusKey, (keys.get(record.statusKey) || 0) + 1);
-        }
-        for (const record of rawData) {
-            const key = record.statusKey;
-            if (!key || keys.get(key) !== 1) {
-                record.statusKey = null;
-                continue;
-            }
-            try {
-                const saved = JSON.parse(localStorage.getItem(key));
-                if (saved?.sheetStatus === record.sheetStatus && Object.hasOwn(ST_META, saved.status)) {
-                    record.STATUS = saved.status;
-                }
-            } catch (error) {
-                console.warn('Status QC dalam pelayar tidak dapat dibaca.', error);
-            }
-        }
-    }
-
-    let rawData = [], filteredData = [], dynamicTabs = [], currentTab = 'main', loading = false;
+    let rawData = [], filteredData = [], dynamicTabs = [], currentTab = 'main';
     let statusChart = null, surveyorChart = null;
 
     /* ================= HELPERS ================= */
@@ -460,67 +421,60 @@
         $('#syncStatusText').textContent = txt;
     }
 
-    /* CSV parser — sokong quote, koma & baris baru dalam sel */
-    function parseCSV(txt) {
-        txt = txt.replace(/^﻿/, '');
-        const rows = []; let row = [], cur = '', q = false;
-        for (let i = 0; i < txt.length; i++) {
-            const ch = txt[i];
-            if (q) { if (ch === '"') { if (txt[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
-            else if (ch === '"') q = true;
-            else if (ch === ',') { row.push(cur); cur = ''; }
-            else if (ch === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
-            else if (ch !== '\r') cur += ch;
-        }
-        if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
-        if (!rows.length) return [];
-        const hdr = rows[0].map(h => h.trim());
-        return rows.slice(1).filter(r => r.join('').trim() !== '').map(r => { const o = {}; hdr.forEach((h, j) => { if (h) o[h] = r[j] == null ? '' : r[j]; }); return o; });
-    }
-    async function fetchCSV(url) {
-        const sep = url.includes('?') ? '&' : '?';
-        const r = await fetch(`${url}${sep}_t=${Date.now()}`, { cache: 'no-store' });
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        const txt = await r.text();
-        if (/^\s*</.test(txt)) throw new Error('Respons bukan CSV (Sheet belum diterbitkan?)');
-        return parseCSV(txt);
+    function callQc(method, payload) {
+        return new Promise((resolve, reject) => {
+            const server = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+            if (payload === undefined) server[method]();
+            else server[method](payload);
+        });
     }
 
-    /* ================= FETCH ================= */
-    async function fetchData() {
-        if (loading) return; loading = true;
-        $('#loader').style.display = 'flex';
-        $('#refreshIcon').classList.add('fa-spin'); $('#refreshBtn').disabled = true;
-        setSync('', 'Memuatkan data...');
-        const res = await Promise.allSettled(CSV_SOURCES.map(s => fetchCSV(s.url).then(rows => cleanData(rows, s.defaultCategory, s.name))));
-        let combined = []; const fails = [];
-        res.forEach((r, i) => { if (r.status === 'fulfilled') combined = combined.concat(r.value); else { fails.push(CSV_SOURCES[i].name); console.error('Fetch error for tab ' + CSV_SOURCES[i].name + ':', r.reason); } });
-        const timeStr = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-        if (combined.length && !fails.length) {
-            rawData = combined;
-            const noCat = rawData.filter(i => i.CAT_SRC === 'none').length;
-            showWarning(noCat
-                ? `${noCat} rekod tiada kategori dan dipapar bawah "${FALLBACK_CATEGORY}". Tambah column MAKLUMAT / BIDANG / KATEGORI dalam Google Sheet, atau isi gid tab dalam QC_TABS.`
-                : '');
-            setSync('ok', `Dikemaskini: ${timeStr}`);
-            showToast(`${rawData.length} rekod dimuatkan daripada Google Sheets.`, 'success');
-        } else if (combined.length) {
-            rawData = combined;
-            showWarning(`Hanya sebahagian data berjaya dimuatkan (${rawData.length} rekod). Tab gagal: ${fails.join(', ')}.`);
-            setSync('warn', 'Sebahagian data sahaja');
-        } else {
-            rawData = cleanData(SAMPLE_DATA, '', 'SAMPLE');
-            showWarning(fails.length === CSV_SOURCES.length
-                ? 'Sambungan ke Google Sheets gagal. Angka di bawah ialah DATA SAMPEL, bukan data sebenar.'
-                : 'Google Sheet kosong atau belum diterbitkan. Angka di bawah ialah DATA SAMPEL, bukan data sebenar.');
-            setSync('bad', 'Data sampel (offline)');
-            showToast('Gagal memuat Google Sheets, papar data sampel.', 'error');
+    const latestData = new Map();
+    let activeFetch;
+    function fetchData(quiet = false, afterWrite = false) {
+        if (activeFetch) {
+            return afterWrite ? activeFetch.then(() => fetchData(quiet, true)) : activeFetch;
         }
-        rawData = [...loadLocalFiles(rawData), ...rawData];
-        applySavedStatuses();
-        initDashboard();
-        $('#loader').style.display = 'none';
-        $('#refreshIcon').classList.remove('fa-spin'); $('#refreshBtn').disabled = false; loading = false;
+        activeFetch = loadRecords(quiet).finally(() => { activeFetch = null; });
+        return activeFetch;
+    }
+
+    async function loadRecords(quiet) {
+        if (!quiet) $('#loader').style.display = 'flex';
+        $('#refreshBtn').disabled = true;
+        if (!quiet) setSync('', 'Memuatkan data...');
+        try {
+            const tabs = await callQc('getQcRecords');
+            const errors = [];
+            for (const tab of tabs) {
+                if (tab.error) {
+                    errors.push(tab.category + ' – ' + tab.error);
+                    continue;
+                }
+                const records = tab.rows.map(row => Object.fromEntries(tab.headers
+                    .map((header, index) => [header, row[index]]).filter(([header]) => header)));
+                latestData.set(tab.category, cleanData(records, tab.category, tab.category));
+            }
+            rawData = QC_TABS.flatMap(tab => latestData.get(tab.name) || []);
+            const counts = new Map();
+            for (const record of rawData) {
+                counts.set(record.statusKey, (counts.get(record.statusKey) || 0) + 1);
+            }
+            for (const record of rawData) {
+                if (counts.get(record.statusKey) !== 1) record.statusKey = null;
+            }
+            initDashboard();
+            showWarning(errors.join(' · '));
+            const time = new Date().toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'});
+            setSync(errors.length ? 'warn' : 'ok', errors.length ? 'Sebahagian tab gagal dimuatkan' : 'Dikemaskini: ' + time);
+        } catch (error) {
+            initDashboard();
+            showWarning(error.message || 'Google Sheets tidak dapat dimuatkan.');
+            setSync('bad', 'Sambungan gagal');
+        } finally {
+            $('#loader').style.display = 'none';
+            $('#refreshBtn').disabled = false;
+        }
     }
 
     /* ================= CLEAN ================= */
@@ -555,7 +509,8 @@
                 : [FALLBACK_CATEGORY, 'none'];
             const maklumat = maklumatRaw.trim().toUpperCase();
 
-            let status = getVal(['STATUS', 'STATUS QC', 'KEPUTUSAN', 'STATE']) || 'DALAM PROSES QC';
+            const sheetStatus = getVal(['STATUS', 'STATUS QC', 'STATUS SEMAKAN QC', 'KEPUTUSAN', 'STATE']);
+            let status = sheetStatus || 'DALAM PROSES QC';
             const sl = status.toLowerCase();
             if (/rework|tolak|baiki|reject|gagal|tidak lulus|tak lulus/.test(sl)) status = 'REWORK REQUIRED';
             else if (/belum|pending|menunggu/.test(sl)) status = 'DALAM PROSES QC';
@@ -569,9 +524,7 @@
             else rework = 'TIADA';
 
             const fileDate = getVal(['TARIKH', 'DATE', 'TARIKH FAIL']);
-            const statusKey = srcName !== 'SAMPLE' && noFail && noFail !== '-'
-                ? STATUS_STORAGE_PREFIX + JSON.stringify([srcName, noFail, fileDate])
-                : null;
+            const statusKey = noFail && noFail !== '-' ? JSON.stringify([srcName, noFail.toUpperCase()]) : null;
 
             /* Medan kosong dibiarkan kosong (papar "-"), bukan diisi tarikh/nama rekaan */
             out.push({
@@ -586,7 +539,7 @@
                 'TARIKH MULA': getVal(['TARIKHMULA', 'TARIKH MULA', 'START DATE']),
                 'TARIKH AKHIR': getVal(['TARIKHAKHIR', 'TARIKH AKHIR', 'END DATE']),
                 statusKey,
-                sheetStatus: status,
+                sheetStatus,
                 STATUS: status,
                 REWORK: rework
             });
@@ -692,7 +645,6 @@
             cl.innerHTML = `<div class="text-center py-10 px-4 text-sm text-slate-400">${empty}</div>`;
             return;
         }
-        const localBadge = i => i.CAT_SRC === 'local' ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-semibold">Setempat</span>' : '';
         const catChip = i => `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold inline-flex items-center gap-1 ${i.CAT_SRC === 'none' ? 'bg-slate-100 text-slate-500' : 'bg-blue-100 text-jm-royal'}" title="${esc(CAT_SRC_LABEL[i.CAT_SRC] || '')}">${i.CAT_SRC === 'auto' ? '<i class="fa-solid fa-wand-magic-sparkles text-[9px]"></i>' : ''}${esc(i.MAKLUMAT)}</span>`;
         cl.innerHTML = filteredData.map(i => {
             const m = ST_META[i.STATUS] || ST_META['DALAM PROSES QC'];
@@ -701,7 +653,7 @@
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-1.5 mb-1">${catChip(i)}<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold inline-block ${m[1]}">${esc(i.STATUS)}</span>${rw}</div>
-                        <p class="font-bold text-jm-navy text-sm break-words">${esc(i['NO. FAIL'])}${localBadge(i)}</p>
+                        <p class="font-bold text-jm-navy text-sm break-words">${esc(i['NO. FAIL'])}</p>
                     </div>
                     <button type="button" data-view="${esc(i.id)}" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-jm-blue/10 text-jm-blue hover:bg-jm-blue/20 font-semibold text-[11px] transition" aria-label="Papar perincian ${esc(i['NO. FAIL'])}"><i class="fa-solid fa-eye"></i> Lihat</button>
                 </div>
@@ -724,7 +676,7 @@
                 <td class="px-3 py-3 text-slate-400">${n + 1}</td>
                 <td class="px-3 py-3">${catChip(i)}</td>
                 <td class="px-3 py-3 text-slate-600 whitespace-nowrap">${esc(fmtDate(i.TARIKH))}</td>
-                <td class="px-3 py-3 font-bold text-jm-navy break-words">${esc(i['NO. FAIL'])}${localBadge(i)}</td>
+                <td class="px-3 py-3 font-bold text-jm-navy break-words">${esc(i['NO. FAIL'])}</td>
                 <td class="px-3 py-3 text-slate-800 font-medium">${esc(i.PERKARA)}</td>
                 <td class="px-3 py-3 text-slate-600">${esc(i.TETUAN)}</td>
                 <td class="px-3 py-3 text-slate-800 font-semibold whitespace-nowrap">${esc(i['NAMA SURVEYOR'])}</td>
@@ -810,7 +762,7 @@
         $('#mPerkara').textContent = r.PERKARA;
         renderModalStatus(r);
         $('#mStatusNote').textContent = r.statusKey
-            ? 'Simpanan dalam pelayar ini sahaja.'
+            ? 'Status akan dikemas kini terus dalam Google Sheets.'
             : 'Status hanya boleh diedit untuk rekod Google Sheets yang mempunyai nombor fail unik.';
         const modal = $('#detailModal'); modal.classList.remove('hidden'); modal.classList.add('flex');
         $('#mClose').focus();
@@ -829,23 +781,28 @@
     $('#mStatus').addEventListener('change', () => {
         $('#mStatusSave').disabled = !modalRecord?.statusKey || $('#mStatus').value === modalRecord.STATUS;
     });
-    $('#mStatusSave').addEventListener('click', () => {
+    $('#mStatusSave').addEventListener('click', async () => {
         const record = modalRecord;
         const status = $('#mStatus').value;
-        if (!record?.statusKey || !Object.hasOwn(ST_META, status) || status === record.STATUS) return;
+        if (!record?.statusKey || !Object.hasOwn(STATUS_TO_SHEET, status) || status === record.STATUS) return;
+        $('#mStatusSave').disabled = true;
+        $('#mStatus').disabled = true;
+        $('#mStatusNote').textContent = 'Menyimpan status...';
         try {
-            if (status === record.sheetStatus) localStorage.removeItem(record.statusKey);
-            else localStorage.setItem(record.statusKey, JSON.stringify({ sheetStatus: record.sheetStatus, status }));
+            await callQc('setQcStatus', {
+                category: record.MAKLUMAT, fileNumber: record['NO. FAIL'],
+                expected: record.sheetStatus, status: STATUS_TO_SHEET[status]
+            });
+            if (modalRecord === record) closeModal();
+            showToast('Status disimpan ke Google Sheets.');
+            await fetchData(true, true);
         } catch (error) {
-            $('#mStatusNote').textContent = 'Pelayar tidak dapat menyimpan status. Cuba semula.';
-            return;
+            if (modalRecord === record) {
+                $('#mStatusNote').textContent = error.message || 'Status gagal disimpan.';
+                $('#mStatus').disabled = false;
+                $('#mStatusSave').disabled = false;
+            }
         }
-        record.STATUS = status;
-        renderModalStatus(record);
-        $('#mStatusNote').textContent = 'Status disimpan dalam pelayar ini.';
-        $('#mStatus').focus();
-        populateFilterDropdowns();
-        applyFilters();
     });
     function closeModal() {
         modalRecord = null;
@@ -861,36 +818,6 @@
     const addCategory = $('#addFileCategory');
     addCategory.replaceChildren(...QC_TABS.map(tab => new Option(tab.name, tab.name)));
 
-    function localFileRecord(fields) {
-        const category = fields?.MAKLUMAT;
-        const noFail = fields?.['NO. FAIL'];
-        if (!QC_TABS.some(tab => tab.name === category) || typeof noFail !== 'string' || !noFail.trim()) return null;
-        const key = localFileKey(category, noFail);
-        const [record] = cleanData([fields], category, key);
-        return record ? { ...record, CAT_SRC: 'local' } : null;
-    }
-
-    function loadLocalFiles(existing) {
-        const existingKeys = new Set(existing.filter(record => !record.id.startsWith('SAMPLE-'))
-            .map(record => localFileKey(record.MAKLUMAT, record['NO. FAIL'])));
-        const records = [];
-        try {
-            for (let index = 0; index < localStorage.length; index++) {
-                const key = localStorage.key(index);
-                if (!key?.startsWith(FILE_STORAGE_PREFIX) || existingKeys.has(key)) continue;
-                try {
-                    const record = localFileRecord(JSON.parse(localStorage.getItem(key)));
-                    if (record && key === localFileKey(record.MAKLUMAT, record['NO. FAIL'])) records.push(record);
-                } catch (error) {
-                    console.warn('Rekod QC setempat tidak dapat dibaca.', error);
-                }
-            }
-        } catch (error) {
-            console.warn('Simpanan fail QC tidak dapat dibuka.', error);
-        }
-        return records.reverse();
-    }
-
     $('#btnAddFile').addEventListener('click', () => {
         addForm.reset();
         const today = new Date();
@@ -901,63 +828,30 @@
         addForm.elements.fileNumber.focus();
     });
     $('#btnCancelAdd').addEventListener('click', () => addDialog.close());
-    addForm.addEventListener('submit', event => {
+    addForm.addEventListener('submit', async event => {
         event.preventDefault();
-        const error = $('#addFileError');
-        error.textContent = '';
-        const data = new FormData(addForm);
-        const value = name => String(data.get(name) || '').trim();
-        const category = value('category');
-        const noFail = value('fileNumber');
-        const project = value('project');
-        const start = value('startDate');
-        const end = value('endDate');
-        if (!noFail || noFail === '-' || !project) {
-            error.textContent = 'Isi No. Fail dan Perkara / Projek.';
-            return;
-        }
-        if (start && end && end < start) {
-            error.textContent = 'Tarikh Akhir mesti sama atau selepas Tarikh Mula.';
-            return;
-        }
-        const key = localFileKey(category, noFail);
-        const fields = {
-            MAKLUMAT: category,
-            TARIKH: value('fileDate'),
-            'NO. FAIL': noFail,
-            PERKARA: project,
-            TETUAN: value('client'),
-            'NAMA SURVEYOR': value('surveyor'),
-            'TARIKH MULA': start,
-            'TARIKH AKHIR': end,
-            STATUS: value('status'),
-            REWORK: 'TIADA'
-        };
-        const record = localFileRecord(fields);
-        if (!record || !fields.TARIKH || !Object.hasOwn(ST_META, fields.STATUS)) {
-            error.textContent = 'Semak bidang, tarikh fail dan status.';
-            return;
-        }
+        const button = addForm.querySelector('[type=submit]');
+        if (button.disabled) return;
+        const errorNote = $('#addFileError');
+        const fields = Object.fromEntries(new FormData(addForm));
+        fields.status = STATUS_TO_SHEET[fields.status];
+        button.disabled = true;
+        button.textContent = 'Menyimpan…';
+        errorNote.textContent = '';
         try {
-            const duplicate = rawData.some(row =>
-                !row.id.startsWith('SAMPLE-') && localFileKey(row.MAKLUMAT, row['NO. FAIL']) === key
-            );
-            if (duplicate || localStorage.getItem(key) !== null) {
-                error.textContent = 'Nombor fail ini sudah wujud dalam bidang yang dipilih.';
-                return;
-            }
-            localStorage.setItem(key, JSON.stringify(fields));
-        } catch (exception) {
-            error.textContent = 'Pelayar tidak dapat menyimpan fail. Cuba semula.';
-            return;
+            await callQc('addQcFile', fields);
+            if (currentTab !== 'main') currentTab = fields.category;
+            $('#filterSearch').value = '';
+            ['#filterStatus', '#filterSurveyor', '#filterRework'].forEach(selector => $(selector).value = 'ALL');
+            addDialog.close();
+            showToast('Fail baharu disimpan ke Google Sheets.');
+            await fetchData(true, true);
+        } catch (error) {
+            errorNote.textContent = error.message || 'Fail gagal disimpan.';
+        } finally {
+            button.disabled = false;
+            button.textContent = 'Simpan Fail';
         }
-        rawData.unshift(record);
-        if (currentTab !== 'main') currentTab = category;
-        $('#filterSearch').value = '';
-        ['#filterStatus', '#filterSurveyor', '#filterRework'].forEach(selector => $(selector).value = 'ALL');
-        initDashboard();
-        addDialog.close();
-        showToast('Fail baharu disimpan dalam browser ini.');
     });
 
     /* ================= EKSPORT / CETAK ================= */
@@ -974,10 +868,13 @@
     }
     $('#btnCSV').onclick = exportCSV;
     $('#btnPrint').onclick = () => window.print();
-    $('#refreshBtn').onclick = fetchData;
+    $('#refreshBtn').onclick = () => fetchData();
 
     $('#footerYear').textContent = new Date().getFullYear();
     fetchData();
+    setInterval(() => {
+        if (!addDialog.open && !modalRecord && document.visibilityState === 'visible') fetchData(true);
+    }, 60000);
 })();
 </script>
 </body>
