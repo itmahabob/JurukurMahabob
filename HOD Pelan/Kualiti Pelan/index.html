@@ -8,14 +8,11 @@
     <style>
         body { margin: 0; background: #f1f5f9; color: #142b49; font: 1rem system-ui, sans-serif; }
         main { display: flex; flex-direction: column; height: 100dvh; }
-        p { margin: 0; padding: .45rem .8rem; font-size: .8rem; text-align: right; }
-        a { color: #1e40af; }
         iframe { display: block; width: 100%; flex: 1; border: 0; }
     </style>
 </head>
 <body>
     <main>
-        <p><a id="openQc" target="_top">Log masuk Google / buka QC dalam tab ini</a></p>
         <iframe id="qcFrame" title="Semakan Data QC"></iframe>
     </main>
     <script>
@@ -53,7 +50,6 @@
             event.source.postMessage({ type: 'jmc-qc-portal-confirm', nonce: event.data.nonce }, event.origin);
         });
 
-        document.getElementById('openQc').href = webAppUrl;
         qcFrame.src = webAppUrl;
     </script>
 </body>
