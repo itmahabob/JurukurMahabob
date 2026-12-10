@@ -4,6 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Kualiti Pelan (QC) | Jurukur Mahabob</title>
+    <script>
+        const qcFetch = window.fetch.bind(window);
+    </script>
     <script src="../../auth/jmc-auth.js"></script>
     <style>
         body { margin: 0; background: #f1f5f9; color: #142b49; font: 1rem system-ui, sans-serif; }
@@ -26,9 +29,9 @@
         <p id="qcLoading" class="notice" role="status">Memuatkan dashboard QC…</p>
         <section id="qcRecovery" class="notice" aria-labelledby="qcRecoveryTitle" hidden>
             <h1 id="qcRecoveryTitle">Dashboard QC belum dapat dimuatkan</h1>
-            <p>Buka QC dalam tab ini untuk log masuk Google, atau cuba muatkan semula dalam portal.</p>
+            <p>Cuba muatkan semula modul atau buka semula portal QC untuk log masuk JMC.</p>
             <div class="actions">
-                <a id="openQc" target="_top">Buka QC dalam tab ini</a>
+                <a href="https://itmahabob.github.io/JurukurMahabob/#app-pelan-qc" target="_top">Buka semula portal QC</a>
                 <button id="retryQc" type="button">Cuba semula</button>
             </div>
         </section>
@@ -41,10 +44,15 @@
         const portalOrigin = 'https://itmahabob.github.io';
         const loading = document.getElementById('qcLoading');
         const recovery = document.getElementById('qcRecovery');
+        const methods = new Set(['getQcRecords', 'addQcFile', 'setQcStatus']);
         let recoveryTimer;
+        let trustedFrame = null;
+        let trustedOrigin = null;
 
         function loadQc() {
             clearTimeout(recoveryTimer);
+            trustedFrame = null;
+            trustedOrigin = null;
             loading.hidden = false;
             recovery.hidden = true;
             qcFrame.classList.add('pending');
@@ -69,7 +77,49 @@
             return false;
         }
 
+        async function runQcCall(event) {
+            const { requestId, method, payload } = event.data;
+            if (event.source !== trustedFrame || event.origin !== trustedOrigin ||
+                !isQcFrame(event.source) || typeof requestId !== 'string' ||
+                requestId.length > 64 || !methods.has(method)) return;
+
+            const response = { type: 'jmc-qc-result', requestId };
+            try {
+                let idToken;
+                try {
+                    idToken = await window.JMC.token();
+                } catch (error) {
+                    throw new Error('Log masuk semula ke portal JMC untuk sambung.');
+                }
+                // Use an unmodified fetch: portal-wide fetch wrappers put tokens in URLs.
+                const result = await qcFetch(webAppUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+                    redirect: 'follow',
+                    credentials: 'omit',
+                    body: JSON.stringify({ method, payload, idToken })
+                });
+                if (!result.ok || !result.headers.get('content-type')?.includes('application/json')) {
+                    throw new Error('Web App QC tidak menerima permintaan. Semak deployment versi terkini.');
+                }
+                const body = await result.json();
+                response.ok = body.ok === true;
+                response.data = body.data;
+                response.error = body.error;
+            } catch (error) {
+                response.ok = false;
+                response.error = error.message || 'Sambungan QC gagal.';
+            }
+            if (event.source === trustedFrame && event.origin === trustedOrigin) {
+                event.source.postMessage(response, event.origin);
+            }
+        }
+
         window.addEventListener('message', event => {
+            if (event.data?.type === 'jmc-qc-call') {
+                runQcCall(event);
+                return;
+            }
             if (event.data?.type !== 'jmc-qc-portal-request' ||
                 typeof event.data.nonce !== 'string' || event.data.nonce.length > 64 ||
                 !/^https:\/\/(?:script\.google\.com|[a-z0-9-]+-script\.googleusercontent\.com)$/.test(event.origin) ||
@@ -81,6 +131,8 @@
             } catch (error) {
                 return;
             }
+            trustedFrame = event.source;
+            trustedOrigin = event.origin;
             event.source.postMessage({ type: 'jmc-qc-portal-confirm', nonce: event.data.nonce }, event.origin);
             clearTimeout(recoveryTimer);
             loading.hidden = true;
@@ -88,7 +140,6 @@
             qcFrame.classList.remove('pending');
         });
 
-        document.getElementById('openQc').href = webAppUrl;
         document.getElementById('retryQc').addEventListener('click', loadQc);
         loadQc();
     </script>
