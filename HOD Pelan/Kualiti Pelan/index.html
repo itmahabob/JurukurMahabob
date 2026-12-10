@@ -9,17 +9,51 @@
         body { margin: 0; background: #f1f5f9; color: #142b49; font: 1rem system-ui, sans-serif; }
         main { display: flex; flex-direction: column; height: 100dvh; }
         iframe { display: block; width: 100%; flex: 1; border: 0; }
+        iframe.pending { visibility: hidden; }
+        .notice { padding: 20px; }
+        .notice h1 { margin: 0 0 6px; font-size: 1.1rem; }
+        .notice p { margin: 0 0 12px; }
+        .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+        .actions a, .actions button {
+            padding: 8px 12px; border-radius: 8px; border: 1px solid #b9c9da;
+            font: inherit; color: #142b49; background: #fff;
+        }
+        .actions a { background: #142b49; color: #fff; text-decoration: none; }
     </style>
 </head>
 <body>
     <main>
-        <iframe id="qcFrame" title="Semakan Data QC"></iframe>
+        <p id="qcLoading" class="notice" role="status">Memuatkan dashboard QC…</p>
+        <section id="qcRecovery" class="notice" aria-labelledby="qcRecoveryTitle" hidden>
+            <h1 id="qcRecoveryTitle">Dashboard QC belum dapat dimuatkan</h1>
+            <p>Buka QC dalam tab ini untuk log masuk Google, atau cuba muatkan semula dalam portal.</p>
+            <div class="actions">
+                <a id="openQc" target="_top">Buka QC dalam tab ini</a>
+                <button id="retryQc" type="button">Cuba semula</button>
+            </div>
+        </section>
+        <iframe id="qcFrame" class="pending" title="Semakan Data QC"></iframe>
     </main>
     <script>
         // Use the /exec URL shown under Deploy > Manage deployments.
         const webAppUrl = 'https://script.google.com/macros/s/AKfycbzQnaETdF91va_0MYUjtKBgh3geIQMbjEvlfSXtFgRwpDW30lSVvkHxU9U9pj1TxPAR/exec';
         const qcFrame = document.getElementById('qcFrame');
         const portalOrigin = 'https://itmahabob.github.io';
+        const loading = document.getElementById('qcLoading');
+        const recovery = document.getElementById('qcRecovery');
+        let recoveryTimer;
+
+        function loadQc() {
+            clearTimeout(recoveryTimer);
+            loading.hidden = false;
+            recovery.hidden = true;
+            qcFrame.classList.add('pending');
+            qcFrame.src = webAppUrl;
+            recoveryTimer = setTimeout(() => {
+                loading.hidden = true;
+                recovery.hidden = false;
+            }, 12000);
+        }
 
         function isQcFrame(source) {
             try {
@@ -48,9 +82,15 @@
                 return;
             }
             event.source.postMessage({ type: 'jmc-qc-portal-confirm', nonce: event.data.nonce }, event.origin);
+            clearTimeout(recoveryTimer);
+            loading.hidden = true;
+            recovery.hidden = true;
+            qcFrame.classList.remove('pending');
         });
 
-        qcFrame.src = webAppUrl;
+        document.getElementById('openQc').href = webAppUrl;
+        document.getElementById('retryQc').addEventListener('click', loadQc);
+        loadQc();
     </script>
 </body>
 </html>
