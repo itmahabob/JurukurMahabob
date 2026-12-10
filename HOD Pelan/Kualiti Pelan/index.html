@@ -256,11 +256,20 @@
                     <div id="mPerkara" class="border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-700">-</div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div id="mStatusBox" class="rounded-xl px-4 py-3"><p class="text-[11px] font-semibold uppercase tracking-wider opacity-70">Status Semakan QC</p><p id="mStatus" class="text-base font-extrabold mt-0.5">-</p></div>
+                    <div id="mStatusBox" class="rounded-xl px-4 py-3">
+                        <label for="mStatus" class="block text-[11px] font-semibold uppercase tracking-wider opacity-70">Status Semakan QC</label>
+                        <select id="mStatus" aria-describedby="mStatusNote" class="w-full mt-1 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-jm-navy disabled:opacity-60" disabled>
+                            <option value="LULUS">LULUS</option>
+                            <option value="DALAM PROSES QC">DALAM SEMAKAN</option>
+                            <option value="REWORK REQUIRED">REWORK</option>
+                        </select>
+                    </div>
                     <div id="mReworkBox" class="rounded-xl px-4 py-3"><p class="text-[11px] font-semibold uppercase tracking-wider opacity-70">Status Rework</p><p id="mRework" class="text-base font-extrabold mt-0.5">-</p></div>
                 </div>
             </div>
-            <div class="px-6 py-4 border-t border-slate-200 flex justify-end">
+            <div class="px-6 py-4 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2">
+                <p id="mStatusNote" class="flex-1 min-w-36 text-xs text-slate-600" role="status"></p>
+                <button type="button" id="mStatusSave" class="px-4 py-2.5 rounded-xl bg-jm-navy text-white text-sm font-semibold disabled:opacity-50" disabled>Simpan Status</button>
                 <button type="button" data-close class="px-5 py-2.5 rounded-xl bg-slate-100 border border-slate-300 text-slate-600 font-semibold text-sm hover:bg-slate-200 transition">Tutup</button>
             </div>
         </div>
@@ -336,6 +345,30 @@
         'REWORK REQUIRED': ['Rework Required', 'bg-red-100 text-red-700', '#DC2626', 'bg-red-50 text-red-700']
     };
     const NO_SURVEYOR = '(Tiada nama)';
+    const STATUS_STORAGE_PREFIX = 'jmc-qc-status:' + SHEET_PUB_ID + ':';
+
+    function applySavedStatuses() {
+        const keys = new Map();
+        for (const record of rawData) {
+            if (!record.statusKey) continue;
+            keys.set(record.statusKey, (keys.get(record.statusKey) || 0) + 1);
+        }
+        for (const record of rawData) {
+            const key = record.statusKey;
+            if (!key || keys.get(key) !== 1) {
+                record.statusKey = null;
+                continue;
+            }
+            try {
+                const saved = JSON.parse(localStorage.getItem(key));
+                if (saved?.sheetStatus === record.sheetStatus && Object.hasOwn(ST_META, saved.status)) {
+                    record.STATUS = saved.status;
+                }
+            } catch (error) {
+                console.warn('Status QC dalam pelayar tidak dapat dibaca.', error);
+            }
+        }
+    }
 
     let rawData = [], filteredData = [], dynamicTabs = [], currentTab = 'main', loading = false;
     let statusChart = null, surveyorChart = null;
@@ -428,6 +461,7 @@
             setSync('bad', 'Data sampel (offline)');
             showToast('Gagal memuat Google Sheets, papar data sampel.', 'error');
         }
+        applySavedStatuses();
         initDashboard();
         $('#loader').style.display = 'none';
         $('#refreshIcon').classList.remove('fa-spin'); $('#refreshBtn').disabled = false; loading = false;
@@ -478,18 +512,25 @@
             else if (/\bada\b|\bya\b|yes|true|\d/.test(rl)) rework = rework.toUpperCase();
             else rework = 'TIADA';
 
+            const fileDate = getVal(['TARIKH', 'DATE', 'TARIKH FAIL']);
+            const statusKey = srcName !== 'SAMPLE' && noFail && noFail !== '-'
+                ? STATUS_STORAGE_PREFIX + JSON.stringify([srcName, noFail, fileDate])
+                : null;
+
             /* Medan kosong dibiarkan kosong (papar "-"), bukan diisi tarikh/nama rekaan */
             out.push({
                 id: srcName + '-' + idx,
                 MAKLUMAT: maklumat,
                 CAT_SRC: catSrc,
-                TARIKH: getVal(['TARIKH', 'DATE', 'TARIKH FAIL']),
+                TARIKH: fileDate,
                 'NO. FAIL': noFail || '-',
                 PERKARA: perkara || '-',
                 TETUAN: getVal(['TETUAN', 'PELANGGAN', 'CLIENT', 'PEMOHON']) || '-',
                 'NAMA SURVEYOR': getVal(['NAMASURVEYOR', 'NAMA SURVEYOR', 'SURVEYOR', 'PEGAWAI']) || NO_SURVEYOR,
                 'TARIKH MULA': getVal(['TARIKHMULA', 'TARIKH MULA', 'START DATE']),
                 'TARIKH AKHIR': getVal(['TARIKHAKHIR', 'TARIKH AKHIR', 'END DATE']),
+                statusKey,
+                sheetStatus: status,
                 STATUS: status,
                 REWORK: rework
             });
@@ -698,11 +739,11 @@
     }
 
     /* ================= MODAL ================= */
-    let lastFocus = null;
+    let lastFocus = null, modalRecord = null;
     function openModal(id) {
         const r = rawData.find(i => i.id === id); if (!r) return;
         lastFocus = document.activeElement;
-        const m = ST_META[r.STATUS] || ST_META['DALAM PROSES QC'];
+        modalRecord = r;
         $('#mFileNo').textContent = r['NO. FAIL'];
         $('#mCategory').textContent = `Bidang: Ukur ${r.MAKLUMAT} · ${CAT_SRC_LABEL[r.CAT_SRC] || 'Kategori QC'}`;
         $('#mTetuan').textContent = r.TETUAN;
@@ -710,16 +751,49 @@
         $('#mTarikh').textContent = fmtDate(r.TARIKH);
         $('#mTempoh').textContent = tempoh(r, ' hingga ');
         $('#mPerkara').textContent = r.PERKARA;
-        $('#mStatus').textContent = r.STATUS;
-        $('#mStatusBox').className = 'rounded-xl px-4 py-3 ' + m[3];
-        $('#mRework').textContent = r.REWORK !== 'TIADA' ? r.REWORK : (hasRework(r) ? 'ADA (ikut status QC)' : 'TIADA');
-        $('#mReworkBox').className = 'rounded-xl px-4 py-3 ' + (hasRework(r) ? 'bg-red-50 text-red-700' : 'bg-slate-100 text-slate-600');
+        renderModalStatus(r);
+        $('#mStatusNote').textContent = r.statusKey
+            ? 'Simpanan dalam pelayar ini sahaja.'
+            : 'Status hanya boleh diedit untuk rekod Google Sheets yang mempunyai nombor fail unik.';
         const modal = $('#detailModal'); modal.classList.remove('hidden'); modal.classList.add('flex');
         $('#mClose').focus();
     }
+    function renderModalStatus(record) {
+        const status = $('#mStatus');
+        status.value = record.STATUS;
+        status.disabled = !record.statusKey;
+        $('#mStatusSave').disabled = true;
+        $('#mStatusBox').className = 'rounded-xl px-4 py-3 ' + ST_META[record.STATUS][3];
+        $('#mRework').textContent = record.REWORK !== 'TIADA'
+            ? record.REWORK
+            : (hasRework(record) ? 'ADA (ikut status QC)' : 'TIADA');
+        $('#mReworkBox').className = 'rounded-xl px-4 py-3 ' + (hasRework(record) ? 'bg-red-50 text-red-700' : 'bg-slate-100 text-slate-600');
+    }
+    $('#mStatus').addEventListener('change', () => {
+        $('#mStatusSave').disabled = !modalRecord?.statusKey || $('#mStatus').value === modalRecord.STATUS;
+    });
+    $('#mStatusSave').addEventListener('click', () => {
+        const record = modalRecord;
+        const status = $('#mStatus').value;
+        if (!record?.statusKey || !Object.hasOwn(ST_META, status) || status === record.STATUS) return;
+        try {
+            if (status === record.sheetStatus) localStorage.removeItem(record.statusKey);
+            else localStorage.setItem(record.statusKey, JSON.stringify({ sheetStatus: record.sheetStatus, status }));
+        } catch (error) {
+            $('#mStatusNote').textContent = 'Pelayar tidak dapat menyimpan status. Cuba semula.';
+            return;
+        }
+        record.STATUS = status;
+        renderModalStatus(record);
+        $('#mStatusNote').textContent = 'Status disimpan dalam pelayar ini.';
+        $('#mStatus').focus();
+        populateFilterDropdowns();
+        applyFilters();
+    });
     function closeModal() {
+        modalRecord = null;
         const modal = $('#detailModal'); modal.classList.add('hidden'); modal.classList.remove('flex');
-        if (lastFocus && lastFocus.focus) lastFocus.focus();
+        (lastFocus?.isConnected ? lastFocus : $('#filterSearch')).focus();
     }
     $('#detailModal').addEventListener('click', e => { if (e.target.id === 'detailModal' || e.target.closest('[data-close]')) closeModal(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#detailModal').classList.contains('hidden')) closeModal(); });
