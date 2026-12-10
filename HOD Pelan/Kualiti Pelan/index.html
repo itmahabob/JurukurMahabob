@@ -284,7 +284,7 @@
 (function () {
     'use strict';
     /* ================= CONFIG ================= */
-    const SHEET_PUB_ID = '2PACX-1vSu5gATXzC5n6KzCNO5mk54h2EORGalqNs0XrGcxEeUXdIINtUZZfA2f7kNhAnFVPFnWFYXumEnx4FC';
+    const SHEET_PUB_ID = '2PACX-1vT9VxT7lq3YC30mu8I2jIDQoor9MyxaegkRkHD6geR5KEAmuf9sO88LIzGgw3a83aiYA7H-egUhcbex';
     const pubURL = gid => `https://docs.google.com/spreadsheets/d/e/${SHEET_PUB_ID}/pub?${gid ? `gid=${encodeURIComponent(gid)}&single=true&` : ''}output=csv`;
     /* KATEGORI QC — cara kategori ditentukan (ikut keutamaan):
        1. Nama tab dalam QC_TABS (data dipecah ikut tab)
@@ -297,7 +297,7 @@
     const QC_TABS = [
         { name: 'ENGINEERING', gid: '399274151' },
         { name: 'TITLE', gid: '1201764382' },
-        { name: 'UMAP', gid: '421455856' },
+        { name: 'UTILITI', gid: '421455856' },
         { name: 'FOC & AMAL', gid: '1388053727' }
     ];
     const FALLBACK_CATEGORY = 'UMUM';
@@ -307,7 +307,7 @@
     /* Auto-kesan kategori. Urutan penting: rule pertama yang padan menang. */
     const CAT_RULES = [
         ['LASER SCANNING', /\b(TLS|LIDAR|LASER|SCAN|SCANNING|POINT ?CLOUD)\b/],
-        ['UMAP', /\b(UMP|UMAP|GIS|UTILITI|UTILITY|PAIP|KABEL)\b/],
+        ['UTILITI', /\b(UMP|UMAP|GIS|UTILITI|UTILITY|PAIP|KABEL)\b/],
         ['TITLE', /\b(TTL|TITLE|HAKMILIK|SEMPADAN|STRATA|KADASTER|CADASTRAL)\b/],
         ['ENGINEERING', /\b(ENG|ENGINEERING|KEJURUTERAAN|TOPO|TOPOGRAFI|ARAS|KONTUR|AS[- ]?BUILT|SETTING ?OUT)\b/]
     ];
@@ -323,11 +323,11 @@
         { MAKLUMAT: 'ENGINEERING', TARIKH: '2026-02-03', 'NO. FAIL': 'JMB/ENG/2026/005', PERKARA: 'Ukur Aras Terperinci & Topografi Tapak Projek', TETUAN: 'Jabatan Kerja Raya (JKR)', 'NAMA SURVEYOR': 'Sr. Ahmad Zaki', 'TARIKH MULA': '2026-02-04', 'TARIKH AKHIR': '2026-02-11', STATUS: 'LULUS', REWORK: 'TIADA' },
         { MAKLUMAT: 'TITLE', TARIKH: '2026-01-15', 'NO. FAIL': 'JMB/TTL/2026/014', PERKARA: 'Ukur Penentuan Sempadan Lot 40822 Mukim Pekan', TETUAN: 'Perbadanan Kemajuan Negeri Pahang', 'NAMA SURVEYOR': 'Sr. Khairul Anuar', 'TARIKH MULA': '2026-01-16', 'TARIKH AKHIR': '2026-01-22', STATUS: 'LULUS', REWORK: 'TIADA' },
         { MAKLUMAT: 'TITLE', TARIKH: '2026-01-18', 'NO. FAIL': 'JMB/TTL/2026/018', PERKARA: 'Ukur Pecah Sempadan Bangunan Kondominium Vista', TETUAN: 'Tropicana Land Corp', 'NAMA SURVEYOR': 'Sr. Ahmad Zaki', 'TARIKH MULA': '2026-01-19', 'TARIKH AKHIR': '2026-02-05', STATUS: 'DALAM PROSES QC', REWORK: 'TIADA' },
-        { MAKLUMAT: 'UMAP', TARIKH: '2026-02-01', 'NO. FAIL': 'JMB/UMP/2026/001', PERKARA: 'Pemetaan Sempadan Zon UMAP & GIS Koridor Paip', TETUAN: 'Petronas Gas Berhad', 'NAMA SURVEYOR': 'Hafizuddin Bakar', 'TARIKH MULA': '2026-02-02', 'TARIKH AKHIR': '2026-02-10', STATUS: 'LULUS', REWORK: 'TIADA' },
+        { MAKLUMAT: 'UTILITI', TARIKH: '2026-02-01', 'NO. FAIL': 'JMB/UMP/2026/001', PERKARA: 'Pemetaan Sempadan Zon UMAP & GIS Koridor Paip', TETUAN: 'Petronas Gas Berhad', 'NAMA SURVEYOR': 'Hafizuddin Bakar', 'TARIKH MULA': '2026-02-02', 'TARIKH AKHIR': '2026-02-10', STATUS: 'LULUS', REWORK: 'TIADA' },
         { MAKLUMAT: 'TITLE', TARIKH: '2026-02-04', 'NO. FAIL': 'JMB/TTL/2026/029', PERKARA: 'Ukur Penandaan Sempadan Lot Industri Gebeng', TETUAN: 'BASF Petronas Chemicals', 'NAMA SURVEYOR': 'Sr. Khairul Anuar', 'TARIKH MULA': '2026-02-05', 'TARIKH AKHIR': '2026-02-12', STATUS: 'LULUS', REWORK: 'TIADA' },
-        { MAKLUMAT: 'UMAP', TARIKH: '2026-02-08', 'NO. FAIL': 'JMB/UMP/2026/003', PERKARA: 'Pengumpulan Data Spasial & Pemetaan GIS UMAP', TETUAN: 'Pihak Berkuasa Tempatan', 'NAMA SURVEYOR': 'Siti Nurhaliza QC', 'TARIKH MULA': '2026-02-09', 'TARIKH AKHIR': '2026-02-18', STATUS: 'DALAM PROSES QC', REWORK: 'TIADA' }
+        { MAKLUMAT: 'UTILITI', TARIKH: '2026-02-08', 'NO. FAIL': 'JMB/UMP/2026/003', PERKARA: 'Pengumpulan Data Spasial & Pemetaan GIS UMAP', TETUAN: 'Pihak Berkuasa Tempatan', 'NAMA SURVEYOR': 'Siti Nurhaliza QC', 'TARIKH MULA': '2026-02-09', 'TARIKH AKHIR': '2026-02-18', STATUS: 'DALAM PROSES QC', REWORK: 'TIADA' }
     ];
-    const PREFERRED_TAB_ORDER = ['ENGINEERING', 'TITLE', 'UMAP', 'FOC & AMAL', 'LASER SCANNING'];
+    const PREFERRED_TAB_ORDER = ['ENGINEERING', 'TITLE', 'UTILITI', 'FOC & AMAL', 'LASER SCANNING'];
     const CAT_SRC_LABEL = { col: 'Dari column sheet', section: 'Dari tajuk seksyen sheet', tab: 'Dari tab sheet', auto: 'Dikesan auto dari No. Fail / Perkara', none: 'Kategori tidak dapat dikesan' };
     // [label, kelas chip Tailwind, warna carta, kelas kotak modal]
     const ST_META = {
@@ -512,7 +512,7 @@
     }
     function tabIcon(n) {
         if (n.includes('TITLE') || n.includes('HAKMILIK')) return 'fa-file-contract';
-        if (n.includes('UMAP') || n.includes('GIS')) return 'fa-map-location-dot';
+        if (n.includes('UTILITI') || n.includes('UMAP') || n.includes('GIS')) return 'fa-map-location-dot';
         if (n.includes('ENGINEERING') || n.includes('KEJURUTERAAN')) return 'fa-ruler-combined';
         if (n.includes('FOC') || n.includes('AMAL')) return 'fa-hand-holding-heart';
         if (n.includes('LASER') || n.includes('TLS') || n.includes('LIDAR') || n.includes('SCAN')) return 'fa-cube';
