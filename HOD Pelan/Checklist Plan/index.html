@@ -813,7 +813,7 @@
               </div>
               <div class="field">
                 <label for="hod-rev-name">Nama Pemeriksa (HOD) *</label>
-                <input type="text" id="hod-rev-name" class="ctrl highlight upper" placeholder="PN. SALWA / PN. KHADIJAH" oninput="saveHodDraftToLocal()" />
+                <input type="text" id="hod-rev-name" class="ctrl highlight upper" placeholder="PN. SALWA / PN. KHADIJAH" oninput="scheduleHodDraftSave()" />
               </div>
             </div>
           </div>
@@ -861,7 +861,7 @@
 
           <div class="field" style="margin-top:14px;">
             <label for="hod-rev-ulasan">Ulasan Keseluruhan HOD</label>
-            <textarea id="hod-rev-ulasan" rows="2" class="ctrl" placeholder="Masukkan ulasan keseluruhan atau arahan pembetulan..." oninput="saveHodDraftToLocal()"></textarea>
+            <textarea id="hod-rev-ulasan" rows="2" class="ctrl" placeholder="Masukkan ulasan keseluruhan atau arahan pembetulan..." oninput="scheduleHodDraftSave()"></textarea>
           </div>
 
           <div style="margin-top:16px;display:flex;justify-content:flex-end;">
@@ -1186,6 +1186,7 @@
     let rawDashboardData = { rekodSemua: [], isuSemua: [] };
     let lastSentSummary = '';
     let isSyncingQueue = false;
+    const PENDING_ID_TEXT = '(sedang dihantar...)';
 
     // =========================================================================
     // PWA MANIFEST & SERVICE WORKER REGISTRATION
@@ -1602,17 +1603,24 @@
       const qBtn = document.getElementById('btn-sync-offline');
       const qLbl = document.getElementById('offline-queue-lbl');
 
-      if (navigator.onLine) {
-        pill.classList.remove('offline');
-        txt.textContent = 'Online · Auto-Save';
-      } else {
+      const failedCount = queue.filter(x => x.failed).length;
+
+      if (!navigator.onLine) {
         pill.classList.add('offline');
         txt.textContent = 'Offline · Disimpan Lokal';
+      } else if (queue.length > failedCount) {
+        pill.classList.remove('offline');
+        txt.textContent = 'Menghantar ke Sheets...';
+      } else {
+        pill.classList.remove('offline');
+        txt.textContent = 'Online · Auto-Save';
       }
 
       if (queue.length > 0) {
         qBtn.classList.remove('hidden');
-        qLbl.textContent = `Sync Offline (${queue.length})`;
+        if (failedCount > 0) qLbl.textContent = `Gagal Dihantar (${failedCount}) · Cuba Semula`;
+        else if (isSyncingQueue) qLbl.textContent = `Menghantar (${queue.length})...`;
+        else qLbl.textContent = `Sync Offline (${queue.length})`;
       } else {
         qBtn.classList.add('hidden');
       }
@@ -1622,17 +1630,69 @@
       try { return JSON.parse(localStorage.getItem(LS_KEYS.OFFLINE_QUEUE) || '[]'); } catch (e) { return []; }
     }
 
-    function enqueueOfflineSubmission(fnName, payload, label) {
+    function saveOfflineQueue(q) {
+      try { localStorage.setItem(LS_KEYS.OFFLINE_QUEUE, JSON.stringify(q)); return true; } catch (e) { return false; }
+    }
+
+    // Returns the queued item, or null if it could not be stored (e.g. storage full because of photos).
+    function enqueueOfflineSubmission(fnName, payload, label, meta) {
       const q = getOfflineQueue();
-      q.push({ id: 'OFF-' + Date.now(), fn: fnName, payload: payload, label: label, createdAt: new Date().toISOString() });
-      localStorage.setItem(LS_KEYS.OFFLINE_QUEUE, JSON.stringify(q));
+      const item = Object.assign({ id: 'OFF-' + Date.now() + '-' + Math.floor(Math.random() * 1e4), fn: fnName, payload: payload, label: label, createdAt: new Date().toISOString() }, meta || {});
+      q.push(item);
+      if (!saveOfflineQueue(q)) return null;
       updateOnlineSyncIndicator();
+      return item;
+    }
+
+    // Save the submission locally and send it to Google Sheets in the background,
+    // so the user does not wait for Apps Script. Returns the queued item or null.
+    function sendInBackground(fnName, payload, label, meta) {
+      const item = enqueueOfflineSubmission(fnName, payload, label, meta);
+      if (item) setTimeout(() => syncOfflineQueue(false), 0);
+      return item;
+    }
+
+    function isNetworkError(err) {
+      return !navigator.onLine || /fetch|network|tidak membalas|HTTP 5\d\d|HTTP 429/i.test(String((err && err.message) || err || ''));
+    }
+
+    function getPendingHodReviewIds() {
+      const ids = {};
+      getOfflineQueue().forEach(x => {
+        if (x.fn === 'submitHodReview' && x.payload && x.payload.idSemakan) ids[x.payload.idSemakan] = true;
+      });
+      return ids;
+    }
+
+    function onQueuedSubmitSuccess(item, res) {
+      if (item.kind === 'drafter') {
+        const idLbl = document.getElementById('sent-id-label');
+        const newId = (res && res.idSemakan) || '';
+        if (idLbl && idLbl.dataset.queueId === item.id && newId) {
+          idLbl.textContent = newId;
+          delete idLbl.dataset.queueId;
+          lastSentSummary = lastSentSummary.replace(PENDING_ID_TEXT, newId);
+        }
+        showToast('Checklist ' + item.label + ' berjaya dihantar ke ' + ((res && res.targetHod) || 'HOD'));
+      } else if (item.kind === 'hod') {
+        const skor = res && res.skorKeseluruhan !== undefined ? ' · Skor KPI: ' + res.skorKeseluruhan + '%' : '';
+        showToast('Keputusan disahkan: ' + item.label + skor);
+      } else if (item.kind === 'hod-return') {
+        showToast('Checklist ' + item.label + ' dikembalikan kepada Drafter');
+      } else {
+        showToast('Rekod offline berjaya dihantar ke Google Sheets: ' + item.label);
+      }
     }
 
     function syncOfflineQueue(manualTrigger) {
       if (isSyncingQueue) return;
-      const q = getOfflineQueue();
-      if (!q.length) { updateOnlineSyncIndicator(); return; }
+      let q = getOfflineQueue();
+      if (manualTrigger && q.some(x => x.failed)) {
+        q.forEach(x => { delete x.failed; });
+        saveOfflineQueue(q);
+      }
+      const item = q.find(x => !x.failed);
+      if (!item) { updateOnlineSyncIndicator(); return; }
       if (!navigator.onLine) {
         if (manualTrigger) showToast('Masih tiada sambungan internet. Rekod kekal selamat dalam memori.');
         updateOnlineSyncIndicator();
@@ -1640,30 +1700,47 @@
       }
 
       isSyncingQueue = true;
-      const item = q[0];
-      const qLbl = document.getElementById('offline-queue-lbl');
-      if (qLbl) qLbl.textContent = 'Menyegerak...';
+      updateOnlineSyncIndicator();
 
       runServer(item.fn, [item.payload],
-        () => {
+        (res) => {
           const latestQ = getOfflineQueue().filter(x => x.id !== item.id);
-          localStorage.setItem(LS_KEYS.OFFLINE_QUEUE, JSON.stringify(latestQ));
+          saveOfflineQueue(latestQ);
           isSyncingQueue = false;
           updateOnlineSyncIndicator();
-          showToast('Rekod offline berjaya dihantar ke Google Sheets: ' + item.label);
+          onQueuedSubmitSuccess(item, res);
+          if (latestQ.some(x => !x.failed)) { syncOfflineQueue(false); return; }
           refreshHodPendingBadge();
-          if (latestQ.length > 0) syncOfflineQueue(false);
-          else if (currentView === 'hod') loadHodQueue();
+          if (currentView === 'hod') loadHodQueue();
           else if (currentView === 'dashboard') loadDashboard();
         },
-        () => {
+        (err) => {
           isSyncingQueue = false;
+          if (isNetworkError(err)) {
+            // Connection problem: keep it queued, retried automatically every 15s / when back online.
+            updateOnlineSyncIndicator();
+            if (manualTrigger) showToast('Sambungan masih tidak stabil. Cuba semula sebentar lagi.');
+            return;
+          }
+          // Server rejected it: keep it safe, stop auto-retrying it, and tell the user.
+          const latestQ = getOfflineQueue();
+          const it = latestQ.find(x => x.id === item.id);
+          if (it) { it.failed = String((err && err.message) || err); saveOfflineQueue(latestQ); }
           updateOnlineSyncIndicator();
-          if (manualTrigger) showToast('Sambungan masih tidak stabil. Cuba semula sebentar lagi.');
+          alert('Rekod "' + item.label + '" gagal dihantar ke Google Sheets:\n' + ((err && err.message) || err) + '\n\nRekod masih disimpan. Tekan butang "Gagal Dihantar · Cuba Semula" untuk hantar semula.');
+          if (latestQ.some(x => !x.failed)) syncOfflineQueue(false);
         },
-        25000
+        60000
       );
     }
+
+    window.addEventListener('beforeunload', (e) => {
+      if (navigator.onLine && getOfflineQueue().some(x => !x.failed)) {
+        e.preventDefault();
+        e.returnValue = 'Masih ada rekod sedang dihantar ke Google Sheets.';
+        return e.returnValue;
+      }
+    });
 
     window.addEventListener('online', () => { updateOnlineSyncIndicator(); syncOfflineQueue(false); });
     window.addEventListener('offline', updateOnlineSyncIndicator);
@@ -1693,9 +1770,14 @@
       });
       draft.byJenis[jenis] = itemMap;
 
-      localStorage.setItem(LS_KEYS.DRAFTER_DRAFT, JSON.stringify(draft));
-      updateOnlineSyncIndicator();
+      try { localStorage.setItem(LS_KEYS.DRAFTER_DRAFT, JSON.stringify(draft)); } catch (e) {}
     }
+
+    // Save any note still waiting on the typing debounce before the page is hidden or closed.
+    window.addEventListener('pagehide', () => { flushDrafterDraftSave(); flushHodDraftSave(); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') { flushDrafterDraftSave(); flushHodDraftSave(); }
+    });
 
     function restoreDrafterHeaderFromLocal() {
       const draft = getDrafterDraftObj();
@@ -2015,7 +2097,15 @@
       );
     }
 
+    // Records whose HOD decision is saved locally but not yet in Google Sheets show as "being sent".
+    function withPendingOverlay(list) {
+      const ids = getPendingHodReviewIds();
+      if (!Object.keys(ids).length) return list || [];
+      return (list || []).map(r => ids[r.idSemakan] ? Object.assign({}, r, { status: 'DISIMPAN · SEDANG DIHANTAR' }) : r);
+    }
+
     function updateHodPendingBadgeCount(list) {
+      list = withPendingOverlay(list);
       const pendingCount = (list || []).filter(x => x.status.indexOf('MENUNGGU SEMAKAN') !== -1).length;
       const badge = document.getElementById('hod-pending-badge');
       if (pendingCount > 0) {
@@ -2086,8 +2176,16 @@
       }, null, 10000);
     }
 
+    let lastAppliedSchemaSig = '';
     function applySchemaToDrafterState(schema) {
       const cleanSchemaRows = renumberClientRows(schema.rows || []);
+      // The page shows the cached checklist first; when the server sends back the same
+      // checklist, do not rebuild the table (that would wipe focus while someone is typing).
+      const sig = JSON.stringify([schema.tabName, !!schema.hasEvidenceTable, cleanSchemaRows]);
+      const sameAsShown = sig === lastAppliedSchemaSig && drafterItemsState.length > 0;
+      const inCorrectionForSameType = correctionRecordId && drafterSchema && drafterSchema.tabName === schema.tabName;
+      if (sameAsShown || inCorrectionForSameType) return;
+      lastAppliedSchemaSig = sig;
       drafterSchema = Object.assign({}, schema, { rows: cleanSchemaRows });
       const draft = getDrafterDraftObj();
       const savedMap = (draft.byJenis && draft.byJenis[schema.tabName]) ? draft.byJenis[schema.tabName] : {};
@@ -2163,10 +2261,60 @@
       document.getElementById('drafter-table-wrap').classList.remove('hidden');
 
       const tbody = document.getElementById('drafter-tbody');
-      tbody.innerHTML = '';
+      const frag = document.createDocumentFragment();
+      drafterItemsState.forEach((row, idx) => frag.appendChild(buildDrafterRow(row, idx)));
+      tbody.replaceChildren(frag);
 
-      drafterItemsState.forEach((row, idx) => {
+      updateDrafterTickCounter();
+
+      const evWrap = document.getElementById('drafter-evidence-wrap');
+      // Keep anything already typed in the evidence boxes when the table is redrawn.
+      const prevEv = {};
+      evWrap.querySelectorAll('input[id^="ev-"]').forEach(i => { prevEv[i.id] = i.value; });
+      if (drafterSchema && drafterSchema.hasEvidenceTable) {
+        evWrap.classList.remove('hidden');
+        if (drafterSchema.tabName === 'GPS') {
+          evWrap.innerHTML = `
+            <div style="font-size:12px;font-weight:750;color:var(--ind-900);margin-bottom:8px;">REKOD STN &amp; HEIGHT (Bukti item 2.1 - 2.3)</div>
+            <div class="fgrid-3">
+              <input type="text" id="ev-gps-stn" class="ctrl" placeholder="STN (cth: STN 1)" />
+              <input type="text" id="ev-gps-tbm" class="ctrl" placeholder="TBM / Rujukan Height" />
+              <input type="text" id="ev-gps-h" class="ctrl" placeholder="Height STN (m)" />
+            </div>`;
+        } else {
+          evWrap.innerHTML = `
+            <div style="font-size:12px;font-weight:750;color:var(--ind-900);margin-bottom:8px;">REKOD PERBANDINGAN BM (Had Perbezaan: 0.060 m)</div>
+            <div class="fgrid-3">
+              <input type="text" id="ev-statik-bm" class="ctrl" placeholder="Pasangan BM (cth: BM1 - BM2)" />
+              <input type="text" id="ev-statik-diff" class="ctrl" placeholder="Nilai Perbezaan (m)" />
+              <input type="text" id="ev-statik-st" class="ctrl" placeholder="Status (OK / Kod D)" />
+            </div>`;
+        }
+        evWrap.querySelectorAll('input[id^="ev-"]').forEach(i => { if (prevEv[i.id]) i.value = prevEv[i.id]; });
+      } else {
+        evWrap.classList.add('hidden');
+      }
+    }
+
+    // Redraw one checklist row in place (keeps focus/cursor in every other row).
+    function refreshDrafterRow(idx) {
+      const old = document.querySelector(`#drafter-tbody > tr[data-idx="${idx}"]`);
+      if (!old) { renderDrafterTable(); return; }
+      old.replaceWith(buildDrafterRow(drafterItemsState[idx], idx));
+    }
+
+    let drafterSaveTimer = null;
+    function scheduleDrafterDraftSave() {
+      clearTimeout(drafterSaveTimer);
+      drafterSaveTimer = setTimeout(() => { drafterSaveTimer = null; saveDrafterDraftToLocal(); }, 400);
+    }
+    function flushDrafterDraftSave() {
+      if (drafterSaveTimer) { clearTimeout(drafterSaveTimer); drafterSaveTimer = null; saveDrafterDraftToLocal(); }
+    }
+
+    function buildDrafterRow(row, idx) {
         const tr = document.createElement('tr');
+        tr.dataset.idx = idx;
         if (row.type === 'section') {
           tr.className = 'sec-row';
           tr.innerHTML = `<td class="tc">${row.bil}</td><td colspan="4">${row.perkara}</td>`;
@@ -2208,55 +2356,32 @@
               ${hodHintHtml}
               <input type="text" class="ctrl" style="padding:6px 10px;font-size:12.5px;${hasReturnFlag ? 'border-color:var(--bad);' : ''}"
                 value="${(row.catatan || '').replace(/"/g, '&quot;')}"
-                oninput="drafterItemsState[${idx}].catatan = this.value; saveDrafterDraftToLocal();"
+                oninput="drafterItemsState[${idx}].catatan = this.value; scheduleDrafterDraftSave();"
+                onblur="flushDrafterDraftSave()"
                 placeholder="${hasReturnFlag ? 'Catatan pembetulan Drafter...' : 'Catatan (jika ada)'}" />
             </td>
           `;
         }
-        tbody.appendChild(tr);
-      });
-
-      updateDrafterTickCounter();
-
-      const evWrap = document.getElementById('drafter-evidence-wrap');
-      if (drafterSchema && drafterSchema.hasEvidenceTable) {
-        evWrap.classList.remove('hidden');
-        if (drafterSchema.tabName === 'GPS') {
-          evWrap.innerHTML = `
-            <div style="font-size:12px;font-weight:750;color:var(--ind-900);margin-bottom:8px;">REKOD STN &amp; HEIGHT (Bukti item 2.1 - 2.3)</div>
-            <div class="fgrid-3">
-              <input type="text" id="ev-gps-stn" class="ctrl" placeholder="STN (cth: STN 1)" />
-              <input type="text" id="ev-gps-tbm" class="ctrl" placeholder="TBM / Rujukan Height" />
-              <input type="text" id="ev-gps-h" class="ctrl" placeholder="Height STN (m)" />
-            </div>`;
-        } else {
-          evWrap.innerHTML = `
-            <div style="font-size:12px;font-weight:750;color:var(--ind-900);margin-bottom:8px;">REKOD PERBANDINGAN BM (Had Perbezaan: 0.060 m)</div>
-            <div class="fgrid-3">
-              <input type="text" id="ev-statik-bm" class="ctrl" placeholder="Pasangan BM (cth: BM1 - BM2)" />
-              <input type="text" id="ev-statik-diff" class="ctrl" placeholder="Nilai Perbezaan (m)" />
-              <input type="text" id="ev-statik-st" class="ctrl" placeholder="Status (OK / Kod D)" />
-            </div>`;
-        }
-      } else {
-        evWrap.classList.add('hidden');
-      }
+        return tr;
     }
 
     function toggleDrafterTick(idx) {
       const isTicked = (drafterItemsState[idx].drafter_status === '✓');
       drafterItemsState[idx].drafter_status = isTicked ? '' : '✓';
+      refreshDrafterRow(idx);
+      updateDrafterTickCounter();
       saveDrafterDraftToLocal();
-      renderDrafterTable();
     }
 
     function toggleAllDrafterTick() {
       const items = drafterItemsState.filter(r => r.type === 'item');
       const allTicked = items.length > 0 && items.every(r => r.drafter_status === '✓');
       const nextVal = allTicked ? '' : '✓';
-      drafterItemsState.forEach(r => { if (r.type === 'item') r.drafter_status = nextVal; });
+      drafterItemsState.forEach((r, idx) => {
+        if (r.type === 'item' && r.drafter_status !== nextVal) { r.drafter_status = nextVal; refreshDrafterRow(idx); }
+      });
+      updateDrafterTickCounter();
       saveDrafterDraftToLocal();
-      renderDrafterTable();
       showToast(nextVal ? 'Semua item ditanda (✓)' : 'Semua tandaan dikosongkan');
     }
 
@@ -2307,13 +2432,19 @@
         rekod_bukti: bukti
       };
 
-      if (!navigator.onLine) {
-        enqueueOfflineSubmission('submitDrafterChecklist', payload, kodPelan);
-        clearCurrentDrafterFormAfterSend(kodPelan, targetHod, pusinganLabel, 'OFFLINE-QUEUE');
-        alert('Tiada sambungan internet. Rekod "' + kodPelan + '" disimpan secara OFFLINE dan akan dihantar automatik ke Google Sheets apabila internet pulih.');
+      // Fast path: save locally, show success at once, send to Google Sheets in the background.
+      const queued = sendInBackground('submitDrafterChecklist', payload, kodPelan, { kind: 'drafter' });
+      if (queued) {
+        clearCurrentDrafterFormAfterSend(kodPelan, targetHod, pusinganLabel, navigator.onLine ? PENDING_ID_TEXT : 'OFFLINE-QUEUE', queued.id);
+        if (navigator.onLine) {
+          showToast('Checklist ' + kodPelan + ' disimpan · sedang dihantar ke ' + targetHod);
+        } else {
+          alert('Tiada sambungan internet. Rekod "' + kodPelan + '" disimpan secara OFFLINE dan akan dihantar automatik ke Google Sheets apabila internet pulih.');
+        }
         return;
       }
 
+      // Fallback (local storage full): send directly and wait for the server.
       const btn = document.getElementById('btn-submit-hod');
       btn.disabled = true;
       btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menghantar ke ' + targetHod + '...';
@@ -2329,19 +2460,13 @@
         err => {
           btn.disabled = false;
           btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Hantar Checklist ke HOD';
-          if (!navigator.onLine || /fetch|network|tidak membalas/i.test(String(err.message))) {
-            enqueueOfflineSubmission('submitDrafterChecklist', payload, kodPelan);
-            clearCurrentDrafterFormAfterSend(kodPelan, targetHod, pusinganLabel, 'OFFLINE-QUEUE');
-            alert('Talian internet terganggu. Rekod "' + kodPelan + '" disimpan dalam Offline Sync dan akan dihantar automatik apabila talian pulih.');
-          } else {
-            alert('Ralat Penghantaran: ' + err.message);
-          }
+          alert('Ralat Penghantaran: ' + err.message);
         },
-        20000
+        30000
       );
     }
 
-    function clearCurrentDrafterFormAfterSend(kodPelan, targetHod, pusinganLabel, idSemakan) {
+    function clearCurrentDrafterFormAfterSend(kodPelan, targetHod, pusinganLabel, idSemakan, queueId) {
       correctionRecordId = '';
       document.getElementById('drafter-correction-banner').classList.add('hidden');
       document.getElementById('drafter-round-badge').textContent = 'Pusingan 1';
@@ -2352,13 +2477,21 @@
       if (draft.byJenis) delete draft.byJenis[jenis];
       draft.noSheet = '';
       draft.ulasan = '';
-      localStorage.setItem(LS_KEYS.DRAFTER_DRAFT, JSON.stringify(draft));
+      try { localStorage.setItem(LS_KEYS.DRAFTER_DRAFT, JSON.stringify(draft)); } catch (e) {}
+      // Match the saved draft on screen too, so a second tap cannot resend the same sheet.
+      document.getElementById('inp-nosheet').value = '';
+      document.getElementById('inp-ulasan-drafter').value = '';
+      const sendBtn = document.getElementById('btn-submit-hod');
+      sendBtn.disabled = true;
+      setTimeout(() => { sendBtn.disabled = false; }, 1500);
 
       const nama = document.getElementById('inp-nama').value;
       document.getElementById('sent-kod-label').textContent = kodPelan;
       document.getElementById('sent-pusingan-label').textContent = pusinganLabel;
       document.getElementById('sent-hod-label').textContent = targetHod;
-      document.getElementById('sent-id-label').textContent = idSemakan;
+      const idLbl = document.getElementById('sent-id-label');
+      idLbl.textContent = idSemakan;
+      if (queueId) idLbl.dataset.queueId = queueId; else delete idLbl.dataset.queueId;
       document.getElementById('drafter-success-banner').classList.remove('hidden');
       document.querySelector('.content-scroll').scrollTo({ top: 0, behavior: 'smooth' });
 
@@ -2418,7 +2551,7 @@
       const fRole = document.getElementById('hod-filter-role').value;
       const fStatus = document.getElementById('hod-filter-status').value;
 
-      let filtered = hodQueueData.filter(r => {
+      let filtered = withPendingOverlay(hodQueueData).filter(r => {
         const matchJenis = (fJenis === 'ALL' || r.jenis === fJenis);
         const matchRole = (fRole === 'ALL' || r.dihantarKepada === fRole);
         const isPending = r.status.indexOf('MENUNGGU SEMAKAN') !== -1;
@@ -2607,7 +2740,7 @@
 
           const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.80);
           activeHodRecord.items[idx].gambar_base64 = compressedDataUrl;
-          renderHodReviewTable();
+          refreshHodRow(idx);
           showToast('Gambar bukti dilampirkan pada item ' + activeHodRecord.items[idx].bil);
         };
         img.src = e.target.result;
@@ -2619,7 +2752,7 @@
       delete activeHodRecord.items[idx].gambar_base64;
       delete activeHodRecord.items[idx].gambar_url;
       saveHodDraftToLocal();
-      renderHodReviewTable();
+      refreshHodRow(idx);
     }
 
     function returnChecklistToDrafter() {
@@ -2638,10 +2771,6 @@
         return;
       }
 
-      const btn = document.getElementById('btn-return-to-drafter');
-      btn.disabled = true;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Memulangkan...';
-
       const payload = {
         idSemakan: activeHodRecord.idSemakan,
         jenis_borang: activeHodRecord.jenis,
@@ -2653,6 +2782,23 @@
         ulasan_keseluruhan: ulasan || 'Dikembalikan kepada Drafter untuk pembetulan (Pusingan 2).',
         items: activeHodRecord.items
       };
+
+      const label = `${activeHodRecord.noFile}-${activeHodRecord.noSheet} ${activeHodRecord.jenis}`;
+      const queued = sendInBackground('submitHodReview', payload, label, { kind: 'hod-return' });
+      if (queued) {
+        localStorage.removeItem(LS_KEYS.HOD_DRAFT_PREFIX + activeHodRecord.idSemakan);
+        closeHodReview();
+        renderHodQueueTable();
+        updateHodPendingBadgeCount(hodQueueData);
+        showToast(navigator.onLine
+          ? 'Checklist ' + label + ' disimpan · sedang dikembalikan kepada Drafter'
+          : 'Tiada internet: pemulangan ' + label + ' disimpan dan akan dihantar apabila talian pulih');
+        return;
+      }
+
+      const btn = document.getElementById('btn-return-to-drafter');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Memulangkan...';
 
       runServer('submitHodReview', [payload],
         () => {
@@ -2674,8 +2820,6 @@
 
     function renderHodReviewTable() {
       const tbody = document.getElementById('hod-rev-tbody');
-      tbody.innerHTML = '';
-      let hasMissingNote = false;
 
       const correctedCount = (activeHodRecord.items || []).filter(x => x.drafter_corrected === true).length;
       const sumEl = document.getElementById('hod-corrected-summary');
@@ -2693,18 +2837,46 @@
           : 'Tunjuk Item Dibetulkan Sahaja';
       }
 
+      const frag = document.createDocumentFragment();
       activeHodRecord.items.forEach((it, idx) => {
+        if (showCorrectedOnly && it.drafter_corrected !== true) return;
+        frag.appendChild(buildHodRow(it, idx));
+      });
+      tbody.replaceChildren(frag);
+      updateHodValidationState();
+    }
+
+    function hodHasMissingNote() {
+      return activeHodRecord.items.some(it => {
+        const st = it.hod_active_status || '';
+        return (st === 'G' || st === 'D') && (!it.catatan || it.catatan.trim() === '');
+      });
+    }
+
+    function updateHodValidationState() {
+      const hasMissing = hodHasMissingNote();
+      document.getElementById('hod-validation-alert').classList.toggle('hidden', !hasMissing);
+      document.getElementById('btn-confirm-hod').disabled = hasMissing;
+    }
+
+    // Redraw one HOD review row in place (keeps focus/cursor in every other row).
+    function refreshHodRow(idx) {
+      const old = document.querySelector(`#hod-rev-tbody > tr[data-idx="${idx}"]`);
+      if (!old) { renderHodReviewTable(); return; }
+      old.replaceWith(buildHodRow(activeHodRecord.items[idx], idx));
+      updateHodValidationState();
+    }
+
+    function buildHodRow(it, idx) {
         const st = it.hod_active_status || '';
         const isDrafterTicked = (it.drafter_status === '✓' || it.drafter_status === 'L');
         const isKesalahanKecil = (!isDrafterTicked && st === 'L');
         const isCorrected = (it.drafter_corrected === true);
         const isIssue = (st === 'G' || st === 'D');
         const missingNote = isIssue && (!it.catatan || it.catatan.trim() === '');
-        if (missingNote) hasMissingNote = true;
-
-        if (showCorrectedOnly && !isCorrected) return;
 
         const tr = document.createElement('tr');
+        tr.dataset.idx = idx;
         if (missingNote) tr.className = 'row-err';
         else if (isKesalahanKecil) tr.className = 'row-minor';
         else if (isCorrected) tr.className = 'row-fix';
@@ -2771,20 +2943,23 @@
             ${attachImgHtml}
           </td>
         `;
-        tbody.appendChild(tr);
-      });
-
-      const alertBox = document.getElementById('hod-validation-alert');
-      const saveBtn = document.getElementById('btn-confirm-hod');
-      alertBox.classList.toggle('hidden', !hasMissingNote);
-      saveBtn.disabled = hasMissingNote;
+        return tr;
     }
 
     function setHodItemStatus(idx, code) {
       const cur = activeHodRecord.items[idx].hod_active_status;
       activeHodRecord.items[idx].hod_active_status = (cur === code) ? '' : code;
+      refreshHodRow(idx);
       saveHodDraftToLocal();
-      renderHodReviewTable();
+    }
+
+    let hodSaveTimer = null;
+    function scheduleHodDraftSave() {
+      clearTimeout(hodSaveTimer);
+      hodSaveTimer = setTimeout(() => { hodSaveTimer = null; saveHodDraftToLocal(); }, 400);
+    }
+    function flushHodDraftSave() {
+      if (hodSaveTimer) { clearTimeout(hodSaveTimer); hodSaveTimer = null; saveHodDraftToLocal(); }
     }
 
     function markAllHodL() {
@@ -2796,13 +2971,8 @@
 
     function updateHodItemNote(idx, val) {
       activeHodRecord.items[idx].catatan = val;
-      saveHodDraftToLocal();
-      const hasMissing = activeHodRecord.items.some(it => {
-        const st = it.hod_active_status || '';
-        return (st === 'G' || st === 'D') && (!it.catatan || it.catatan.trim() === '');
-      });
-      document.getElementById('hod-validation-alert').classList.toggle('hidden', !hasMissing);
-      document.getElementById('btn-confirm-hod').disabled = hasMissing;
+      scheduleHodDraftSave();
+      updateHodValidationState();
     }
 
     function confirmHodReview() {
@@ -2826,14 +2996,22 @@
 
       const label = `${activeHodRecord.noFile}-${activeHodRecord.noSheet} ${activeHodRecord.jenis}`;
 
-      if (!navigator.onLine) {
-        enqueueOfflineSubmission('submitHodReview', payload, 'Semakan HOD: ' + label);
+      // Fast path: save locally, close the review at once, send to Google Sheets in the background.
+      const queued = sendInBackground('submitHodReview', payload, label, { kind: 'hod' });
+      if (queued) {
         localStorage.removeItem(LS_KEYS.HOD_DRAFT_PREFIX + activeHodRecord.idSemakan);
         closeHodReview();
-        alert('Tiada sambungan internet. Keputusan semakan "' + label + '" disimpan secara OFFLINE dan akan disegerakkan automatik apabila internet pulih.');
+        renderHodQueueTable();
+        updateHodPendingBadgeCount(hodQueueData);
+        if (navigator.onLine) {
+          showToast('Keputusan ' + label + ' disimpan · sedang dihantar');
+        } else {
+          alert('Tiada sambungan internet. Keputusan semakan "' + label + '" disimpan secara OFFLINE dan akan disegerakkan automatik apabila internet pulih.');
+        }
         return;
       }
 
+      // Fallback (local storage full, e.g. many photos): send directly and wait for the server.
       const btn = document.getElementById('btn-confirm-hod');
       btn.disabled = true;
       btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan Keputusan...';
@@ -2851,16 +3029,9 @@
         err => {
           btn.disabled = false;
           btn.innerHTML = '<i class="fa-solid fa-check-circle"></i> Sahkan & Simpan Keputusan KPI';
-          if (!navigator.onLine || /fetch|network|tidak membalas/i.test(String(err.message))) {
-            enqueueOfflineSubmission('submitHodReview', payload, 'Semakan HOD: ' + label);
-            localStorage.removeItem(LS_KEYS.HOD_DRAFT_PREFIX + activeHodRecord.idSemakan);
-            closeHodReview();
-            alert('Talian terganggu. Keputusan semakan "' + label + '" disimpan dalam Offline Sync dan akan dihantar automatik apabila talian pulih.');
-          } else {
-            alert('Ralat Simpanan: ' + err.message);
-          }
+          alert('Ralat Simpanan: ' + err.message);
         },
-        25000
+        45000
       );
     }
 
