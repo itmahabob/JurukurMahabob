@@ -175,9 +175,9 @@ button.mini:hover{background:var(--ind-50);border-color:var(--ind-100)}
 @keyframes pulseAccent{0%,100%{border-color:var(--ind-600);box-shadow:0 0 0 3px var(--ind-50)}50%{border-color:var(--yel);box-shadow:0 0 0 3px var(--yel-50)}}
 .new-card-highlight{animation:pulseAccent 2.5s infinite}
 /* Kad ringkas: no. fail + progres sahaja; butang dropdown untuk butiran lain */
-.fc-toggle{cursor:pointer;border-radius:10px;margin:-6px -6px 0;padding:6px;transition:background .15s}
-.fc-toggle:hover{background:var(--ind-50)}
-.fc-toggle:focus-visible{outline:2px solid var(--ind-600);outline-offset:2px}
+.fc{cursor:pointer}
+.fc-toggle{border-radius:10px;outline-offset:2px}
+.fc-toggle:focus-visible{outline:2px solid var(--ind-600)}
 .fc-chev{flex:none;align-self:center;color:var(--muted);transition:transform .15s}
 .fc.open .fc-chev{transform:rotate(180deg)}
 .fc-more{display:none;flex-direction:column;gap:13px}
@@ -2153,11 +2153,19 @@ html,body{max-width:100%;overflow-x:hidden}
         // Kad mana yang sedang dibuka (ikut No File). Disimpan supaya tak tertutup bila data di-refresh atau ditapis.
         const fcTerbuka = new Set();
         function toggleFileCard(el) {
-            const key = el.dataset.key;
+            const card = el.closest('.fc');
+            const key = card.dataset.key;
             const buka = !fcTerbuka.has(key);
             if (buka) fcTerbuka.add(key); else fcTerbuka.delete(key);
-            el.closest('.fc').classList.toggle('open', buka);
-            el.setAttribute('aria-expanded', String(buka));
+            card.classList.toggle('open', buka);
+            card.querySelector('.fc-toggle').setAttribute('aria-expanded', String(buka));
+        }
+        // Klik di mana-mana bahagian kad menukar buka/tutup, kecuali kawalan dalam kad (tick, Edit, summary)
+        // dan bila pengguna sedang pilih teks.
+        function fcKlik(event, card) {
+            if (event.target.closest('button, input, select, textarea, a, label, summary')) return;
+            if (window.getSelection && String(window.getSelection()).length) return;
+            toggleFileCard(card);
         }
 
         function renderDashboardCards() {
@@ -2484,10 +2492,9 @@ html,body{max-width:100%;overflow-x:hidden}
                     : (grp.kawasanLabels.length === 1 ? ` · ${escapeHtml(grp.kawasanLabels[0])}` : ''));
 
                 return `
-                    <article class="fc${isLate ? ' late' : ''} ${grp.isNewlyAdded ? 'new-card-highlight' : ''}${fcTerbuka.has(grp.idFile) ? ' open' : ''}">
-                        <div class="fc-h fc-toggle" role="button" tabindex="0" data-key="${escapeHtml(grp.idFile)}"
+                    <article class="fc${isLate ? ' late' : ''} ${grp.isNewlyAdded ? 'new-card-highlight' : ''}${fcTerbuka.has(grp.idFile) ? ' open' : ''}" data-key="${escapeHtml(grp.idFile)}" onclick="fcKlik(event, this)">
+                        <div class="fc-h fc-toggle" role="button" tabindex="0"
                             aria-expanded="${fcTerbuka.has(grp.idFile)}" aria-label="Tunjuk atau sembunyi butiran ${escapeHtml(grp.idFile)}"
-                            onclick="toggleFileCard(this)"
                             onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleFileCard(this); }">
                             <div class="fc-ic"><i data-lucide="folder-kanban" class="i18"></i></div>
                             <div class="fc-t">
