@@ -2,8 +2,6 @@
 <html lang="ms">
 <head>
     <meta charset="UTF-8">
-<!-- Log masuk Firebase: mesti dimuat sebelum skrip lain -->
-<script src="../../auth/jmc-auth.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="referrer" content="no-referrer">
     <meta name="robots" content="noindex, nofollow">
@@ -309,8 +307,9 @@
                     <li><b>Deploy → New deployment → Web app</b>. Execute as: <b>Me</b>. Who has access: <b>Anyone</b>.</li>
                     <li>Salin URL <code>/exec</code>, letak dalam <code>MACRO_URL</code> dalam fail <code>HOD Site/Laporan Kenderaan/index.html</code>, kemudian push ke GitHub.</li>
                 </ol>
-                <p class="text-xs">Skrip guna active spreadsheet. Tab <b>Laporan Kenderaan</b> digunakan; jika tiada, tab pertama digunakan kalau header dia dah ada No Pendaftaran &amp; Tarikh, kalau tidak tab baharu dibina.
-                Bila ubah kod: <b>Deploy → Manage deployments → Edit → New version</b> supaya URL kekal sama. Salinan kod juga ada dalam fail <code>Code.gs</code> dalam folder ini.</p>
+                <p class="text-xs">Skrip guna active spreadsheet dan baca/tulis ke tab <b>gid=0</b> — tab yang sama dengan link CSV "Publish to web". Header yang tiada ditambah di hujung.
+                Jika sebelum ini laporan tersimpan dalam tab <b>Laporan Kenderaan</b> yang berasingan, run <b>pindahDataLama</b> sekali untuk salin rekod ke tab gid=0 (tab lama tidak dipadam).
+                Bila ubah kod: <b>Deploy → Manage deployments → Edit → New version</b> supaya URL kekal sama.</p>
             </div>
             <div class="bg-slate-900 rounded-2xl shadow-sm border border-slate-800 overflow-hidden">
                 <div class="flex items-center justify-between px-4 py-2.5 border-b border-slate-800">
@@ -329,11 +328,12 @@
 /**
  * ============================================================================
  * LAPORAN KENDERAAN — Jurukur Mahabob (HOD Site)
- * Backend Google Apps Script Web App  (v2.2 — feature EDIT)
+ * Backend Google Apps Script Web App  (v2.3 — baca/tulis tab gid=0, sama dengan link CSV)
  * ============================================================================
  * - Guna ACTIVE SPREADSHEET (skrip terikat pada Google Sheet: Extensions → Apps Script).
- * - Tab "Laporan Kenderaan", "Log Edit" & header dibina AUTO jika tiada.
- *   (Jika tab "Laporan Kenderaan" tiada tapi tab pertama dah ada header laporan, tab pertama digunakan.)
+ * - Data dibaca & ditulis ke tab gid=0 — tab yang sama dengan link CSV "Publish to web".
+ *   Jika tab gid=0 telah dipadam, tab "Laporan Kenderaan" digunakan / dibina.
+ * - Tab "Log Edit" & header dibina AUTO jika tiada.
  * - Header yang hilang ditambah di hujung — data lama tak diusik.
  * - Kolum ID & Kemaskini (di hujung) digunakan untuk edit. Rekod lama tanpa ID diberi ID automatik.
  *
@@ -351,8 +351,9 @@
  * ============================================================================
  */
 
-const SERVER_VERSION = '2.2';
-const SHEET_NAME = 'Laporan Kenderaan';
+const SERVER_VERSION = '2.3';
+const TARGET_GID = 0;                     // gid dalam link CSV (…pub?gid=0…)
+const SHEET_NAME = 'Laporan Kenderaan';   // sandaran jika tab gid=0 tiada
 const LOG_SHEET_NAME = 'Log Edit';
 const HEADERS = ['Tarikh', 'Nama', 'No Pendaftaran', 'Air', 'Minyak hitam', 'Tayar', 'Angin', 'Roadtax',
                  'Lampu depan', 'Lampu Belakang', 'Lampu brake', 'Signal', 'Odometer', 'Tarikh servis', 'Tujuan'];
@@ -385,21 +386,17 @@ function styleHeader(range) {
   range.setFontWeight('bold').setBackground('#0A2540').setFontColor('#FFFFFF').setVerticalAlignment('middle');
 }
 
-/** Tab dikira "tab laporan" jika header dia ada No Pendaftaran & Tarikh. */
-function looksLikeReportSheet(sheet) {
-  if (sheet.getLastRow() < 1 || sheet.getLastColumn() < 1) return false;
-  const head = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(norm);
-  return head.indexOf(norm('No Pendaftaran')) >= 0 && head.indexOf(norm('Tarikh')) >= 0;
+/** Tab ikut gid (getSheetId). null jika tiada. */
+function getSheetByGid(ss, gid) {
+  return ss.getSheets().filter(sh => sh.getSheetId() === gid)[0] || null;
 }
 
-/** Dapatkan tab laporan. Bina tab & header jika tiada; tambah header yang hilang. */
+/** Dapatkan tab laporan (gid=0). Bina tab & header jika tiada; tambah header yang hilang. */
 function getOrCreateSheet() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sheet = ss.getSheetByName(SHEET_NAME);
-  if (!sheet) {
-    const first = ss.getSheets()[0];
-    sheet = looksLikeReportSheet(first) ? first : ss.insertSheet(SHEET_NAME);
-  }
+  let sheet = getSheetByGid(ss, TARGET_GID)
+           || ss.getSheetByName(SHEET_NAME)
+           || ss.insertSheet(SHEET_NAME);
 
   if (sheet.getLastRow() === 0) {
     const range = sheet.getRange(1, 1, 1, ALL_HEADERS.length);
@@ -657,6 +654,51 @@ function doPost(e) {
 // ============================================================================
 // MANUAL (jalankan dari editor Apps Script)
 // ============================================================================
+
+/**
+ * Run SEKALI jika sebelum ini laporan tersimpan dalam tab "Laporan Kenderaan" yang berasingan
+ * dari tab gid=0. Salin rekod ke tab gid=0 ikut nama header. Rekod dengan ID yang sama dilangkau
+ * (selamat di-run berulang). Tab lama TIDAK dipadam — semak dulu, kemudian padam sendiri.
+ */
+function pindahDataLama() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const target = getOrCreateSheet();
+  const src = ss.getSheetByName(SHEET_NAME);
+  if (!src || src.getSheetId() === target.getSheetId()) { Logger.log('Tiada tab lama untuk dipindah.'); return; }
+  if (src.getLastRow() < 2) { Logger.log('Tab lama kosong.'); return; }
+
+  const tMap = getColumnMap(target);
+  ensureIds(target, tMap);
+  const sMap = getColumnMap(src);
+  ensureIds(src, sMap);
+
+  const have = {};
+  if (target.getLastRow() >= 2 && tMap['ID']) {
+    target.getRange(2, tMap['ID'], target.getLastRow() - 1, 1).getValues().forEach(r => { have[String(r[0])] = true; });
+  }
+  const tz = Session.getScriptTimeZone();
+  const rows = src.getRange(2, 1, src.getLastRow() - 1, src.getLastColumn()).getValues();
+  const lastCol = target.getLastColumn();
+  const out = [];
+  rows.forEach(r => {
+    const id = sMap['ID'] ? String(r[sMap['ID'] - 1]) : '';
+    if (!id || have[id]) return;
+    const row = new Array(lastCol).fill('');
+    ALL_HEADERS.forEach(h => {
+      if (!sMap[h] || !tMap[h]) return;
+      const v = r[sMap[h] - 1];
+      row[tMap[h] - 1] = (DATE_COLS.indexOf(h) >= 0 && v instanceof Date) ? cellText(v, tz) : v;
+    });
+    out.push(row);
+    have[id] = true;
+  });
+  if (!out.length) { Logger.log('Semua rekod tab lama dah ada dalam tab ' + target.getName() + '.'); return; }
+
+  const start = target.getLastRow() + 1;
+  DATE_COLS.concat(META_HEADERS).forEach(h => { if (tMap[h]) target.getRange(start, tMap[h], out.length, 1).setNumberFormat('@'); });
+  target.getRange(start, 1, out.length, lastCol).setValues(out);
+  Logger.log(out.length + ' rekod dipindah dari "' + src.getName() + '" ke "' + target.getName() + '". Tab lama tidak dipadam.');
+}
 
 /** Run sekali untuk bina tab & header, isi ID rekod lama, dan authorize skrip. */
 function setup() {
