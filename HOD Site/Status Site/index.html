@@ -2,8 +2,6 @@
 <html lang="ms">
 <head>
 <meta charset="UTF-8">
-<!-- Log masuk Firebase: mesti dimuat sebelum skrip lain -->
-<script src="../../auth/jmc-auth.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Dashboard Progres Kerja Ukur | Jurukur Mahabob</title>
 <!-- Lucide Icons -->
@@ -176,6 +174,16 @@ button.mini:hover{background:var(--ind-50);border-color:var(--ind-100)}
 .fc-f em.bad{color:var(--bad)}.fc-f em.warn{color:var(--warn)}
 @keyframes pulseAccent{0%,100%{border-color:var(--ind-600);box-shadow:0 0 0 3px var(--ind-50)}50%{border-color:var(--yel);box-shadow:0 0 0 3px var(--yel-50)}}
 .new-card-highlight{animation:pulseAccent 2.5s infinite}
+/* Kad ringkas: no. fail + progres sahaja; butang dropdown untuk butiran lain */
+.fc-tg{flex:none;width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;color:var(--ind-600);cursor:pointer;transition:background .15s,border-color .15s}
+.fc-tg:hover{background:var(--ind-50);border-color:var(--ind-100)}
+.fc-tg:focus-visible{outline:2px solid var(--ind-600);outline-offset:2px}
+.fc-tg .chev{transition:transform .15s}
+.fc.open .fc-tg .chev{transform:rotate(180deg)}
+.fc-more{display:none;flex-direction:column;gap:13px}
+.fc.open .fc-more{display:flex}
+.fc-sub{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--muted);min-width:0}
+.fc-sub span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* ---------- Borang ---------- */
 .form-panel{max-width:860px;margin:0 auto 16px}
@@ -2124,7 +2132,7 @@ html,body{max-width:100%;overflow-x:hidden}
         // supaya orang yang tengah edit rekod yang sama tak kena conflict.
         async function toggleTugasSiap(id, el) {
             const siap = el.checked;
-            if (!id) { el.checked = !siap; return; }
+            if (!/^[A-Za-z0-9-]{6,64}$/.test(id || '')) { el.checked = !siap; return; }
             const row = el.closest('.ck');
             el.disabled = true;
             row?.classList.toggle('done', siap); // optimistik: terus nampak
@@ -2140,6 +2148,16 @@ html,body{max-width:100%;overflow-x:hidden}
                 el.disabled = false;
                 showToast(err.message || 'Status gagal disimpan. Cuba lagi.', 'error');
             }
+        }
+
+        // Kad mana yang sedang dibuka (ikut No File). Disimpan supaya tak tertutup bila data di-refresh atau ditapis.
+        const fcTerbuka = new Set();
+        function toggleFileCard(btn) {
+            const key = btn.dataset.key;
+            const buka = !fcTerbuka.has(key);
+            if (buka) fcTerbuka.add(key); else fcTerbuka.delete(key);
+            btn.closest('.fc').classList.toggle('open', buka);
+            btn.setAttribute('aria-expanded', String(buka));
         }
 
         function renderDashboardCards() {
@@ -2343,8 +2361,11 @@ html,body{max-width:100%;overflow-x:hidden}
                     // Dikira dari data laporan (bukan disimpan), jadi checkbox dikunci bila auto.
                     const autoTick = tp.reportCount > 0 && tp.hasTarget && cPct >= 100;
                     const ticked = Boolean(tp.siap) || autoTick;
+                    // ID dari sheet boleh diubah sesiapa: hanya format ID sah dibenarkan, dan dihantar melalui
+                    // data-id (bukan disisip dalam kod onchange) supaya tak boleh menyuntik skrip.
+                    const idSah = /^[A-Za-z0-9-]{6,64}$/.test(tp.id || '') ? tp.id : '';
                     const ckTitle = autoTick ? 'Ditanda auto: kuantiti siap dah cukup dengan target'
-                        : !tp.id ? 'Rekod belum ada ID. Muat semula selepas rekod disimpan.'
+                        : !idSah ? 'Rekod belum ada ID. Muat semula selepas rekod disimpan.'
                         : tp.siap ? 'Tanda belum siap' : 'Tanda siap';
                     const terkini = tp.lastDate ? ` · terkini ${formatSiapPada(tp.lastDate)}` : '';
                     const autoTxt = autoTick
@@ -2356,9 +2377,9 @@ html,body{max-width:100%;overflow-x:hidden}
                         : '';
                     return `
                         <div class="cr ck${ticked ? ' done' : ''}">
-                            <input type="checkbox" ${ticked ? 'checked' : ''} ${tp.id && !autoTick ? '' : 'disabled'} title="${ckTitle}"
+                            <input type="checkbox" ${ticked ? 'checked' : ''} ${idSah && !autoTick ? '' : 'disabled'} title="${ckTitle}" data-id="${escapeHtml(idSah)}"
                                 aria-label="${escapeHtml(tp.tugas)}${tp.kawasan ? ' di ' + escapeHtml(tp.kawasan) : ''}"
-                                onchange="toggleTugasSiap('${escapeHtml(tp.id)}', this)">
+                                onchange="toggleTugasSiap(this.dataset.id, this)">
                             <div class="ck-b">
                                 <div class="row">
                                     <span class="cr-n"><span title="${escapeHtml(tp.kategori)}">${escapeHtml(tp.tugas)}</span></span>
@@ -2463,20 +2484,25 @@ html,body{max-width:100%;overflow-x:hidden}
                     : (grp.kawasanLabels.length === 1 ? ` · ${escapeHtml(grp.kawasanLabels[0])}` : ''));
 
                 return `
-                    <article class="fc${isLate ? ' late' : ''} ${grp.isNewlyAdded ? 'new-card-highlight' : ''}">
+                    <article class="fc${isLate ? ' late' : ''} ${grp.isNewlyAdded ? 'new-card-highlight' : ''}${fcTerbuka.has(grp.idFile) ? ' open' : ''}">
                         <div class="fc-h">
                             <div class="fc-ic"><i data-lucide="folder-kanban" class="i18"></i></div>
                             <div class="fc-t">
                                 <h3 title="${escapeHtml(grp.idFile)}">${escapeHtml(grp.idFile)}</h3>
-                                <span>${subtitle}</span>
                             </div>
-                            <span class="chip ${st[1]}">${st[0]}</span>
+                            <button type="button" class="fc-tg" data-key="${escapeHtml(grp.idFile)}" onclick="toggleFileCard(this)"
+                                aria-expanded="${fcTerbuka.has(grp.idFile)}" aria-label="Tunjuk atau sembunyi butiran ${escapeHtml(grp.idFile)}">
+                                <i data-lucide="chevron-down" class="i14 chev"></i>
+                            </button>
                         </div>
 
                         <div>
                             <div class="big"><b>${grp.hasAnyTarget ? pct + '%' : '–'}</b><span>${grp.hasAnyTarget ? 'progres keseluruhan' : 'tiada Kuantiti target untuk dikira'}</span></div>
                             <div class="bar lg"><i style="width:${pct}%;background:${barCol}"></i></div>
                         </div>
+
+                        <div class="fc-more">
+                        <div class="fc-sub"><span>${subtitle}</span><span class="chip ${st[1]}">${st[0]}</span></div>
 
                         <div class="tags">${kategoriDisplay}</div>
 
@@ -2513,6 +2539,7 @@ html,body{max-width:100%;overflow-x:hidden}
                             <span><i data-lucide="calendar" class="i14"></i>Mula <b>${escapeHtml(formatTarikh(grp.tarikhMula))}</b></span>
                             <span><i data-lucide="flag" class="i14"></i>Siap <b>${escapeHtml(formatTarikh(grp.jangkaSiap))}</b>${dueTxt}</span>
                             <span><i data-lucide="clipboard-check" class="i14"></i>${grp.laporanCount ? `${grp.laporanCount} laporan · terakhir <b>${escapeHtml(formatTarikh(grp.lastReport))}</b>` : 'Belum ada laporan harian'}</span>
+                        </div>
                         </div>
                     </article>
                 `;
