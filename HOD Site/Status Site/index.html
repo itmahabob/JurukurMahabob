@@ -349,6 +349,9 @@ tbody tr:hover td{background:rgba(239,246,255,.6)}
 .hero .kpi:first-child .v{color:#fff}
 .hero .kpi:first-child .s{color:#DBEAFE;border-top-color:rgba(255,255,255,.15)}
 .hero .kpi:first-child .s b,.hero .kpi:first-child .s .chip{color:var(--yel)}
+/* Ikon fail di dalam bulatan kuning hiasan (penjuru kanan atas kad pertama) */
+.kpi-bulat{position:absolute;top:18px;right:18px;padding:12px;border-radius:12px;background:var(--yel);color:var(--ind-950);box-shadow:0 1px 2px rgba(15,23,42,.18);display:grid;place-items:center;pointer-events:none}
+.kpi-bulat svg{width:18px;height:18px}
 .hero .kpi.sel{box-shadow:0 0 0 3px var(--ind-100)!important;background:var(--ind-50)}
 .hero .kpi:first-child.sel{box-shadow:0 0 0 3px var(--yel)!important;background:linear-gradient(135deg,var(--ind-950),var(--ind-800))}
 
@@ -461,7 +464,7 @@ html,body{max-width:100%;overflow-x:hidden}
       </div>
     </div>
     <div class="kpis">
-      <div class="kpi"><div class="l">Fail kerja</div><div class="v" id="statTotalFiles">0</div><div class="s">Kad progres aktif</div></div>
+      <div class="kpi"><div class="l">Fail kerja</div><span class="kpi-bulat" aria-hidden="true"><i data-lucide="file-text" class="i18"></i></span><div class="v" id="statTotalFiles">0</div><div class="s">Kad progres aktif</div></div>
       <div class="kpi hl"><div class="l">Purata progres</div><div class="v" id="statAvgProgress">0%</div><div class="s" id="statLaporanText">0 laporan harian</div></div>
       <div class="kpi"><div class="l">Kategori aktif</div><div class="v" id="statTotalCategories">0</div><div class="s" id="statTotalTasksText">0 rekod kerja aktif</div></div>
       <div class="kpi"><div class="l">Surveyor terlibat</div><div class="v" id="statTotalSurveyors">0</div><div class="s">Mengikut kategori &amp; fail</div></div>
