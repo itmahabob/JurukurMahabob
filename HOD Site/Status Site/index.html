@@ -175,11 +175,11 @@ button.mini:hover{background:var(--ind-50);border-color:var(--ind-100)}
 @keyframes pulseAccent{0%,100%{border-color:var(--ind-600);box-shadow:0 0 0 3px var(--ind-50)}50%{border-color:var(--yel);box-shadow:0 0 0 3px var(--yel-50)}}
 .new-card-highlight{animation:pulseAccent 2.5s infinite}
 /* Kad ringkas: no. fail + progres sahaja; butang dropdown untuk butiran lain */
-.fc-tg{flex:none;width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;color:var(--ind-600);cursor:pointer;transition:background .15s,border-color .15s}
-.fc-tg:hover{background:var(--ind-50);border-color:var(--ind-100)}
-.fc-tg:focus-visible{outline:2px solid var(--ind-600);outline-offset:2px}
-.fc-tg .chev{transition:transform .15s}
-.fc.open .fc-tg .chev{transform:rotate(180deg)}
+.fc-toggle{cursor:pointer;border-radius:10px;margin:-6px -6px 0;padding:6px;transition:background .15s}
+.fc-toggle:hover{background:var(--ind-50)}
+.fc-toggle:focus-visible{outline:2px solid var(--ind-600);outline-offset:2px}
+.fc-chev{flex:none;align-self:center;color:var(--muted);transition:transform .15s}
+.fc.open .fc-chev{transform:rotate(180deg)}
 .fc-more{display:none;flex-direction:column;gap:13px}
 .fc.open .fc-more{display:flex}
 .fc-sub{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--muted);min-width:0}
@@ -2152,12 +2152,12 @@ html,body{max-width:100%;overflow-x:hidden}
 
         // Kad mana yang sedang dibuka (ikut No File). Disimpan supaya tak tertutup bila data di-refresh atau ditapis.
         const fcTerbuka = new Set();
-        function toggleFileCard(btn) {
-            const key = btn.dataset.key;
+        function toggleFileCard(el) {
+            const key = el.dataset.key;
             const buka = !fcTerbuka.has(key);
             if (buka) fcTerbuka.add(key); else fcTerbuka.delete(key);
-            btn.closest('.fc').classList.toggle('open', buka);
-            btn.setAttribute('aria-expanded', String(buka));
+            el.closest('.fc').classList.toggle('open', buka);
+            el.setAttribute('aria-expanded', String(buka));
         }
 
         function renderDashboardCards() {
@@ -2485,15 +2485,15 @@ html,body{max-width:100%;overflow-x:hidden}
 
                 return `
                     <article class="fc${isLate ? ' late' : ''} ${grp.isNewlyAdded ? 'new-card-highlight' : ''}${fcTerbuka.has(grp.idFile) ? ' open' : ''}">
-                        <div class="fc-h">
+                        <div class="fc-h fc-toggle" role="button" tabindex="0" data-key="${escapeHtml(grp.idFile)}"
+                            aria-expanded="${fcTerbuka.has(grp.idFile)}" aria-label="Tunjuk atau sembunyi butiran ${escapeHtml(grp.idFile)}"
+                            onclick="toggleFileCard(this)"
+                            onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleFileCard(this); }">
                             <div class="fc-ic"><i data-lucide="folder-kanban" class="i18"></i></div>
                             <div class="fc-t">
                                 <h3 title="${escapeHtml(grp.idFile)}">${escapeHtml(grp.idFile)}</h3>
                             </div>
-                            <button type="button" class="fc-tg" data-key="${escapeHtml(grp.idFile)}" onclick="toggleFileCard(this)"
-                                aria-expanded="${fcTerbuka.has(grp.idFile)}" aria-label="Tunjuk atau sembunyi butiran ${escapeHtml(grp.idFile)}">
-                                <i data-lucide="chevron-down" class="i14 chev"></i>
-                            </button>
+                            <i data-lucide="chevron-down" class="i14 fc-chev"></i>
                         </div>
 
                         <div>
