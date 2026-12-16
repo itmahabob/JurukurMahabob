@@ -175,7 +175,7 @@ button.mini:hover{background:var(--ind-50);border-color:var(--ind-100)}
 @keyframes pulseAccent{0%,100%{border-color:var(--ind-600);box-shadow:0 0 0 3px var(--ind-50)}50%{border-color:var(--yel);box-shadow:0 0 0 3px var(--yel-50)}}
 .new-card-highlight{animation:pulseAccent 2.5s infinite}
 /* Kad ringkas: no. fail + progres sahaja; butang dropdown untuk butiran lain */
-.fc{cursor:pointer}
+.fc{cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .fc-toggle{border-radius:10px;outline-offset:2px}
 .fc-toggle:focus-visible{outline:2px solid var(--ind-600)}
 .fc-chev{flex:none;align-self:center;color:var(--muted);transition:transform .15s}
