@@ -2,8 +2,6 @@
 <html lang="ms">
 <head>
 <meta charset="UTF-8">
-<!-- Log masuk Firebase: mesti dimuat sebelum skrip lain -->
-<script src="../auth/jmc-auth.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Inventori Peralatan Jurukur</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -491,9 +489,38 @@ html,body{max-width:100%;overflow-x:hidden}
   .tabbar .btn span,.hero-act .btn span{display:inline!important}
 }
 
+/* Jadual di mobile: kekal jadual sebenar. Hanya bekas jadual yang boleh dileret ke tepi (page tak bergerak),
+   lajur Peralatan melekat di kiri, nama pemegang jadi baris tajuk kumpulan. */
+.m-only{display:none!important}
+.tbl-hint{display:none}
+.pdf-ready{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:130;width:min(440px,calc(100vw - 24px));background:var(--ind-950);color:#fff;border-radius:14px;border-left:4px solid var(--yel);box-shadow:0 10px 28px rgba(10,37,64,.35);padding:12px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;font-size:13px}
+.pdf-ready[hidden]{display:none}
+.pdf-ready .t{flex:1 1 100%;font-weight:600}
+.pdf-ready .btn{flex:1 1 auto}
+.pdf-ready a.btn{color:var(--ind-950);background:#fff;border-color:#fff}
+.pdf-ready .x{flex:0 0 auto;background:none;border:0;color:#CBD5E1;font-size:13px;font-weight:600;padding:8px 4px}
 @media (max-width:640px){
-  /* paparan Jadual digantikan Senarai di mobile (Senarai memang direka untuk skrin kecil) */
-  .seg{display:none!important}
+  .m-only{display:inline-flex!important}
+  .seg{display:inline-flex!important}
+  .tbl-hint{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-size:12px;color:var(--muted)}
+  #list .tbl-wrap.sheet-wrap{overflow-x:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;border:1px solid var(--line)!important;border-radius:12px!important;background:var(--surface)!important}
+  #list table.sheet{min-width:560px;font-size:12px}
+  #list .sheet td.det{width:118px;min-width:104px}
+  #list .sheet td .pill{white-space:nowrap}
+  #list .sheet th{padding:9px 8px;font-size:10.5px}
+  #list .sheet td{padding:7px 8px}
+  #list .sheet .stk{position:sticky;left:0;z-index:2;background:var(--surface);width:122px;min-width:122px;max-width:122px;box-shadow:inset -1px 0 0 var(--line),6px 0 8px -6px rgba(15,23,42,.22)}
+  #list .sheet th.stk{z-index:3;background:var(--ind-950)}
+  #list .sheet td.stk .lnk{white-space:normal;overflow-wrap:anywhere;font-size:12.5px}
+  #list .sheet td.stk .eqc-in{align-items:flex-start;gap:6px}
+  #list .sheet td.ct{min-width:150px}
+  #list .sheet .sn-m{display:block;margin-top:3px;font-size:11px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  #list .sheet tr.pgrp td{padding:0;background:var(--yel-50);border-top:2px solid var(--ind-100);border-right:0}
+  #list .sheet tbody tr.pgrp:first-child td{border-top:0}
+  #list .sheet .pg-in{position:sticky;left:0;display:inline-flex;align-items:baseline;gap:8px;padding:8px 10px;font-weight:700;color:var(--ind-950)}
+  #list .sheet .pg-in small{font-weight:500;color:var(--muted);font-size:11px}
+  #list .sheet tbody tr:hover td.stk{background:#F5F9FF}
+  #list .sheet tbody tr.pgrp:hover td{background:var(--yel-50)}
   .reg-head{flex-direction:column;align-items:stretch}
   .filters>*{flex:1 1 100%;max-width:none!important}
   .comps{grid-template-columns:minmax(0,1fr)}
@@ -572,6 +599,7 @@ html,body{max-width:100%;overflow-x:hidden}
             <button type="button" data-view="senarai" aria-pressed="true">Senarai</button>
             <button type="button" data-view="jadual" aria-pressed="false">Jadual</button>
           </div>
+          <button id="exportPdf2" class="btn p m-only" type="button" title="Export daftar ikut tapisan semasa"><svg><use href="#i-file"/></svg><span>Export PDF</span></button>
           <button id="addItem" class="btn y" type="button">+ Tambah Alat</button>
         </div>
       </div>
@@ -585,6 +613,13 @@ html,body{max-width:100%;overflow-x:hidden}
       <span>© 2026 JURUKUR MAHABOB · Inventori Peralatan</span>
       <span>Status komponen dikira terus dari lajur Status dalam sheet.</span>
     </div>
+</div>
+
+<div class="pdf-ready" id="pdfReady" role="status" aria-live="polite" hidden>
+  <span class="t" id="pdfReadyT">PDF siap</span>
+  <button type="button" class="btn y" id="pdfShare">Simpan / Kongsi</button>
+  <a class="btn" id="pdfDl" download>Muat turun</a>
+  <button type="button" class="x" id="pdfClose">Tutup</button>
 </div>
 
 <dialog class="lb" id="lb" aria-label="Gambar alat">
@@ -1662,32 +1697,62 @@ function setView(v){
 
 const calDueText = it => it.cal && it.cal.due ? (it.cal.state==='tamat' ? 'Tamat ' : 'Sah hingga ')+fmtDate(it.cal.due) : '';
 
+// Mobile (≤640px): lajur Nama diganti baris tajuk pemegang, lajur Peralatan melekat di kiri.
+const MQ_MOBILE = window.matchMedia('(max-width:640px)');
+
 function renderTable(items){
+  const mob=MQ_MOBILE.matches;
   const showUpd=items.some(it=>it.komponen.some(c=>c.upd));
-  const runSpan={};
-  for(let a=0;a<items.length;){ let b=a, rows=0; while(b<items.length && items[b].nama===items[a].nama){ rows+=Math.max(items[b].komponen.length,1); b++; } runSpan[items[a].id]=rows; a=b; }
-  let html=`<div class="tbl-wrap"><table class="sheet"><thead><tr><th>Nama</th><th>Peralatan</th><th>S/N</th><th>Detail</th>${HAS_CAL?'<th>Status Kalibrasi</th><th>Tarikh Kalibrasi</th>':''}<th>Status</th><th>Catatan</th>${showUpd?'<th>Kemaskini</th>':''}</tr></thead><tbody>`;
-  let prev=null;
+  const runSpan={}, runCount={};
+  for(let a=0;a<items.length;){ let b=a, rows=0; while(b<items.length && items[b].nama===items[a].nama){ rows+=Math.max(items[b].komponen.length,1); b++; } runSpan[items[a].id]=rows; runCount[items[a].id]=b-a; a=b; }
+
+  // Lajur. Desktop ikut susunan sheet. Mobile: S/N masuk bawah nama alat (lajur melekat),
+  // dan Detail → Status → Catatan didahulukan supaya skrin pertama terus tunjuk keadaan alat.
+  const snHTML = it => it.sn?esc(it.sn):'<span class="mut">-</span>';
+  const eqCell = (it,n) => `<td rowspan="${n}" class="eqc${mob?' stk':''}"><div class="eqc-in">${thumbHTML(it,true)}<div><button type="button" class="lnk" data-goto="${it.id}" title="Buka dalam paparan senarai">${esc(it.peralatan)}</button>${mob?`<span class="sn-m">${it.sn?'S/N '+esc(it.sn):'Tiada S/N'}</span>`:''}</div></div></td>`;
+  const calCells = (it,n) => `<td rowspan="${n}" class="eqc">${it.cal?`<span class="pill p-${CAL_PILL[it.cal.state]}">${esc(it.calStatus||it.cal.label)}</span>`:'<span class="mut">-</span>'}</td>`
+    + `<td rowspan="${n}" class="eqc num">${it.calDate?esc(it.calDate):'<span class="mut">-</span>'}${calDueText(it)?`<span class="cal-d">${calDueText(it)}</span>`:''}</td>`;
+  const detCell = c => `<td class="det">${c?esc(c.detail):'<span class="mut">Tiada komponen direkod</span>'}</td>`;
+  const stCells = c => c
+    ? `<td><span class="pill p-${c.status}">${esc(COMP_LABEL[c.status]||c.raw)}</span></td><td class="ct">${esc(c.catatan)}</td>`
+    : '<td></td><td class="ct"></td>';
+  const updCell = c => showUpd ? (c?`<td class="mut">${esc(c.upd)}${c.oleh?' · '+esc(c.oleh):''}</td>`:'<td></td>') : '';
+  const calHead = HAS_CAL?'<th>Status Kalibrasi</th><th>Tarikh Kalibrasi</th>':'';
+  const updHead = showUpd?'<th>Kemaskini</th>':'';
+  const head = mob
+    ? `<th class="stk">Peralatan</th><th>Detail</th><th>Status</th><th>Catatan</th>${calHead}${updHead}`
+    : `<th>Nama</th><th>Peralatan</th><th>S/N</th><th>Detail</th>${calHead}<th>Status</th><th>Catatan</th>${updHead}`;
+  const ncol=(mob?4:7)+(HAS_CAL?2:0)+(showUpd?1:0);
+
+  let html=(mob?'<p class="tbl-hint">Leret jadual ke kiri untuk lihat lajur lain →</p>':'')
+    + `<div class="tbl-wrap sheet-wrap"><table class="sheet" data-no-cards><thead><tr>${head}</tr></thead><tbody>`;
   for(const it of items){
     const comps=it.komponen.length?it.komponen:[null], n=comps.length;
     const newPerson=runSpan[it.id]!==undefined;
+    if(mob && newPerson) html+=`<tr class="pgrp"><td colspan="${ncol}"><span class="pg-in">${esc(it.nama)}<small>${runCount[it.id]} alat</small></span></td></tr>`;
     comps.forEach((c,i)=>{
       html+=`<tr class="${i===0?'grp':''}${i===0&&newPerson?' person':''}">`;
-      if(i===0&&newPerson) html+=`<td rowspan="${runSpan[it.id]}" class="nm">${esc(it.nama)}</td>`;
-      if(i===0) html+=`<td rowspan="${n}" class="eqc"><div class="eqc-in">${thumbHTML(it,true)}<button type="button" class="lnk" data-goto="${it.id}" title="Buka dalam paparan senarai">${esc(it.peralatan)}</button></div></td><td rowspan="${n}" class="snc">${it.sn?esc(it.sn):'<span class="mut">-</span>'}</td>`;
-      html+=`<td>${c?esc(c.detail):'<span class="mut">Tiada komponen direkod</span>'}</td>`;
-      if(HAS_CAL && i===0){
-        html+=`<td rowspan="${n}" class="eqc">${it.cal?`<span class="pill p-${CAL_PILL[it.cal.state]}">${esc(it.calStatus||it.cal.label)}</span>`:'<span class="mut">-</span>'}</td>`
-            + `<td rowspan="${n}" class="eqc num">${it.calDate?esc(it.calDate):'<span class="mut">-</span>'}${calDueText(it)?`<span class="cal-d">${calDueText(it)}</span>`:''}</td>`;
+      if(mob){
+        if(i===0) html+=eqCell(it,n);
+        html+=detCell(c)+stCells(c);
+        if(HAS_CAL && i===0) html+=calCells(it,n);
+        html+=updCell(c);
+      }else{
+        if(i===0&&newPerson) html+=`<td rowspan="${runSpan[it.id]}" class="nm">${esc(it.nama)}</td>`;
+        if(i===0) html+=eqCell(it,n)+`<td rowspan="${n}" class="snc">${snHTML(it)}</td>`;
+        html+=detCell(c);
+        if(HAS_CAL && i===0) html+=calCells(it,n);
+        html+=stCells(c)+updCell(c);
       }
-      html+= c
-        ? `<td><span class="pill p-${c.status}">${esc(COMP_LABEL[c.status]||c.raw)}</span></td><td>${esc(c.catatan)}</td>${showUpd?`<td class="mut">${esc(c.upd)}${c.oleh?' · '+esc(c.oleh):''}</td>`:''}`
-        : `<td></td><td></td>${showUpd?'<td></td>':''}`;
       html+='</tr>';
     });
   }
   $('#list').innerHTML=html+'</tbody></table></div>';
+  if(mob) loadPdfLibs().catch(()=>{}); // pra-muat modul PDF supaya Export lebih cepat (dan masih dalam "user gesture" untuk Share)
 }
+// Tukar susun atur jadual bila skrin bertukar saiz (cth. pusing telefon)
+const onMobileChange=()=>{ if(VIEW==='jadual' && !isBusy()) renderList(); };
+if(MQ_MOBILE.addEventListener) MQ_MOBILE.addEventListener('change',onMobileChange); else MQ_MOBILE.addListener(onMobileChange);
 
 let libP=null;
 function loadScript(src){
@@ -1721,8 +1786,10 @@ const PDF_ST = {
 async function exportPDF(){
   const items=ITEMS.filter(matches);
   if(!items.length){ toast('Tiada data untuk dieksport. Ubah tapisan dulu.'); return; }
-  const btn=$('#exportPdf'), lab=btn.querySelector('span')||btn; const label=lab.textContent;
-  btn.disabled=true; lab.textContent='Menjana PDF…';
+  const btns=['#exportPdf','#exportPdf2'].map(s=>$(s)).filter(Boolean);
+  const labs=btns.map(b=>b.querySelector('span')||b), label=labs[0].textContent;
+  if(btns.some(b=>b.disabled)) return;
+  btns.forEach(b=>b.disabled=true); labs.forEach(l=>l.textContent='Menjana PDF…');
   try{
     await loadPdfLibs();
     const { jsPDF } = window.jspdf;
@@ -1827,16 +1894,56 @@ async function exportPDF(){
 
     if(typeof doc.putTotalPages==='function') doc.putTotalPages(TOTAL);
     const stamp=`${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
-    doc.save(`Inventori-Peralatan_${(F.surv||'Semua').replace(/[^\w-]+/g,'_')}_${stamp}.pdf`);
-    toast(window.self!==window.top
-      ? 'PDF dijana. Kalau fail tak dimuat turun, buka dashboard terus di GitHub Pages.'
-      : `PDF dijana: ${items.length} unit, ${comps.length} komponen.`);
+    const fname=`Inventori-Peralatan_${(F.surv||'Semua').replace(/[^\w-]+/g,'_')}_${stamp}.pdf`;
+    const how=await deliverPdf(doc, fname);
+    const info=`${items.length} unit, ${comps.length} komponen`;
+    if(how==='shared') toast(`PDF dikongsi: ${info}.`);
+    else if(how==='saved') toast(window.self!==window.top && IS_TOUCH
+      ? 'PDF dijana. Kalau fail tak muncul, buka dashboard terus di browser.'
+      : `PDF dijana: ${info}.`);
+    // 'ready' = bar "PDF siap" dipaparkan; 'cancel' = pengguna tutup menu Share
   }catch(err){
     console.error(err); toast(err.message||'Gagal menjana PDF.');
   }finally{
-    btn.disabled=false; lab.textContent=label;
+    btns.forEach(b=>b.disabled=false); labs.forEach(l=>l.textContent=label);
   }
 }
+
+/* Simpan PDF.
+   Desktop: muat turun biasa (doc.save).
+   Telefon/tablet: menu Share (Simpan ke Fail, WhatsApp, Drive...) sebab muat turun blob selalunya gagal
+   dalam PWA standalone iPhone dan dalam iframe hub. Kalau browser tolak Share (sentuhan dah "luput"
+   selepas menjana), papar bar "PDF siap" supaya pengguna tekan sekali lagi. */
+const IS_TOUCH = window.matchMedia('(pointer:coarse)').matches;
+let PDF_URL=null;
+async function deliverPdf(doc, name){
+  if(!IS_TOUCH){ doc.save(name); return 'saved'; }
+  const blob=doc.output('blob');
+  let file=null;
+  try{ file=new File([blob], name, {type:'application/pdf'}); }catch{}
+  const canShare = !!(file && navigator.canShare && navigator.canShare({files:[file]}));
+  if(canShare){
+    try{ await navigator.share({files:[file], title:name}); return 'shared'; }
+    catch(err){ if(err && err.name==='AbortError') return 'cancel'; }
+  }
+  showPdfReady(blob, file, name, canShare);
+  return 'ready';
+}
+function showPdfReady(blob, file, name, canShare){
+  if(PDF_URL) URL.revokeObjectURL(PDF_URL);
+  PDF_URL=URL.createObjectURL(blob);
+  const bar=$('#pdfReady'), dl=$('#pdfDl'), sh=$('#pdfShare');
+  $('#pdfReadyT').textContent=`PDF siap (${Math.max(1,Math.round(blob.size/1024))} KB)`;
+  dl.href=PDF_URL; dl.download=name;
+  sh.hidden=!canShare;
+  sh.onclick=async()=>{
+    try{ await navigator.share({files:[file], title:name}); bar.hidden=true; toast('PDF dikongsi.'); }
+    catch(err){ if(!err || err.name!=='AbortError') toast('Share tak dapat dibuka. Guna "Muat turun".'); }
+  };
+  bar.hidden=false;
+  (canShare?sh:dl).focus({preventScroll:true});
+}
+$('#pdfClose').addEventListener('click',()=>{ $('#pdfReady').hidden=true; });
 
 /* ===== Events ===== */
 $('#q').addEventListener('input',e=>{F.q=e.target.value.trim().toLowerCase(); renderList();});
@@ -1937,6 +2044,7 @@ document.querySelectorAll('[data-view]').forEach(b=>{
   b.addEventListener('click',()=>{ if(isBusy()){ toast('Simpan atau batal edit dulu.'); return; } setView(b.dataset.view); });
 });
 $('#exportPdf').addEventListener('click',exportPDF);
+$('#exportPdf2').addEventListener('click',exportPDF);
 if(!SCRIPT_URL) $('#addItem').hidden=true;
 $('#addItem').addEventListener('click',()=>startNew(F.surv||''));
 $('#kal').addEventListener('click',e=>{ const g=e.target.closest('[data-goto]'); if(g) goTo(+g.dataset.goto); });
@@ -1988,6 +2096,7 @@ load();
     return out;
   }
   function label(table){
+    if (table.hasAttribute('data-no-cards')) { table.classList.remove('jm-cards'); return; } // jadual yang ada susun atur mobile sendiri
     const labels = headLabels(table);
     if (!labels) return;
     table.classList.add('jm-cards');
@@ -2024,19 +2133,5 @@ load();
 })();
 </script>
 
-<script>
-/* Mobile: kalau paparan Jadual aktif, tukar ke Senarai (tiada scroll ke tepi). */
-(function(){
-  var mq = window.matchMedia('(max-width:640px)');
-  function fix(){
-    if (!mq.matches) return;
-    var j = document.querySelector('[data-view="jadual"][aria-pressed="true"]');
-    var s = document.querySelector('[data-view="senarai"]');
-    if (j && s) s.click();
-  }
-  if (mq.addEventListener) mq.addEventListener('change', fix); else mq.addListener(fix);
-  window.addEventListener('load', fix);
-})();
-</script>
 </body>
 </html>
