@@ -336,6 +336,13 @@ tbody tr:hover td{background:rgba(239,246,255,.6)}
 .hero .kpi:first-child:hover{background:linear-gradient(135deg,var(--ind-950),var(--ind-800))}
 .hero .kpi:first-child:hover::after{transform:scale(1.1)}
 .hero .kpi:first-child .l{color:#BFDBFE}
+/* Kotak ikon ikut kad "Jumlah Laporan" (Laporan Harian): p-3, rounded-xl, shadow, bg gold, ikon navy */
+.hero .kpi .kpi-ic{position:absolute;right:16px;top:16px;z-index:1;display:grid;place-items:center;padding:12px;background:var(--yel);color:var(--ind-950);border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.1),0 1px 2px -1px rgba(0,0,0,.1);pointer-events:none}
+.hero .kpi .kpi-ic svg{display:block;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.hero .kpi:first-child .l{padding-right:54px}
+.hero .kpi:first-child .s{justify-content:space-between;color:#DBEAFE}
+.hero .kpi .kpi-tag{font-weight:700;background:rgba(255,255,255,.15);padding:2px 10px;border-radius:999px;color:var(--yel)}
+@media (max-width:640px){.hero .kpi .kpi-ic{right:14px;top:14px;padding:9px;border-radius:10px}.hero .kpi .kpi-ic svg{width:20px;height:20px}.hero .kpi:first-child .l{padding-right:44px}}
 .hero .kpi:first-child .v{color:#fff}
 .hero .kpi:first-child .s{color:#DBEAFE;border-top-color:rgba(255,255,255,.15)}
 .hero .kpi:first-child .s b,.hero .kpi:first-child .s .chip{color:var(--yel)}
@@ -534,6 +541,7 @@ html,body{max-width:100%;overflow-x:hidden}
   <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+  <symbol id="i-ts" viewBox="0 0 64 64"><rect x="25" y="2" width="14" height="6" rx="1"/><rect x="16" y="8" width="8" height="24" rx="1.5"/><rect x="40" y="8" width="8" height="24" rx="1.5"/><path d="M24 8h16"/><circle cx="32" cy="19" r="5.5"/><circle cx="32" cy="19" r="1.8" fill="currentColor" stroke="none"/><rect x="13" y="32" width="38" height="11" rx="2"/><path d="M19 37.5h11M35 37.5h10"/><path d="M17 43l-2 4h34l-2-4"/><path d="M28 47L19 62M36 47l9 15M32 47v15"/></symbol>
   <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
 </svg>
 
@@ -1106,7 +1114,7 @@ function renderKPI(){
   const people=new Set(ITEMS.map(i=>i.nama)).size;
   const calBad=ITEMS.filter(calNeedsAction).length;
   const cells=[
-    {l:'Unit peralatan', v:ITEMS.length, s:`${people} pemegang · ${new Set(ITEMS.map(i=>i.kategori)).size} kategori`, st:''},
+    {l:'Unit peralatan', v:ITEMS.length, s:`<span>${people} pemegang</span><span class="kpi-tag">${new Set(ITEMS.map(i=>i.kategori)).size} kategori</span>`, st:'', ic:'i-ts'},
     {l:'Komponen diperiksa', v:comps.length, s:`${ITEMS.filter(i=>i.nota).length} unit bernota`, st:'nota'},
     {l:'Kadar baik', v:pct(baik,comps.length)+'%', s:`<span class="chip ok">${baik} baik</span>`, hl:1, st:'baik'},
     {l:'Tidak baik', v:rosak, s:rosak?`<span class="chip bad">${rosakUnits} unit</span>`:'<span class="chip ok">Tiada</span>', st:'rosak'},
@@ -1116,7 +1124,7 @@ function renderKPI(){
       : {l:'Pemegang', v:people, s:'Lihat kad pemegang', go:'pemegang'}
   ];
   $('#kpis').innerHTML=cells.map(c=>`<button type="button" class="kpi${c.hl?' hl':''}" ${c.go?`data-go="${c.go}"`:`data-st="${c.st}"`} title="${c.go?'Lihat kad pemegang':'Tapis daftar'}">
-    <div class="l">${c.l}</div><div class="v">${c.v}</div><div class="s">${c.s}</div></button>`).join('');
+    ${c.ic?`<span class="kpi-ic" aria-hidden="true"><svg><use href="#${c.ic}"/></svg></span>`:''}<div class="l">${c.l}</div><div class="v">${c.v}</div><div class="s">${c.s}</div></button>`).join('');
 }
 
 function latestUpd(comps){
