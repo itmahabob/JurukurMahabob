@@ -1801,110 +1801,77 @@ async function exportPDF(){
   try{
     await loadPdfLibs();
     const { jsPDF } = window.jspdf;
-    const doc=new jsPDF({orientation:'landscape',unit:'pt',format:'a4'});
-    const W=doc.internal.pageSize.getWidth(), H=doc.internal.pageSize.getHeight(), M=36;
-    const INDIGO=[59,51,224], YELLOW=[255,229,0], TEXT=[20,22,46], MUTED=[107,112,137], WHITE=[255,255,255];
-    const now=new Date(), TOTAL='{total_pages_count_string}';
+    // Satu halaman panjang ala Google Sheet: lebar A4 landscape, tinggi ikut jumlah baris.
+    // Lajur & gabungan sel ikut sheet: Nama digabung per pemegang; Peralatan, S/N, Kalibrasi per alat.
+    const PW=842, M=24, MAX_H=14400; // 14400pt = had saiz halaman PDF (200 inci)
+    const BLACK=[0,0,0], GRID=[204,204,204], HEAD_BG=[243,243,243], MUTED=[102,102,102];
+    const now=new Date();
     const comps=items.flatMap(i=>i.komponen);
-    const baik=comps.filter(c=>c.status==='baik').length;
-    const rosak=comps.filter(c=>c.status==='rosak').length;
-    const kosong=comps.filter(c=>c.status==='kosong').length;
-    const calBad=items.filter(i=>i.cal&&(i.cal.state==='tamat'||i.cal.state==='hampir')).length;
-    const showUpd=comps.some(c=>c.upd);
+    const showUpd=comps.some(c=>c.upd||c.oleh);
     const flt=filterLabel();
+    const head=['Nama','Peralatan','S/N','Detail',...(HAS_CAL?['Status Kalibrasi','Tarikh Kalibrasi']:[]),'Status','Catatan',...(showUpd?['Kemaskini Terakhir','Dikemaskini Oleh']:[])];
+    const iSN=2, iSt=HAS_CAL?6:4, iUpd=head.length-2;
 
-    const drawFooter=(pg)=>{
-      doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(...MUTED);
-      doc.text(`Inventori Peralatan Jurukur  |  Dijana ${fmtTime(now)}`, M, H-18);
-      doc.text(`Muka ${pg} / ${TOTAL}`, W-M-60, H-18);
+    // Bilangan baris setiap pemegang (untuk gabung sel Nama)
+    const runRows=new Map();
+    for(let a=0;a<items.length;){ let b=a, r=0; while(b<items.length && items[b].nama===items[a].nama){ r+=Math.max(items[b].komponen.length,1); b++; } runRows.set(items[a].id,r); a=b; }
+
+    const makeBody=()=>{
+      const body=[];
+      for(const it of items){
+        const list=it.komponen.length?it.komponen:[null], n=list.length;
+        list.forEach((c,i)=>{
+          const row=[];
+          if(i===0 && runRows.has(it.id)) row.push({content:it.nama, rowSpan:runRows.get(it.id), styles:{valign:'top', fontStyle:'bold'}});
+          if(i===0) row.push({content:it.peralatan, rowSpan:n}, {content:it.sn||'', rowSpan:n});
+          row.push(c ? (c.detailRaw||'') : '');
+          if(HAS_CAL && i===0) row.push({content:it.calStatus||'', rowSpan:n}, {content:it.calDate||'', rowSpan:n});
+          row.push(c ? (c.raw||'') : '', c ? (c.catatan||'') : '');
+          if(showUpd) row.push(c ? (c.upd||'') : '', c ? (c.oleh||'') : '');
+          body.push(row);
+        });
+      }
+      return body;
     };
 
-    doc.setFillColor(...YELLOW); doc.roundedRect(M,M,28,28,4,4,'F');
-    doc.setFont('helvetica','bold'); doc.setFontSize(17); doc.setTextColor(...TEXT);
-    doc.text('Inventori Peralatan Jurukur', M+38, M+13);
-    doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(...MUTED);
-    doc.text(`Dijana ${fmtTime(now)}  |  Sumber: ${srcLabel()}  |  ${flt}`, M+38, M+26);
-
-    const sum=[['Unit peralatan',items.length],['Komponen',comps.length],['Kadar baik',pct(baik,comps.length)+'%'],['Tidak baik',rosak],['Tiada rekod',kosong]];
-    if(HAS_CAL) sum.push(['Kalibrasi perlu tindakan',calBad]);
-    const gap=8, bw=(W-2*M-gap*(sum.length-1))/sum.length, by=M+42;
-    sum.forEach(([l,v],i)=>{
-      const x=M+i*(bw+gap), ind=i%2===1;
-      doc.setFillColor(...(ind?INDIGO:YELLOW)); doc.roundedRect(x,by,bw,42,4,4,'F');
-      doc.setTextColor(...(ind?WHITE:TEXT));
-      doc.setFont('helvetica','bold'); doc.setFontSize(7.5); doc.text(l.toUpperCase(), x+10, by+14);
-      doc.setFontSize(15); doc.text(String(v), x+10, by+33);
-    });
-
-    // Lajur ikut susunan sheet; Nama/Peralatan/S/N/Kalibrasi digabung (rowSpan) per alat
-    const head=['Nama','Peralatan','S/N','Detail',...(HAS_CAL?['Status Kalibrasi','Tarikh Kalibrasi']:[]),'Status','Catatan',...(showUpd?['Kemaskini']:[])];
-    const body=[];
-    for(const it of items){
-      const list=it.komponen.length?it.komponen:[null], n=list.length;
-      list.forEach((c,i)=>{
-        const row=[];
-        if(i===0) row.push({content:it.nama,rowSpan:n,_grp:1},{content:it.peralatan,rowSpan:n,_grp:1},{content:it.sn||'-',rowSpan:n,_grp:1});
-        row.push(c ? (c.detailRaw||'-') : 'Tiada komponen direkod');
-        if(HAS_CAL && i===0){
-          row.push({content: it.cal ? (it.calStatus||it.cal.label) : '-', rowSpan:n, _grp:1, _cal: it.cal?it.cal.state:null});
-          row.push({content: (it.calDate||'-')+(calDueText(it)?'\n'+calDueText(it):''), rowSpan:n, _grp:1});
-        }
-        if(c){ row.push({content:COMP_LABEL[c.status]||c.raw, _st:c.status}, c.catatan||''); }
-        else { row.push('',''); }
-        if(showUpd) row.push(c&&c.upd ? c.upd+(c.oleh?' ('+c.oleh+')':'') : '');
-        body.push(row);
+    const draw=(doc, fs)=>{
+      doc.setFont('helvetica','bold'); doc.setFontSize(fs+3); doc.setTextColor(...BLACK);
+      doc.text('Inventori Peralatan Jurukur', M, M+fs+1);
+      doc.setFont('helvetica','normal'); doc.setFontSize(Math.max(fs-1,5)); doc.setTextColor(...MUTED);
+      doc.text(`Dijana ${fmtTime(now)}  |  ${flt}  |  ${items.length} unit, ${comps.length} komponen`, M, M+fs*2+5);
+      const pad=Math.max(2,fs*.38);
+      // Lebar lajur (pt) ikut nisbah lajur sheet; Catatan ambil baki ruang
+      const k=fs/9, wd=[78,120,82,128,...(HAS_CAL?[70,64]:[]),56], cs={};
+      wd.forEach((w,i)=>cs[i]={cellWidth:Math.round(w*Math.max(k,.75))});
+      cs[head.indexOf('Catatan')]={cellWidth:'auto'};
+      if(showUpd){ cs[iUpd]={cellWidth:Math.round(78*Math.max(k,.75))}; cs[iUpd+1]={cellWidth:Math.round(72*Math.max(k,.75))}; }
+      doc.autoTable({
+        startY: M+fs*2+14,
+        margin: {left:M, right:M, top:M, bottom:M},
+        head:[head], body:makeBody(), theme:'grid', rowPageBreak:'avoid',
+        styles:{font:'helvetica', fontSize:fs, cellPadding:{top:pad,bottom:pad,left:4,right:4}, textColor:BLACK, fillColor:[255,255,255], lineColor:GRID, lineWidth:.5, valign:'middle', overflow:'linebreak', minCellHeight:fs+pad*2},
+        headStyles:{fillColor:HEAD_BG, textColor:BLACK, fontStyle:'bold', lineColor:GRID, lineWidth:.5},
+        columnStyles: cs
       });
+      return doc.lastAutoTable.finalY;
+    };
+
+    // Ukur dulu atas halaman "sangat tinggi", kecilkan huruf kalau tak muat had 200 inci
+    let fs=9, needH=0;
+    for(const f of [9,8,7,6,5]){
+      const probe=new jsPDF({orientation:'p', unit:'pt', format:[PW, MAX_H]});
+      needH=draw(probe, f)+M; fs=f;
+      if(probe.internal.getNumberOfPages()===1 && needH<=MAX_H) break;
     }
-    const colW = HAS_CAL
-      ? {0:{cellWidth:60,fontStyle:'bold'},1:{cellWidth:100,fontStyle:'bold'},2:{cellWidth:82},3:{cellWidth:96},4:{cellWidth:70},5:{cellWidth:70},6:{cellWidth:56},...(showUpd?{8:{cellWidth:96,textColor:MUTED}}:{})}
-      : {0:{cellWidth:70,fontStyle:'bold'},1:{cellWidth:120,fontStyle:'bold'},2:{cellWidth:95},3:{cellWidth:120},4:{cellWidth:64},...(showUpd?{6:{cellWidth:110,textColor:MUTED}}:{})};
+    const PH=Math.min(MAX_H, Math.max(200, Math.ceil(needH)));
+    const doc=new jsPDF({orientation: PH>PW?'p':'l', unit:'pt', format:[PW, PH]});
+    draw(doc, fs);
+    if(doc.internal.getNumberOfPages()>1) toast('Data terlalu banyak untuk satu halaman; PDF dipecah ke beberapa halaman.');
 
-    doc.autoTable({
-      startY: by+56,
-      margin: {left:M, right:M, top:M+18, bottom:M},
-      head: [head], body, theme:'grid', rowPageBreak:'avoid',
-      styles: {font:'helvetica', fontSize:8, cellPadding:4, lineColor:[214,217,230], lineWidth:.5, textColor:TEXT, valign:'top', overflow:'linebreak'},
-      headStyles: {fillColor:INDIGO, textColor:WHITE, fontStyle:'bold'},
-      columnStyles: colW,
-      didParseCell(d){
-        if(d.section!=='body') return;
-        const raw=d.cell.raw;
-        if(raw && raw._grp) d.cell.styles.fillColor=[248,249,252];
-        if(raw && raw._st){
-          const [tc,fc]=PDF_ST[raw._st]||PDF_ST.lain;
-          d.cell.styles.textColor=tc; d.cell.styles.fillColor=fc; d.cell.styles.fontStyle='bold';
-        }
-        if(raw && raw._cal){
-          const [tc,fc]=PDF_ST[CAL_PILL[raw._cal]]||PDF_ST.lain;
-          d.cell.styles.textColor=tc; d.cell.styles.fillColor=fc; d.cell.styles.fontStyle='bold';
-        }
-      },
-      didDrawPage(d){
-        if(d.pageNumber>1){
-          doc.setFillColor(...YELLOW); doc.rect(M,M-12,10,10,'F');
-          doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(...TEXT);
-          doc.text('Inventori Peralatan Jurukur', M+16, M-4);
-          doc.setFont('helvetica','normal'); doc.setTextColor(...MUTED);
-          doc.text(flt, W-M, M-4, {align:'right'});
-        }
-        drawFooter(d.pageNumber);
-      }
-    });
-
-    let y=doc.lastAutoTable.finalY+34;
-    if(y+40>H-M){ doc.addPage(); drawFooter(doc.internal.getNumberOfPages()); y=M+30; }
-    doc.setDrawColor(...MUTED); doc.setLineWidth(.6); doc.setFontSize(9); doc.setTextColor(...TEXT); doc.setFont('helvetica','normal');
-    const sw=(W-2*M-40)/3;
-    ['Disediakan oleh','Disemak oleh','Tarikh'].forEach((l,i)=>{
-      const x=M+i*(sw+20);
-      doc.line(x,y,x+sw,y); doc.text(l,x,y+13);
-    });
-
-    if(typeof doc.putTotalPages==='function') doc.putTotalPages(TOTAL);
     const stamp=`${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
     const fname=`Inventori-Peralatan_${(F.surv||'Semua').replace(/[^\w-]+/g,'_')}_${stamp}.pdf`;
     const how=await deliverPdf(doc, fname);
-    const info=`${items.length} unit, ${comps.length} komponen`;
+    const info=`${items.length} unit, ${comps.length} komponen, 1 halaman`;
     if(how==='shared') toast(`PDF dikongsi: ${info}.`);
     else if(how==='saved') toast(window.self!==window.top && IS_TOUCH
       ? 'PDF dijana. Kalau fail tak muncul, buka dashboard terus di browser.'
