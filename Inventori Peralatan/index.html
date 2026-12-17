@@ -1801,77 +1801,83 @@ async function exportPDF(){
   try{
     await loadPdfLibs();
     const { jsPDF } = window.jspdf;
-    // Satu halaman panjang ala Google Sheet: lebar A4 landscape, tinggi ikut jumlah baris.
-    // Lajur & gabungan sel ikut sheet: Nama digabung per pemegang; Peralatan, S/N, Kalibrasi per alat.
-    const PW=842, M=24, MAX_H=14400; // 14400pt = had saiz halaman PDF (200 inci)
+    // A4 portrait berbilang muka, gaya Google Sheet. Header jadual berulang setiap muka,
+    // blok alat tak dipotong antara muka, kaki muka "Muka x / y".
     const BLACK=[0,0,0], GRID=[204,204,204], HEAD_BG=[243,243,243], MUTED=[102,102,102];
     const now=new Date();
     const comps=items.flatMap(i=>i.komponen);
-    const showUpd=comps.some(c=>c.upd||c.oleh);
     const flt=filterLabel();
-    const head=['Nama','Peralatan','S/N','Detail',...(HAS_CAL?['Status Kalibrasi','Tarikh Kalibrasi']:[]),'Status','Catatan',...(showUpd?['Kemaskini Terakhir','Dikemaskini Oleh']:[])];
-    const iSN=2, iSt=HAS_CAL?6:4, iUpd=head.length-2;
+    const head=['Nama','Peralatan','S/N','Detail',...(HAS_CAL?['Status Kalibrasi','Tarikh Kalibrasi']:[]),'Status','Catatan'];
 
-    // Bilangan baris setiap pemegang (untuk gabung sel Nama)
-    const runRows=new Map();
-    for(let a=0;a<items.length;){ let b=a, r=0; while(b<items.length && items[b].nama===items[a].nama){ r+=Math.max(items[b].komponen.length,1); b++; } runRows.set(items[a].id,r); a=b; }
+    const doc=new jsPDF({orientation:'p', unit:'pt', format:'a4'});
+    const PW=doc.internal.pageSize.getWidth(), PH=doc.internal.pageSize.getHeight(), M=28, CW=PW-2*M;
 
-    const makeBody=()=>{
-      const body=[];
-      for(const it of items){
-        const list=it.komponen.length?it.komponen:[null], n=list.length;
-        list.forEach((c,i)=>{
-          const row=[];
-          if(i===0 && runRows.has(it.id)) row.push({content:it.nama, rowSpan:runRows.get(it.id), styles:{valign:'top', fontStyle:'bold'}});
-          if(i===0) row.push({content:it.peralatan, rowSpan:n}, {content:it.sn||'', rowSpan:n});
-          row.push(c ? (c.detailRaw||'') : '');
-          if(HAS_CAL && i===0) row.push({content:it.calStatus||'', rowSpan:n}, {content:it.calDate||'', rowSpan:n});
-          row.push(c ? (c.raw||'') : '', c ? (c.catatan||'') : '');
-          if(showUpd) row.push(c ? (c.upd||'') : '', c ? (c.oleh||'') : '');
-          body.push(row);
-        });
-      }
-      return body;
-    };
-
-    const draw=(doc, fs)=>{
-      doc.setFont('helvetica','bold'); doc.setFontSize(fs+3); doc.setTextColor(...BLACK);
-      doc.text('Inventori Peralatan Jurukur', M, M+fs+1);
-      doc.setFont('helvetica','normal'); doc.setFontSize(Math.max(fs-1,5)); doc.setTextColor(...MUTED);
-      doc.text(`Dijana ${fmtTime(now)}  |  ${flt}  |  ${items.length} unit, ${comps.length} komponen`, M, M+fs*2+5);
-      const pad=Math.max(2,fs*.38);
-      // Lebar lajur (pt) ikut nisbah lajur sheet; Catatan ambil baki ruang
-      const k=fs/9, wd=[78,120,82,128,...(HAS_CAL?[70,64]:[]),56], cs={};
-      wd.forEach((w,i)=>cs[i]={cellWidth:Math.round(w*Math.max(k,.75))});
-      cs[head.indexOf('Catatan')]={cellWidth:'auto'};
-      if(showUpd){ cs[iUpd]={cellWidth:Math.round(78*Math.max(k,.75))}; cs[iUpd+1]={cellWidth:Math.round(72*Math.max(k,.75))}; }
-      doc.autoTable({
-        startY: M+fs*2+14,
-        margin: {left:M, right:M, top:M, bottom:M},
-        head:[head], body:makeBody(), theme:'grid', rowPageBreak:'avoid',
-        styles:{font:'helvetica', fontSize:fs, cellPadding:{top:pad,bottom:pad,left:4,right:4}, textColor:BLACK, fillColor:[255,255,255], lineColor:GRID, lineWidth:.5, valign:'middle', overflow:'linebreak', minCellHeight:fs+pad*2},
-        headStyles:{fillColor:HEAD_BG, textColor:BLACK, fontStyle:'bold', lineColor:GRID, lineWidth:.5},
-        columnStyles: cs
+    // Nama: satu sel per alat, tapi garisan & teks antara alat pemegang yang sama disembunyikan
+    // supaya nampak bergabung macam sheet. Nama diulang di atas setiap muka baru (sel gabung tak boleh merentas muka).
+    const firstOf=new Set(), lastOf=new Set();
+    items.forEach((it,i)=>{ if(i===0||items[i-1].nama!==it.nama) firstOf.add(it.id); if(i===items.length-1||items[i+1].nama!==it.nama) lastOf.add(it.id); });
+    const body=[];
+    for(const it of items){
+      const list=it.komponen.length?it.komponen:[null], n=list.length;
+      list.forEach((c,i)=>{
+        const row=[];
+        if(i===0) row.push({content:it.nama, rowSpan:n, _nm:1, _first:firstOf.has(it.id), _last:lastOf.has(it.id)},
+                           {content:it.peralatan, rowSpan:n}, {content:it.sn||'', rowSpan:n});
+        row.push(c ? (c.detailRaw||'') : '');
+        if(HAS_CAL && i===0) row.push({content:it.calStatus||'', rowSpan:n}, {content:it.calDate||'', rowSpan:n});
+        row.push(c ? (c.raw||'') : '', c ? (c.catatan||'') : '');
+        body.push(row);
       });
-      return doc.lastAutoTable.finalY;
-    };
-
-    // Ukur dulu atas halaman "sangat tinggi", kecilkan huruf kalau tak muat had 200 inci
-    let fs=9, needH=0;
-    for(const f of [9,8,7,6,5]){
-      const probe=new jsPDF({orientation:'p', unit:'pt', format:[PW, MAX_H]});
-      needH=draw(probe, f)+M; fs=f;
-      if(probe.internal.getNumberOfPages()===1 && needH<=MAX_H) break;
     }
-    const PH=Math.min(MAX_H, Math.max(200, Math.ceil(needH)));
-    const doc=new jsPDF({orientation: PH>PW?'p':'l', unit:'pt', format:[PW, PH]});
-    draw(doc, fs);
-    if(doc.internal.getNumberOfPages()>1) toast('Data terlalu banyak untuk satu halaman; PDF dipecah ke beberapa halaman.');
 
+    // Lebar lajur (nisbah), dimuatkan ke lebar kandungan A4
+    const ratio=[62,96,70,100,...(HAS_CAL?[62,56]:[]),48,0];
+    const fixed=ratio.reduce((a,b)=>a+b,0), cat=Math.max(90,CW-fixed);
+    const scale=Math.min(1,(CW-cat)/fixed);
+    const cs={}; ratio.forEach((w,i)=>{ cs[i]={cellWidth: w ? Math.floor(w*scale) : 'auto'}; });
+
+    doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(...BLACK);
+    doc.text('Inventori Peralatan Jurukur', M, M+10);
+    doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(...MUTED);
+    doc.text(`Dijana ${fmtTime(now)}  |  ${flt}  |  ${items.length} unit, ${comps.length} komponen`, M, M+23);
+
+    let namaPage=0;
+    doc.autoTable({
+      startY: M+32,
+      margin:{left:M, right:M, top:M, bottom:M+14},
+      head:[head], body, theme:'grid', showHead:'everyPage', rowPageBreak:'avoid',
+      styles:{font:'helvetica', fontSize:8, cellPadding:{top:3.2,bottom:3.2,left:4,right:4}, textColor:BLACK, fillColor:[255,255,255], lineColor:GRID, lineWidth:.5, valign:'middle', overflow:'linebreak'},
+      headStyles:{fillColor:HEAD_BG, textColor:BLACK, fontStyle:'bold', lineColor:GRID, lineWidth:.5},
+      columnStyles: cs,
+      didParseCell(d){
+        const r=d.cell.raw;
+        if(d.section!=='body' || !r || !r._nm) return;
+        d.cell.styles.fontStyle='bold'; d.cell.styles.valign='top';
+        d.cell.styles.lineWidth={top:r._first?.5:0, bottom:r._last?.5:0, left:.5, right:.5};
+      },
+      willDrawCell(d){
+        const r=d.cell.raw;
+        if(d.section!=='body' || !r || !r._nm) return;
+        if(!r._first && d.pageNumber===namaPage) d.cell.text=[]; // sambungan pemegang sama dalam muka yang sama
+        namaPage=d.pageNumber;
+      },
+      didDrawPage(d){
+        // Tutup lajur Nama di hujung jadual setiap muka (sel sambungan tiada garisan bawah)
+        if(d.cursor){ doc.setDrawColor(...GRID); doc.setLineWidth(.5); doc.line(M, d.cursor.y, M+cs[0].cellWidth, d.cursor.y); }
+      }
+    });
+    // Kaki muka ditulis selepas jumlah muka diketahui (supaya "Muka x / y" rapat ke kanan)
+    const pages=doc.internal.getNumberOfPages();
+    for(let pg=1; pg<=pages; pg++){
+      doc.setPage(pg);
+      doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(...MUTED);
+      doc.text(`Inventori Peralatan Jurukur  |  ${flt}`, M, PH-M+4);
+      doc.text(`Muka ${pg} / ${pages}`, PW-M, PH-M+4, {align:'right'});
+    }
     const stamp=`${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
     const fname=`Inventori-Peralatan_${(F.surv||'Semua').replace(/[^\w-]+/g,'_')}_${stamp}.pdf`;
     const how=await deliverPdf(doc, fname);
-    const info=`${items.length} unit, ${comps.length} komponen, 1 halaman`;
+    const info=`${items.length} unit, ${comps.length} komponen, ${pages} muka A4`;
     if(how==='shared') toast(`PDF dikongsi: ${info}.`);
     else if(how==='saved') toast(window.self!==window.top && IS_TOUCH
       ? 'PDF dijana. Kalau fail tak muncul, buka dashboard terus di browser.'
