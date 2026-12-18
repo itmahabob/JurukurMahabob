@@ -242,8 +242,7 @@
                         </div>
                         <div>
                             <label class="lbl" for="f_nama">Nama *</label>
-                            <input id="f_nama" list="dlNama" class="form-input" maxlength="60" required autocomplete="off">
-                            <datalist id="dlNama"></datalist>
+                            <select id="f_nama" class="form-input" required></select>
                         </div>
                         <div>
                             <label class="lbl" for="f_plat">No Pendaftaran *</label>
@@ -720,6 +719,17 @@ function setup() {
     const LIVE = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(MACRO_URL);
     const PENDING_KEY = 'jm_kenderaan_pending_v1';
     const PENDING_TTL = 30 * 60 * 1000; // buang laporan tertunda selepas 30 minit walau tak jumpa dalam CSV
+    /* Senarai nama untuk dropdown borang. Tambah nama baru di sini, kemudian push ke GitHub. */
+    const NAMA_LIST = [
+        'Azlan',
+        'Aslam',
+        'Ilhan',
+        'Nizar',
+        'Dika',
+        'Din',
+        'Hafizie',
+        'Mujahid'
+    ];
     const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRYjQ4YkCTv_ACiPFQ1ET0uIcZoZ-Wlta0Rx9_dCdUTr4Yf7vXsE0pVe7HH9VrwgLhritvvGCyq8E08/pub?gid=0&single=true&output=csv";
 
     /* Susunan header ikut Sheet. key = nama dalaman, h = nama header dalam Sheet. */
@@ -914,8 +924,7 @@ function setup() {
         fk.innerHTML = '<option value="">Semua kenderaan</option>' + plats.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
         if (plats.includes(prevK)) fk.value = prevK;
         $('#dlPlat').innerHTML = plats.map(v => `<option value="${esc(v)}">`).join('');
-        const names = [...new Set(DATA.map(r => r.nama).filter(Boolean))].sort();
-        $('#dlNama').innerHTML = names.map(v => `<option value="${esc(v)}">`).join('');
+
     }
 
     const byNewest = (a, b) => ((b._d ? b._d.getTime() : 0) - (a._d ? a._d.getTime() : 0)) || ((b._odo || 0) - (a._odo || 0)) || (b._row - a._row);
@@ -1061,6 +1070,7 @@ function setup() {
         resetForm();
         EDIT = { id: r._id, ver: r._ver, plat: r.plat, tarikh: r._d ? dmy(r._d) : r.tarikh };
         F('tarikh').value = toIso(r._d) || '';
+        setNamaOptions(r.nama);
         F('nama').value = r.nama || '';
         F('plat').value = r.plat || '';
         F('roadtax').value = toIso(parseDate(r.roadtax));
@@ -1084,7 +1094,15 @@ function setup() {
         if (b) openEdit(b.getAttribute('data-edit'));
     });
 
+    /* Isi dropdown Nama. extra = nama lama dalam laporan yang tiada dalam NAMA_LIST (supaya edit tak hilang nama). */
+    function setNamaOptions(extra) {
+        const list = NAMA_LIST.slice();
+        if (extra && !list.includes(extra)) list.push(extra);
+        F('nama').innerHTML = '<option value="">— Pilih nama —</option>' + list.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+    }
+
     function resetForm() {
+        setNamaOptions();
         $('#frm').reset();
         F('tarikh').value = isoToday();
         lastOdo = null; $('#odoHint').textContent = '';
@@ -1172,6 +1190,7 @@ function setup() {
     };
 
     /* ================= INIT ================= */
+    setNamaOptions();
     F('tarikh').value = isoToday();
     $('#srcLabel').textContent = LIVE ? 'Sumber: Google Sheets (Apps Script)' : 'Sumber: Google Sheets (CSV, baca sahaja)';
     if (!LIVE) { $('#noMacro').classList.remove('hidden'); $('#btnSimpan').disabled = true; }
