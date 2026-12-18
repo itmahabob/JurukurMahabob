@@ -71,6 +71,9 @@ button{font-family:inherit;cursor:pointer}
 /* ---------- Main / topbar ---------- */
 .main{position:fixed;inset:0 0 0 var(--sb);display:flex;flex-direction:column}
 .top{height:var(--top);flex:none;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 24px}
+.top>.btn,.top>.burger,.top>.clock{flex:none}
+.top .ttl{flex:1 1 auto;min-width:0}
+.top h1,.top .crumb{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .top h1{font-size:17px;font-weight:700;font-stretch:108%;letter-spacing:-.1px;line-height:1.2}
 .crumb{font-size:12px;color:var(--muted)}
 .sp{flex:1}
@@ -358,7 +361,11 @@ tr:last-child td{border-bottom:0}
   .burger{display:block}
   .crumb,.clock{display:none}
   #home{padding:16px max(16px,env(safe-area-inset-right,0px)) 32px max(16px,env(safe-area-inset-left,0px))}
-  .top{padding:0 16px;gap:8px}
+  .top{padding:0 12px;gap:8px}
+  .top h1{font-size:15.5px}
+  .top>.btn{padding:8px 10px}
+  .top>.btn span{display:none}
+  .top>.sp{display:none}
   .hero-top{padding:16px 16px 14px}.hero-head h2{font-size:20px}
   .hero .contour{width:360px;right:-120px}
   .ministrip{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -441,7 +448,7 @@ tr:last-child td{border-bottom:0}
   <header class="top">
     <button class="burger" id="burger" aria-label="Buka menu"><i class="fa-solid fa-bars"></i></button>
     <button class="btn back" id="btnBack" hidden title="Kembali ke Dashboard Utama"><i class="fa-solid fa-arrow-left"></i><span>Dashboard</span></button>
-    <div>
+    <div class="ttl">
       <h1 id="pgTitle">Dashboard Utama</h1>
       <div class="crumb" id="pgCrumb">Ringkasan semua modul</div>
     </div>
