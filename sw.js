@@ -10,7 +10,7 @@
      di sini — mesej dihantar oleh JMC Core sebagai data {title, body, link}.
    Bila ubah fail ini, naikkan VERSION supaya cache lama dibuang.
    ============================================================ */
-const VERSION = 'jmc-v4';
+const VERSION = 'jmc-v5';
 const CORE = `${VERSION}-core`;
 const PAGES = `${VERSION}-pages`;
 const CDN = `${VERSION}-cdn`;
