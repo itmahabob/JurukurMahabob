@@ -624,7 +624,7 @@ html,body{max-width:100%;overflow-x:hidden}
 
         // Senarai sama dengan Dashboard Laporan Harian supaya kategori Engineering/Strata dari sheet statistik tak tercicir
         const DEFAULT_KATEGORI = ["Kadaster", "Kalibrasi", "Lidar", "Pemetaan Utiliti", "Strata", "TLS", "Topografi"];
-        const DEFAULT_SURVEYORS = ["Badrul", "Riduwan", "Ridhzuan", "Helmi", "Syahmi"];
+        const DEFAULT_SURVEYORS = ["Badrul", "Riduwan", "Ridhzuan", "Helmi"];
 
         // Nama kategori lama (English) dipetakan ke nama BM supaya data lama & baru dikira sama
         const KATEGORI_ALIASES = {
@@ -1732,7 +1732,7 @@ html,body{max-width:100%;overflow-x:hidden}
             return String(raw || '').split(/[,;\/\n&]+|\s+dan\s+/i).map(s => s.trim()).filter(Boolean);
         }
 
-        // "Muhammad Syahmi" → "Syahmi" jika nama rasmi ada dalam teks; jika tidak, kekalkan nama asal
+        // "Muhammad Helmi" → "Helmi" jika nama rasmi ada dalam teks; jika tidak, kekalkan nama asal
         function canonicalSurveyorName(name) {
             const n = normText(name);
             const hit = DEFAULT_SURVEYORS.find(s => new RegExp('\\b' + normText(s) + '\\b').test(n));
