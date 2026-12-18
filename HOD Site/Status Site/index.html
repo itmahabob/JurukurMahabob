@@ -2422,15 +2422,8 @@ html,body{max-width:100%;overflow-x:hidden}
                         </div>`;
                 }).join('');
 
-                const um = grp.unmatchedLaporan || [];
-                const unmatchedHtml = um.length ? `
-                        <div class="kw nokey">
-                            <div class="row">
-                                <span class="kw-n"><i data-lucide="alert-triangle" class="i14"></i><span>Laporan tak dikira (${um.length})</span></span>
-                            </div>
-                            <p class="meta">${um.slice(0, 5).map(r => `"${escapeHtml(r.tugasan || '-')}" ${escapeHtml(formatTarikh(r.tarikh))}${r.kawasanHint ? ` [No File: ${escapeHtml(r.idFile)} ${escapeHtml(r.kawasanHint)}]` : ''}: ${escapeHtml(r.reason)}`).join('<br>')}${um.length > 5 ? `<br>+${um.length - 5} lagi` : ''}</p>
-                            <p class="meta">Pastikan "Tugasan / Output" sama dengan Tugas dalam target. Jika tugas sama ada di beberapa kawasan, tulis No File sebagai "MCP 001/26 Kawasan".</p>
-                        </div>` : '';
+                // Amaran "Laporan tak dikira" dibuang dari kad (laporan yang tak padan masih tak masuk dalam kiraan progres).
+                const unmatchedHtml = '';
 
                 const surveyorDisplay = grp.surveyorsArr.length > 0
                     ? grp.surveyorsArr.map(s => `<span class="person"><i data-lucide="user-check" class="i12"></i>${escapeHtml(s)}</span>`).join('')
