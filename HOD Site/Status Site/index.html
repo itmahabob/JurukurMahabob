@@ -442,6 +442,22 @@ html,body{max-width:100%;overflow-x:hidden}
   .ph select.inp,.ph .inp.sm{flex:1 1 160px;min-width:0;max-width:100%!important}
   .tabbar .btn span,.hero-act .btn span{display:inline!important}
 }
+
+/* ---------- Tab Statistik surveyor ---------- */
+.pk-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.pk-st{border:1px solid var(--line);border-top:3px solid var(--ind-600);border-radius:12px;padding:12px 14px;min-width:0;background:var(--surface)}
+.pk-st:nth-child(2){border-top-color:var(--yel)}.pk-st:nth-child(3){border-top-color:#334155}.pk-st:nth-child(4){border-top-color:var(--ok)}
+.pk-st .l{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.pk-st .v{font-size:22px;font-weight:800;color:var(--ind-950);margin-top:4px;font-variant-numeric:tabular-nums;line-height:1.2}
+.pk-st .s{font-size:11.5px;color:var(--muted);margin-top:2px}
+.pk-nama{display:flex;align-items:center;gap:8px;font-weight:650;color:var(--ink);white-space:nowrap}
+.pk-av{width:28px;height:28px;border-radius:9px;background:var(--ind-950);color:var(--yel);display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+.pk-hari{min-width:120px}
+.pk-hari .bar{margin-top:5px}
+.pk-out{display:flex;flex-wrap:wrap;gap:4px}
+.pk-nota{margin-top:12px;line-height:1.6}
+td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (max-width:900px){.pk-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -472,6 +488,7 @@ html,body{max-width:100%;overflow-x:hidden}
     <nav class="tabs" aria-label="Bahagian">
       <button type="button" id="nav-dashboard" class="tab on" onclick="switchTab('dashboard')"><i data-lucide="layout-grid" class="i16"></i>Kad progres</button>
       <button type="button" id="nav-tambah" class="tab" onclick="switchTab('tambah')"><i data-lucide="file-plus-2" class="i16"></i>Tambah kerja</button>
+      <button type="button" id="nav-produktiviti" class="tab" onclick="switchTab('produktiviti')"><i data-lucide="users" class="i16"></i>Statistik surveyor</button>
       <button type="button" id="nav-statistik" class="tab" onclick="switchTab('statistik')"><i data-lucide="table-2" class="i16"></i>Data sheet</button>
     </nav>
   </section>
@@ -565,6 +582,43 @@ html,body{max-width:100%;overflow-x:hidden}
           <button type="submit" id="submitBtn" class="btn p"><i data-lucide="send" class="i16"></i> <span>Simpan & Jana Kad Progres</span></button>
         </div>
       </form>
+    </section>
+  </div>
+
+  <!-- TAB: PRODUKTIVITI SURVEYOR -->
+  <div id="view-produktiviti" class="view-section hidden">
+    <section class="panel">
+      <div class="ph">
+        <h3>Statistik surveyor</h3>
+        <span class="src">Laporan harian dipadankan ke tugas Rekod Kerja</span>
+        <div class="sp"></div>
+        <div class="tools">
+          <select id="pkTempoh" class="inp" onchange="renderProduktiviti()" aria-label="Tempoh"></select>
+          <select id="pkSusun" class="inp" onchange="renderProduktiviti()" aria-label="Susun ikut">
+            <option value="hari">Susun: Hari kerja</option>
+            <option value="laporan">Susun: Laporan</option>
+            <option value="fail">Susun: Fail</option>
+            <option value="nama">Susun: Nama</option>
+          </select>
+        </div>
+        <p class="ph-sub" id="pkJulat"></p>
+      </div>
+      <div class="pk-stats" id="pkStats"></div>
+      <div id="pkTable" class="tw"><div class="empty"><div class="spin"></div>Memuatkan…</div></div>
+      <p class="hint pk-nota">Output = kuantiti siap yang laporannya padan dengan tugas, ditukar ke unit target tugas (m² ↔ Ekar ↔ Hektar, meter ↔ km).
+        Nilai bertanda <b>~</b> termasuk anggaran daripada laporan peratus (peratus × kuantiti target).
+        Laporan yang ada beberapa nama dikira penuh untuk setiap nama (output pasukan).
+        <b>Tak dikira</b> = laporan yang tak padan mana-mana tugas, No File tiada dalam rekod, atau unit tak boleh ditukar.</p>
+    </section>
+    <section class="panel">
+      <div class="ph">
+        <h3>Butiran tugasan</h3>
+        <div class="sp"></div>
+        <div class="tools">
+          <select id="pkOrang" class="inp" onchange="renderProduktivitiButiran()" aria-label="Pilih surveyor"></select>
+        </div>
+      </div>
+      <div id="pkButiran" class="tw"><div class="empty">Pilih surveyor.</div></div>
     </section>
   </div>
 
@@ -827,10 +881,11 @@ html,body{max-width:100%;overflow-x:hidden}
             const activeView = document.getElementById(`view-${tabName}`);
             if (activeView) activeView.classList.remove('hidden');
 
-            ['dashboard', 'tambah', 'statistik'].forEach(id => {
+            ['dashboard', 'tambah', 'produktiviti', 'statistik'].forEach(id => {
                 const btn = document.getElementById(`nav-${id}`);
                 if (btn) btn.className = id === tabName ? NAV_ACTIVE : NAV_INACTIVE;
             });
+            if (tabName === 'produktiviti') renderProduktiviti();
         }
 
         function renderDropdownMenus(kategoriOptions, surveyorOptions) {
@@ -1189,6 +1244,10 @@ html,body{max-width:100%;overflow-x:hidden}
             updateKawasanSuggestions();
             renderDashboardCards();
             renderRawTables();
+            // Tab produktiviti dikira semula hanya bila sedang dibuka (elak kerja berat di latar)
+            if (!document.getElementById('view-produktiviti')?.classList.contains('hidden')) {
+                try { renderProduktiviti(); } catch (err) { console.error('Produktiviti gagal dikira:', err); }
+            }
         }
 
         function updateKawasanSuggestions() {
@@ -1668,7 +1727,15 @@ html,body{max-width:100%;overflow-x:hidden}
                 if (!isNaN(n) && n > 0) {
                     const adaUnit = /\d\s*[a-z]/i.test(cleaned.slice(m.index)); // "5 lot", "120m"
                     if (cleaned.includes('%') || (NOMBOR_BIASA_PERATUS && !adaUnit)) out.pct = n;
-                    else out.qty = n;
+                    else {
+                        out.qty = n;
+                        // Unit yang ditulis ("4046 m2", "2 ekar") dibawa supaya ditukar ke unit target.
+                        // Tanpa ni, "4046 m2" untuk tugas berunit Ekar dikira 4046 Ekar.
+                        if (adaUnit) {
+                            out.qtyUnit = unitDalamTeks(cleaned.slice(m.index + m[0].length));
+                            out.qtyDariTeks = true;
+                        }
+                    }
                 }
             } else if (/\b(siap|selesai|complete|completed|done)\b/i.test(s) && !/\b(belum|tak|tidak|x)\b/i.test(s)) {
                 out.done = true;
@@ -3041,6 +3108,273 @@ html,body{max-width:100%;overflow-x:hidden}
                 submitBtn.disabled = false;
                 setFormMode(editingRecord ? 'edit' : 'add');
             }
+        }
+
+        // =====================================================================
+        // PRODUKTIVITI SURVEYOR
+        //   Sumber : laporan harian (Tarikh, Nama, No File, Tugasan, Progress) yang dipadankan ke tugas
+        //            Rekod Kerja guna enjin yang sama dengan kad progres (assignLaporanToTasks).
+        //   Ukuran : hari kerja (tarikh berbeza ada laporan), bilangan laporan, fail terlibat,
+        //            output kuantiti ikut unit target tugas, purata output sehari.
+        //   Nama   : "Badrul, Helmi" → dua orang; setiap orang dapat output penuh (output pasukan).
+        // =====================================================================
+        const BULAN_MS = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
+        let pkCache = null; // { stamp, entries } — padanan semula hanya bila data berubah
+
+        function isoTarikh(d) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
+
+        // Julat tarikh bagi pilihan tempoh. Minggu bermula Isnin.
+        function julatTempoh(val) {
+            const now = new Date(); now.setHours(0, 0, 0, 0);
+            const isnin = d => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+            const tambah = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+            if (val === 'minggu') { const a = isnin(now); return { dari: isoTarikh(a), hingga: isoTarikh(tambah(a, 6)) }; }
+            if (val === 'mingguLepas') { const a = tambah(isnin(now), -7); return { dari: isoTarikh(a), hingga: isoTarikh(tambah(a, 6)) }; }
+            if (val === 'hari30') return { dari: isoTarikh(tambah(now, -29)), hingga: isoTarikh(now) };
+            const m = /^bulan:(\d{4})-(\d{2})$/.exec(val || '');
+            if (m) {
+                const akhir = new Date(+m[1], +m[2], 0).getDate();
+                return { dari: `${m[1]}-${m[2]}-01`, hingga: `${m[1]}-${m[2]}-${pad2(akhir)}` };
+            }
+            return null; // Semua
+        }
+
+        // Pilihan tempoh: tetap + setiap bulan yang ada dalam data laporan (terbaru dahulu)
+        function isiPilihanTempoh(entries) {
+            const sel = document.getElementById('pkTempoh');
+            if (!sel) return;
+            const cur = sel.value;
+            const bulanIni = todayLocalIso().slice(0, 7);
+            const bulan = [...new Set(entries.map(e => (e.lap.tarikhIso || '').slice(0, 7)).filter(Boolean))];
+            if (!bulan.includes(bulanIni)) bulan.push(bulanIni);
+            bulan.sort().reverse();
+            const label = ym => { const [y, mo] = ym.split('-'); return `${BULAN_MS[+mo - 1]} ${y}${ym === bulanIni ? ' (bulan ini)' : ''}`; };
+            const opts = [['minggu', 'Minggu ini'], ['mingguLepas', 'Minggu lepas'], ['hari30', '30 hari terakhir'],
+                ...bulan.map(ym => [`bulan:${ym}`, label(ym)]), ['semua', 'Semua tarikh']];
+            sel.innerHTML = opts.map(([v, t]) => `<option value="${escapeHtml(v)}">${escapeHtml(t)}</option>`).join('');
+            sel.value = opts.some(o => o[0] === cur) ? cur : `bulan:${bulanIni}`;
+        }
+
+        // Buang baris pendua yang sama sepenuhnya (logik sama dengan computeTaskProgress)
+        function buangPenduaLaporan(reps) {
+            if (!LAPORAN_BUANG_PENDUA) return reps;
+            const pertama = new Map();
+            return reps.filter((r, i) => {
+                const k = [r.tarikhIso || r.tarikh, normText(r.nama), kawasanKey(r.kawasanHint), normText(r.tugasan),
+                    r.qty ?? '', r.qtyUnit || '', r.pct ?? '', r.done ? 1 : 0].join('|');
+                const ri = r.rowIdx ?? `#${i}`;
+                if (!pertama.has(k)) { pertama.set(k, ri); return true; }
+                return pertama.get(k) === ri;
+            });
+        }
+
+        // Output satu laporan dalam unit target tugas. null = tiada kuantiti; { tolak } = unit tak boleh ditukar.
+        function outputLaporan(r, task) {
+            const unitT = matchUnit(task.unit) || unitRasmi(task.unit);
+            const unitPapar = unitT || String(task.unit || '').trim() || 'Unit';
+            if (r.qty) {
+                if (r.qtyDariTeks && unitT) {
+                    const v = tukarUnit(r.qty, r.qtyUnit, unitT);
+                    return v === null ? { tolak: true } : { qty: v, unit: unitT };
+                }
+                return { qty: r.qty, unit: unitPapar };
+            }
+            // Peratus → kuantiti (anggaran). Mod kumulatif tak boleh: peratus tu bukan kerja hari itu sahaja.
+            if (r.pct !== null && r.pct !== undefined && !PERATUS_KUMULATIF && task.kuantiti > 0) {
+                return { qty: r.pct / 100 * task.kuantiti, unit: unitPapar, anggaran: true };
+            }
+            return null;
+        }
+
+        // Setiap laporan (atau segmen laporan) dengan tugas padanannya. task = null jika tak padan.
+        function senaraiLaporanProduktiviti() {
+            const d = window.__processedData;
+            if (!d) return [];
+            const stamp = [rawRekodRows, rawLaporanRows, rawTargetRows, d.combinedRecords];
+            if (pkCache && pkCache.stamp.every((x, i) => x === stamp[i])) return pkCache.entries;
+
+            const sumberTugas = d.parsedTarget
+                ? d.parsedTarget.filter(t => t.tugas || t.kuantiti > 0)
+                : d.combinedRecords;
+            const tugasIkutFail = new Map();
+            sumberTugas.forEach(t => {
+                if (!t.idFile) return;
+                const k = normalizeFileId(t.idFile);
+                if (!tugasIkutFail.has(k)) tugasIkutFail.set(k, []);
+                tugasIkutFail.get(k).push(t);
+            });
+            const lapIkutFail = new Map();
+            (d.parsedLaporan || []).forEach(l => {
+                const k = l.idFile ? normalizeFileId(l.idFile) : '';
+                if (!lapIkutFail.has(k)) lapIkutFail.set(k, []);
+                lapIkutFail.get(k).push(l);
+            });
+
+            const entries = [];
+            lapIkutFail.forEach((laps, k) => {
+                const tasks = (k && tugasIkutFail.get(k)) || [];
+                if (!tasks.length) {
+                    laps.forEach(l => entries.push({ lap: l, task: null, sebab: k ? 'No File tiada dalam rekod' : 'tiada No File' }));
+                    return;
+                }
+                const { byTask, unmatched } = assignLaporanToTasks(tasks, laps);
+                byTask.forEach((reps, i) => buangPenduaLaporan(reps).forEach(r => entries.push({ lap: r, task: tasks[i] })));
+                unmatched.forEach(u => entries.push({ lap: u, task: null, sebab: u.reason }));
+            });
+            pkCache = { stamp, entries };
+            return entries;
+        }
+
+        // Ringkasan setiap orang bagi julat tarikh
+        function kiraProduktiviti(julat) {
+            const entries = senaraiLaporanProduktiviti();
+            isiPilihanTempoh(entries);
+            const dalam = e => !julat || (e.lap.tarikhIso && e.lap.tarikhIso >= julat.dari && e.lap.tarikhIso <= julat.hingga);
+            const orang = new Map();
+            const dapat = nama => {
+                if (!orang.has(nama)) orang.set(nama, {
+                    nama, rasmi: isKnownSurveyor(nama), hari: new Set(), baris: new Set(), barisDikira: new Set(),
+                    barisPasukan: new Set(), fail: new Map(), out: {}, anggaran: new Set(), terakhir: '', tugas: new Map()
+                });
+                return orang.get(nama);
+            };
+
+            entries.filter(dalam).forEach(e => {
+                const l = e.lap;
+                const nama = [...new Set(splitNames(l.nama).map(canonicalSurveyorName).filter(Boolean))];
+                if (!nama.length) nama.push('Tiada nama');
+                const baris = l.rowIdx ?? `${l.tarikh}|${l.nama}|${l.tugasan}`;
+                const hasil = e.task ? outputLaporan(l, e.task) : null;
+                nama.forEach(n => {
+                    const o = dapat(n);
+                    if (l.tarikhIso) o.hari.add(l.tarikhIso);
+                    o.baris.add(baris);
+                    if (nama.length > 1) o.barisPasukan.add(baris);
+                    if (l.tarikhIso && l.tarikhIso > o.terakhir) o.terakhir = l.tarikhIso;
+                    if (l.idFile) o.fail.set(normalizeFileId(l.idFile), splitFileAndKawasan(l.idFile).file);
+                    if (!e.task || (hasil && hasil.tolak)) return; // tak dikira
+                    o.barisDikira.add(baris);
+                    const t = e.task;
+                    const kT = [normalizeFileId(t.idFile), kawasanKey(t.kawasan), normText(t.tugas)].join('|');
+                    if (!o.tugas.has(kT)) o.tugas.set(kT, {
+                        idFile: t.idFile, kawasan: kawasanLabel(t.kawasan), tugas: t.tugas || 'Tanpa tugas',
+                        kategori: [...new Set(splitMultiValues(t.kategori))].join(', '),
+                        unit: '', qty: 0, anggaran: false, hari: new Set(), laporan: new Set(), terakhir: ''
+                    });
+                    const bt = o.tugas.get(kT);
+                    bt.laporan.add(baris);
+                    if (l.tarikhIso) { bt.hari.add(l.tarikhIso); if (l.tarikhIso > bt.terakhir) bt.terakhir = l.tarikhIso; }
+                    if (hasil && hasil.qty > 0) {
+                        o.out[hasil.unit] = (o.out[hasil.unit] || 0) + hasil.qty;
+                        if (hasil.anggaran) o.anggaran.add(hasil.unit);
+                        bt.unit = hasil.unit; bt.qty += hasil.qty; bt.anggaran = bt.anggaran || Boolean(hasil.anggaran);
+                    }
+                });
+            });
+            return [...orang.values()];
+        }
+
+        const fmtQty = n => {
+            const r = Math.round(n * 100) / 100;
+            return r.toLocaleString('en-MY', { maximumFractionDigits: 2 });
+        };
+        const chipOutput = (out, anggaran, bahagi) => {
+            const e = Object.entries(out).filter(([, v]) => v > 0).sort((a, b) => a[0].localeCompare(b[0]));
+            if (!e.length) return '<span class="muted">–</span>';
+            return `<div class="pk-out">${e.map(([u, v]) => `<span class="qty">${anggaran.has(u) ? '~' : ''}${fmtQty(v / (bahagi || 1))} <b>${escapeHtml(u)}</b></span>`).join('')}</div>`;
+        };
+
+        function renderProduktiviti() {
+            const box = document.getElementById('pkTable');
+            if (!box || !window.__processedData) return;
+            if (!document.getElementById('pkTempoh').options.length) isiPilihanTempoh(senaraiLaporanProduktiviti());
+            const julat = julatTempoh(document.getElementById('pkTempoh').value);
+            const senarai = kiraProduktiviti(julat);
+            const julatEl = document.getElementById('pkJulat');
+            if (julatEl) julatEl.textContent = julat ? `${formatTarikh(julat.dari)} – ${formatTarikh(julat.hingga)}` : 'Semua laporan, termasuk yang tiada tarikh';
+
+            const susun = document.getElementById('pkSusun').value;
+            const ikut = {
+                hari: (a, b) => b.hari.size - a.hari.size || b.baris.size - a.baris.size,
+                laporan: (a, b) => b.baris.size - a.baris.size || b.hari.size - a.hari.size,
+                fail: (a, b) => b.fail.size - a.fail.size || b.hari.size - a.hari.size,
+                nama: () => 0
+            }[susun] || (() => 0);
+            // Surveyor dalam senarai rasmi dahulu, kemudian nama lain (chainman / ejaan lain)
+            senarai.sort((a, b) => (b.rasmi - a.rasmi) || ikut(a, b) || a.nama.localeCompare(b.nama));
+
+            // Kad statistik ringkas
+            const jumBaris = new Set(), jumDikira = new Set();
+            senarai.forEach(o => { o.baris.forEach(x => jumBaris.add(x)); o.barisDikira.forEach(x => jumDikira.add(x)); });
+            const hariOrang = senarai.reduce((t, o) => t + o.hari.size, 0);
+            const aktif = senarai.filter(o => o.nama !== 'Tiada nama').length;
+            const pctDikira = jumBaris.size ? Math.round(jumDikira.size / jumBaris.size * 100) : 0;
+            const tile = (l, v, s) => `<div class="pk-st"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+            document.getElementById('pkStats').innerHTML = [
+                tile('Orang aktif', aktif, `${senarai.filter(o => o.rasmi).length} surveyor dalam senarai`),
+                tile('Hari-orang', hariOrang, 'Jumlah hari kerja semua orang'),
+                tile('Laporan', jumBaris.size, 'Baris laporan harian dalam tempoh'),
+                tile('Laporan dikira', `${pctDikira}%`, `${jumBaris.size - jumDikira.size} tak padan tugas / unit`)
+            ].join('');
+
+            // Pilihan surveyor untuk butiran
+            const selOrang = document.getElementById('pkOrang');
+            const pilih = selOrang.value;
+            selOrang.innerHTML = senarai.length
+                ? senarai.map(o => `<option value="${escapeHtml(o.nama)}">${escapeHtml(o.nama)}</option>`).join('')
+                : '<option value="">Tiada data</option>';
+            if (senarai.some(o => o.nama === pilih)) selOrang.value = pilih;
+            window.__pkSenarai = senarai;
+
+            if (!senarai.length) {
+                box.innerHTML = `<div class="empty"><i data-lucide="users" class="i24"></i><b>Tiada laporan dalam tempoh ini</b><span>Pilih tempoh lain atau semak lajur Tarikh dalam laporan harian.</span></div>`;
+                renderProduktivitiButiran();
+                refreshIcons();
+                return;
+            }
+
+            const maxHari = Math.max(1, ...senarai.map(o => o.hari.size));
+            const rows = senarai.map(o => {
+                const tak = o.baris.size - o.barisDikira.size;
+                const huruf = escapeHtml(o.nama.trim().charAt(0).toUpperCase() || '?');
+                const tag = o.rasmi ? '' : ' <span class="chip mute">luar senarai</span>';
+                const pasukan = o.barisPasukan.size ? `<div class="muted sm">${o.barisPasukan.size} laporan pasukan</div>` : '';
+                return `<tr>
+                    <td><div class="pk-nama"><span class="pk-av">${huruf}</span>${escapeHtml(o.nama)}${tag}</div>${pasukan}</td>
+                    <td class="pk-hari"><b class="num">${o.hari.size}</b> hari<div class="bar sm"><i style="width:${Math.round(o.hari.size / maxHari * 100)}%"></i></div></td>
+                    <td class="pk-num">${o.baris.size}</td>
+                    <td class="pk-num">${o.fail.size}</td>
+                    <td>${chipOutput(o.out, o.anggaran)}</td>
+                    <td>${o.hari.size ? chipOutput(o.out, o.anggaran, o.hari.size) : '<span class="muted">–</span>'}</td>
+                    <td class="pk-num">${tak ? `<span class="warn-t">${tak}</span>` : '0'}</td>
+                    <td class="pk-num">${o.terakhir ? escapeHtml(formatTarikh(o.terakhir)) : '-'}</td>
+                </tr>`;
+            }).join('');
+            box.innerHTML = `<table><thead><tr><th>Surveyor</th><th>Hari kerja</th><th>Laporan</th><th>Fail</th><th>Output</th><th>Purata sehari</th><th>Tak dikira</th><th>Terakhir</th></tr></thead><tbody>${rows}</tbody></table>`;
+            renderProduktivitiButiran();
+            refreshIcons();
+        }
+
+        function renderProduktivitiButiran() {
+            const box = document.getElementById('pkButiran');
+            if (!box) return;
+            const nama = document.getElementById('pkOrang')?.value;
+            const o = (window.__pkSenarai || []).find(x => x.nama === nama);
+            if (!o) { box.innerHTML = '<div class="empty">Tiada data untuk tempoh ini.</div>'; return; }
+            const tugas = [...o.tugas.values()].sort((a, b) => b.terakhir.localeCompare(a.terakhir) || String(a.idFile).localeCompare(String(b.idFile)));
+            const tak = o.baris.size - o.barisDikira.size;
+            const notaTak = tak ? `<p class="meta warn-t" style="margin-top:10px">${tak} laporan ${escapeHtml(o.nama)} tak dikira dalam tempoh ini. Semak tab Kad progres / Data sheet untuk ejaan tugasan dan No File.</p>` : '';
+            if (!tugas.length) { box.innerHTML = `<div class="empty">Tiada laporan yang padan dengan tugas Rekod Kerja.</div>${notaTak}`; return; }
+            const rows = tugas.map(t => `<tr>
+                <td class="pk-num">${escapeHtml(splitFileAndKawasan(t.idFile).file)}</td>
+                <td>${escapeHtml(t.kawasan || '-')}</td>
+                <td>${escapeHtml(t.tugas)}${t.kategori ? `<div class="muted sm">${escapeHtml(t.kategori)}</div>` : ''}</td>
+                <td class="pk-num">${t.qty > 0 ? `${t.anggaran ? '~' : ''}${fmtQty(t.qty)} ${escapeHtml(t.unit)}` : '<span class="muted">tiada kuantiti</span>'}</td>
+                <td class="pk-num">${t.hari.size}</td>
+                <td class="pk-num">${t.laporan.size}</td>
+                <td class="pk-num">${t.terakhir ? escapeHtml(formatTarikh(t.terakhir)) : '-'}</td>
+            </tr>`).join('');
+            box.innerHTML = `<table><thead><tr><th>No File</th><th>Kawasan</th><th>Tugas</th><th>Output</th><th>Hari</th><th>Laporan</th><th>Terakhir</th></tr></thead><tbody>${rows}</tbody></table>${notaTak}`;
         }
 
         // Notifikasi gaya toast (sama seperti Dashboard Laporan Harian)
