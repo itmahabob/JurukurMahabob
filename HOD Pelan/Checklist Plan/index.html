@@ -301,6 +301,14 @@
     .img-attach-btn:hover { background: var(--ind-50); border-style: solid; }
     .img-thumb-wrap { display: inline-flex; align-items: center; gap: 5px; background: #fff; border: 1px solid var(--line); border-radius: 7px; padding: 2px 6px 2px 2px; }
     .img-thumb-wrap img { width: 32px; height: 32px; object-fit: cover; border-radius: 5px; cursor: pointer; }
+    .pct-group { display: flex; gap: 4px; justify-content: center; margin-top: 6px; flex-wrap: wrap; }
+    .pct-btn {
+      font-size: 10.5px; font-weight: 700; padding: 3px 5px; border-radius: 6px;
+      background: #fff; color: var(--ink2); border: 1px solid var(--line); cursor: pointer; touch-action: manipulation;
+    }
+    .pct-btn.on-L { background: var(--ok); color: #fff; border-color: var(--ok); }
+    .pct-btn.on-G { background: var(--bad); color: #fff; border-color: var(--bad); }
+    .pct-chip { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: var(--ind-50); color: var(--ind-800); margin-left: 4px; }
 
     .tw { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: var(--r-md); }
     table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; }
@@ -820,7 +828,7 @@
 
           <div style="background:var(--yel-50);border:1px solid #FDE047;border-radius:10px;padding:9px 13px;margin-bottom:12px;font-size:12px;color:#713F12;">
             <i class="fa-solid fa-circle-info" style="margin-right:6px;"></i>
-            <b>Nota Semakan:</b> Jika Drafter <b>tidak tick (–)</b> tetapi item wujud &amp; betul dalam DWG, pilih <b>L (Lulus)</b> — baris bertukar <b>Kuning (Kesalahan Kecil)</b>. Jika pilih <b>G (Gagal)</b>, anda boleh <b>Snap Kamera</b> atau <b>Pilih Gambar</b> dari phone/PC (pilihan), manakala ruangan <b>Catatan</b> wajib diisi.
+            <b>Nota Semakan:</b> Jika Drafter <b>tidak tick (–)</b> tetapi item wujud &amp; betul dalam DWG, pilih <b>L (Lulus)</b> — baris bertukar <b>Kuning (Kesalahan Kecil)</b>. Untuk <b>L</b> dan <b>G</b>, anda boleh pilih <b>peratus (20%–100%)</b> dan lampirkan sehingga <b>5 gambar</b> (Snap Kamera / Pilih Fail). Bagi <b>G</b> dan <b>D</b>, ruangan <b>Catatan</b> wajib diisi.
           </div>
 
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
@@ -1916,6 +1924,7 @@
           perkara: it.perkara,
           hod_active_status: it.hod_active_status || '',
           catatan: it.catatan || '',
+          hod_peratus: it.hod_peratus || '',
           gambar_url: it.gambar_url || ''
         }))
       };
@@ -2333,7 +2342,7 @@
             : '';
 
           const hodImgHtml = row.gambar_url
-            ? `<div style="margin-top:4px;"><a href="${row.gambar_url}" target="_blank" rel="noopener" class="chip info" style="text-decoration:none;"><i class="fa-solid fa-image"></i> Lihat Gambar Bukti HOD</a></div>`
+            ? `<div style="margin-top:4px;">${renderImgLinks(row.gambar_url, 'Gambar Bukti HOD')}</div>`
             : '';
 
           const hodHintHtml = row.hod_ref_note
@@ -2675,6 +2684,7 @@
 
       activeHodRecord.items.forEach(it => {
         it.hod_active_status = (targetRole === 'HOD 2') ? (it.hod2_status || it.hod1_status || '') : (it.hod1_status || '');
+        it.hod_peratus = (targetRole === 'HOD 2') ? (it.hod2_peratus || it.hod1_peratus || '') : (it.hod1_peratus || '');
       });
 
       let savedHodDraft = null;
@@ -2687,7 +2697,8 @@
           if (mapSaved[it.perkara]) {
             it.hod_active_status = mapSaved[it.perkara].hod_active_status || it.hod_active_status;
             if (mapSaved[it.perkara].catatan) it.catatan = mapSaved[it.perkara].catatan;
-            if (mapSaved[it.perkara].gambar_url) it.gambar_url = mapSaved[it.perkara].gambar_url;
+            if (typeof mapSaved[it.perkara].gambar_url === 'string') it.gambar_url = mapSaved[it.perkara].gambar_url;
+            if (mapSaved[it.perkara].hod_peratus !== undefined) it.hod_peratus = mapSaved[it.perkara].hod_peratus;
           }
         });
       }
@@ -2720,42 +2731,86 @@
       activeHodRecord = null;
     }
 
-    function handleHodEvidencePhoto(idx, event) {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
+    const HOD_MAX_PHOTOS = 5;
+    const HOD_PCT_OPTIONS = [20, 40, 60, 80, 100];
 
-      const reader = new FileReader();
-      reader.onload = function (e) {
-        const img = new Image();
-        img.onload = function () {
-          const maxDim = 1280;
-          let w = img.width;
-          let h = img.height;
-          if (w > maxDim || h > maxDim) {
-            if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
-            else { w = Math.round((w * maxDim) / h); h = maxDim; }
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, w, h);
-
-          const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.80);
-          activeHodRecord.items[idx].gambar_base64 = compressedDataUrl;
-          refreshHodRow(idx);
-          showToast('Gambar bukti dilampirkan pada item ' + activeHodRecord.items[idx].bil);
-        };
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
+    // gambar_url boleh simpan lebih dari 1 link Drive (dipisah baris baru) — serasi dengan rekod lama.
+    function getHodImgUrls(it) {
+      return String((it && it.gambar_url) || '').split(/\s+/).filter(u => /^https?:\/\//i.test(u));
+    }
+    function getHodImgNew(it) {
+      if (!Array.isArray(it.gambar_baru)) it.gambar_baru = [];
+      if (it.gambar_base64) { it.gambar_baru.push(it.gambar_base64); delete it.gambar_base64; }
+      return it.gambar_baru;
+    }
+    function renderImgLinks(urlStr, label) {
+      const urls = String(urlStr || '').split(/\s+/).filter(u => /^https?:\/\//i.test(u));
+      return urls.map((u, i) =>
+        `<a href="${u}" target="_blank" rel="noopener" class="chip info" style="text-decoration:none;margin:2px 4px 0 0;"><i class="fa-solid fa-image"></i> ${label}${urls.length > 1 ? ' ' + (i + 1) : ''}</a>`
+      ).join('');
     }
 
-    function removeHodEvidencePhoto(idx) {
-      delete activeHodRecord.items[idx].gambar_base64;
-      delete activeHodRecord.items[idx].gambar_url;
+    function compressImageFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Gagal baca fail'));
+        reader.onload = function (e) {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Fail bukan gambar'));
+          img.onload = function () {
+            const maxDim = 1280;
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+              else { w = Math.round((w * maxDim) / h); h = maxDim; }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', 0.72));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleHodEvidencePhoto(idx, event) {
+      const files = Array.from((event.target.files) || []);
+      event.target.value = '';
+      if (!files.length || !activeHodRecord) return;
+      const it = activeHodRecord.items[idx];
+      const pending = getHodImgNew(it);
+      const room = HOD_MAX_PHOTOS - getHodImgUrls(it).length - pending.length;
+      if (room <= 0) { alert('Maksimum ' + HOD_MAX_PHOTOS + ' gambar bagi setiap item.'); return; }
+      const take = files.slice(0, room);
+      let added = 0;
+      for (const f of take) {
+        try { pending.push(await compressImageFile(f)); added++; } catch (e) {}
+      }
+      refreshHodRow(idx);
+      if (added) showToast(added + ' gambar dilampirkan pada item ' + it.bil);
+      if (files.length > take.length) alert('Hanya ' + take.length + ' gambar diambil (maksimum ' + HOD_MAX_PHOTOS + ' bagi setiap item).');
+    }
+
+    function removeHodEvidencePhoto(idx, kind, i) {
+      const it = activeHodRecord.items[idx];
+      if (kind === 'url') {
+        const urls = getHodImgUrls(it);
+        urls.splice(i, 1);
+        it.gambar_url = urls.join('\n');
+      } else {
+        getHodImgNew(it).splice(i, 1);
+      }
       saveHodDraftToLocal();
       refreshHodRow(idx);
+    }
+
+    function setHodItemPeratus(idx, pct) {
+      const it = activeHodRecord.items[idx];
+      it.hod_peratus = (Number(it.hod_peratus) === pct) ? '' : pct;
+      refreshHodRow(idx);
+      saveHodDraftToLocal();
     }
 
     function returnChecklistToDrafter() {
@@ -2903,26 +2958,42 @@
           ? '<div style="margin-top:4px;"><span class="chip minor">Kesalahan Kecil (Drafter Tidak Tick)</span></div>'
           : '';
 
-        const imgPreviewSrc = it.gambar_base64 || it.gambar_url || '';
-        const attachImgHtml = (st === 'G' || imgPreviewSrc) ? `
+        const imgUrls = getHodImgUrls(it);
+        const imgNew = getHodImgNew(it);
+        const imgCount = imgUrls.length + imgNew.length;
+        const canAddImg = imgCount < HOD_MAX_PHOTOS;
+        const thumbsHtml =
+          imgNew.map((src, i) => `
+            <div class="img-thumb-wrap">
+              <img src="${src}" alt="Bukti" onclick="openImagePreview(this.src, 'Bukti Item ${it.bil}')" />
+              <button type="button" onclick="removeHodEvidencePhoto(${idx}, 'new', ${i})" style="border:0;background:none;color:var(--bad);font-weight:800;padding:0 4px;" title="Buang gambar">×</button>
+            </div>`).join('') +
+          imgUrls.map((u, i) => `
+            <div class="img-thumb-wrap">
+              <a href="${u}" target="_blank" rel="noopener" style="font-size:11px;font-weight:700;color:var(--ind-600);padding:2px 6px;"><i class="fa-solid fa-arrow-up-right-from-square"></i> Drive ${i + 1}</a>
+              <button type="button" onclick="removeHodEvidencePhoto(${idx}, 'url', ${i})" style="border:0;background:none;color:var(--bad);font-weight:800;padding:0 4px;" title="Buang gambar">×</button>
+            </div>`).join('');
+        const attachImgHtml = (st === 'G' || st === 'L' || imgCount) ? `
           <div class="img-attach-bar">
-            <label class="img-attach-btn" title="Capture gambar DWG terus guna kamera phone (Pilihan)">
+            ${canAddImg ? `
+            <label class="img-attach-btn" title="Capture gambar DWG terus guna kamera phone (boleh snap berulang kali)">
               <i class="fa-solid fa-camera"></i>
-              <span>${imgPreviewSrc ? 'Snap Semula' : 'Snap Kamera (Pilihan)'}</span>
+              <span>${imgCount ? 'Snap Lagi' : 'Snap Kamera (Pilihan)'}</span>
               <input type="file" accept="image/*" capture="environment" onchange="handleHodEvidencePhoto(${idx}, event)" class="hidden" />
             </label>
-            <label class="img-attach-btn" title="Pilih gambar dari galeri phone atau fail PC (Pilihan)">
+            <label class="img-attach-btn" title="Pilih satu atau lebih gambar dari galeri phone / fail PC">
               <i class="fa-solid fa-image"></i>
               <span>Pilih Fail</span>
-              <input type="file" accept="image/*" onchange="handleHodEvidencePhoto(${idx}, event)" class="hidden" />
-            </label>
-            ${imgPreviewSrc ? `
-              <div class="img-thumb-wrap">
-                ${it.gambar_base64
-                  ? `<img src="${it.gambar_base64}" alt="Bukti" onclick="openImagePreview(this.src, 'Bukti Item ${it.bil}')" />`
-                  : `<a href="${it.gambar_url}" target="_blank" rel="noopener" style="font-size:11px;font-weight:700;color:var(--ind-600);padding:2px 6px;"><i class="fa-solid fa-arrow-up-right-from-square"></i> Drive</a>`}
-                <button type="button" onclick="removeHodEvidencePhoto(${idx})" style="border:0;background:none;color:var(--bad);font-weight:800;padding:0 4px;" title="Buang gambar">×</button>
-              </div>` : ''}
+              <input type="file" accept="image/*" multiple onchange="handleHodEvidencePhoto(${idx}, event)" class="hidden" />
+            </label>` : ''}
+            ${imgCount ? `<span style="font-size:11px;color:var(--muted);font-weight:700;">${imgCount}/${HOD_MAX_PHOTOS}</span>` : ''}
+            ${thumbsHtml}
+          </div>` : '';
+
+        const pctVal = Number(it.hod_peratus) || 0;
+        const pctHtml = (st === 'L' || st === 'G') ? `
+          <div class="pct-group" title="Peratus ${st === 'L' ? 'Lulus' : 'Gagal'} (pilihan)">
+            ${HOD_PCT_OPTIONS.map(p => `<button type="button" class="pct-btn ${pctVal === p ? 'on-' + st : ''}" onclick="setHodItemPeratus(${idx}, ${p})">${p}%</button>`).join('')}
           </div>` : '';
 
         tr.innerHTML = `
@@ -2937,6 +3008,7 @@
           <td class="tc m-drafter-badge">${dBadgeHtml}</td>
           <td class="tc m-actions" style="white-space:nowrap;">
             <div class="pill-group">${hodBtns}</div>
+            ${pctHtml}
           </td>
           <td class="m-note">
             <input type="text" class="ctrl" style="padding:6px 10px;font-size:12.5px;${missingNote ? 'border-color:var(--bad);' : ''}"
@@ -2952,6 +3024,7 @@
     function setHodItemStatus(idx, code) {
       const cur = activeHodRecord.items[idx].hod_active_status;
       activeHodRecord.items[idx].hod_active_status = (cur === code) ? '' : code;
+      activeHodRecord.items[idx].hod_peratus = '';
       refreshHodRow(idx);
       saveHodDraftToLocal();
     }
@@ -3277,7 +3350,7 @@
         const isKK = u.kodStatus === 'KK';
         const chipCls = u.kodStatus === 'G' ? 'bad' : (isKK ? 'minor' : 'warn');
         const imgLinkHtml = u.gambarUrl
-          ? `<div style="margin-top:4px;"><a href="${u.gambarUrl}" target="_blank" rel="noopener" class="chip info" style="text-decoration:none;"><i class="fa-solid fa-image"></i> Lihat Bukti Gambar</a></div>`
+          ? `<div style="margin-top:4px;">${renderImgLinks(u.gambarUrl, 'Bukti Gambar')}</div>`
           : '';
         return `
           <tr class="${isKK ? 'row-minor' : ''}">
@@ -3285,7 +3358,7 @@
             <td><b>${u.noFile}</b> (Sheet ${u.noSheet})</td>
             <td style="font-weight:600;">${u.nama}</td>
             <td><b>${u.kodItem}</b> - ${u.perkara}</td>
-            <td class="tc"><span class="chip ${chipCls}">${u.kodStatus}</span></td>
+            <td class="tc"><span class="chip ${chipCls}">${u.kodStatus}</span>${u.peratus ? `<span class="pct-chip">${u.peratus}%</span>` : ''}</td>
             <td style="color:var(--ink2);">${u.catatan}${imgLinkHtml}</td>
           </tr>
         `;
