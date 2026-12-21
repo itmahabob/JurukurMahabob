@@ -180,7 +180,7 @@ button.mini:hover{background:var(--ind-50);border-color:var(--ind-100)}
 .fc-toggle:focus-visible{outline:2px solid var(--ind-600)}
 .fc-chev{flex:none;align-self:center;color:var(--muted);transition:transform .15s}
 .fc.open .fc-chev{transform:rotate(180deg)}
-.fc-more{display:none;flex-direction:column;gap:13px}
+.fc-more{display:none;flex-direction:column;gap:13px;cursor:auto;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 .fc.open .fc-more{display:flex}
 .fc-sub{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--muted);min-width:0}
 .fc-sub span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1562,6 +1562,12 @@ html,body{max-width:100%;overflow-x:hidden}
 
                 let kategoriValues = findAllValuesByHeaderKeywords(['kategori', 'jenis', 'skop', 'category'], ['masa', 'timestamp', 'kuantiti', 'tarikh', 'surveyor', 'fail', 'file']);
                 let surveyorValues = findAllValuesByHeaderKeywords(['surveyor', 'juruukur', 'nama surveyor', 'penyelia', 'petugas', 'pic', 'nama'], ['fail', 'file', 'kategori', 'masa', 'timestamp', 'kuantiti']);
+                // Nilai ASAL sel Kategori & Surveyor (tanpa tekaan dari lajur lain). Mod Edit guna nilai ni
+                // untuk kekalkan medan yang pengguna tak ubah, supaya data tugasan lain tak ditimpa.
+                const katColIdx = findIndexByHeaderKeywords(['kategori', 'category'], ['masa', 'timestamp', 'kuantiti', 'tarikh', 'surveyor', 'fail', 'file']);
+                const survColIdx = findIndexByHeaderKeywords(['surveyor', 'juruukur'], ['fail', 'file', 'kategori', 'masa', 'timestamp', 'kuantiti']);
+                const kategoriAsal = katColIdx !== -1 ? String(vals[katColIdx] || '').trim() : '';
+                const surveyorAsal = survColIdx !== -1 ? String(vals[survColIdx] || '').trim() : '';
 
                 vals.forEach((cellVal, idx) => {
                     if (idx === fileColIdx || idx === tarikhColIdx || idx === jangkaColIdx || idx === qtyColIdx) return;
@@ -1620,6 +1626,8 @@ html,body{max-width:100%;overflow-x:hidden}
                         tarikh: tarikh,
                         surveyor: surveyorValues.join(', '),
                         kategori: kategoriValues.join(', '),
+                        surveyorAsal: surveyorAsal,
+                        kategoriAsal: kategoriAsal,
                         tugas: tugas,
                         kuantiti: kuantiti,
                         unit: unit,
@@ -2163,9 +2171,11 @@ html,body{max-width:100%;overflow-x:hidden}
             card.classList.toggle('open', buka);
             card.querySelector('.fc-toggle').setAttribute('aria-expanded', String(buka));
         }
-        // Klik di mana-mana bahagian kad menukar buka/tutup, kecuali kawalan dalam kad (tick, Edit, summary)
-        // dan bila pengguna sedang pilih teks.
+        // Klik bahagian atas kad (No File + bar progres) menukar buka/tutup.
+        // Klik dalam butiran (.fc-more) diabaikan supaya kad tak tertutup bila baca, scroll atau salin teks.
+        // Kawalan dalam kad (tick, Edit, summary) dan teks yang sedang dipilih juga diabaikan.
         function fcKlik(event, card) {
+            if (event.target.closest('.fc-more')) return;
             if (event.target.closest('button, input, select, textarea, a, label, summary')) return;
             if (window.getSelection && String(window.getSelection()).length) return;
             toggleFileCard(card);
@@ -2659,6 +2669,21 @@ html,body{max-width:100%;overflow-x:hidden}
             setFormMode('add');
         }
 
+        // Kunci perbandingan senarai (susunan & huruf besar/kecil diabaikan): ["Helmi","Badrul"] == "badrul|helmi"
+        function senaraiKey(list) {
+            return [...new Set((list || []).map(s => String(s).trim().toLowerCase()).filter(Boolean))].sort().join('|');
+        }
+
+        // Nilai asal medan sepunya bagi satu rekod tugasan, ikut sel asal dalam sheet
+        function nilaiAsal(r) {
+            return {
+                tarikh: tarikhToIso(r.tarikh),
+                jangkaSiap: tarikhToIso(r.jangkaSiap),
+                surveyor: String(r.surveyorAsal || r.surveyor || '').trim(),
+                kategori: String(r.kategoriAsal || r.kategori || '').trim()
+            };
+        }
+
         function openEditKerja(id) {
             const rec = window.__rekodById && window.__rekodById.get(id);
             if (!rec) {
@@ -2704,14 +2729,34 @@ html,body{max-width:100%;overflow-x:hidden}
             syncMultiSelectLabels();
             updateKawasanSuggestions();
 
+            // Gambaran nilai yang dipapar dalam borang. Masa simpan, medan yang masih sama dengan gambaran ni
+            // dikira "tak diubah" dan setiap tugasan kekalkan nilai asalnya sendiri (lihat submitForm).
+            editingRecord.asal = {
+                tarikh: document.getElementById('tarikh').value,
+                jangkaSiap: document.getElementById('jangkaSiap').value,
+                surveyorKey: senaraiKey(selectedSurveyorList),
+                kategoriKey: senaraiKey(selectedKategoriList)
+            };
+
+            // Medan yang nilainya berbeza antara tugasan dalam kawasan ni
+            const beza = [];
+            const lainLain = f => new Set(group.map(f)).size > 1;
+            if (lainLain(r => tarikhToIso(r.tarikh))) beza.push('tarikh kerja');
+            if (lainLain(r => tarikhToIso(r.jangkaSiap))) beza.push('jangka siap');
+            if (lainLain(r => senaraiKey(splitMultiValues(nilaiAsal(r).surveyor)))) beza.push('surveyor');
+            if (lainLain(r => senaraiKey(splitMultiValues(nilaiAsal(r).kategori).map(canonicalKategori)))) beza.push('kategori');
+
             // Unit lama dalam sheet yang tiada dalam pilihan (cth. "ha") perlu dipilih semula
             const unitTakDikenal = [...new Set(group.filter(r => r.unit && !matchUnit(r.unit)).map(r => `${r.tugas}: ${r.unit}`))];
+            const takDikenal = [...kat.unknown, ...surv.unknown];
             const bannerText = document.getElementById('editBannerText');
             if (bannerText) {
                 bannerText.innerText = `Mengedit: ${rec.idFile || '-'} · ${rec.kawasan || 'tiada kawasan'} · ${group.length} tugasan.`
-                    + (kat.unknown.length || surv.unknown.length || unitTakDikenal.length
-                        ? ` Sila pilih semula: ${[...kat.unknown, ...surv.unknown, ...unitTakDikenal].join(', ') || 'Unit'} (tiada dalam senarai).`
-                        : '');
+                    + (beza.length
+                        ? ` Tugasan dalam kawasan ni ada ${beza.join(', ')} berbeza; borang tunjuk nilai "${rec.tugas || 'tugasan pertama'}". Medan yang tak diubah kekal ikut tugasan masing-masing; medan yang diubah dipakai untuk semua tugasan.`
+                        : '')
+                    + (takDikenal.length ? ` Nilai lama tiada dalam senarai (${takDikenal.join(', ')}): dikekalkan selagi medan tu tak diubah.` : '')
+                    + (unitTakDikenal.length ? ` Sila pilih semula Unit: ${unitTakDikenal.join(', ')}.` : '');
             }
             setFormMode('edit');
             window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2836,10 +2881,6 @@ html,body{max-width:100%;overflow-x:hidden}
                 return;
             }
 
-            const submitBtn = document.getElementById('submitBtn');
-            submitBtn.disabled = true;
-            submitBtn.innerHTML = `<span class="spin sm"></span> <span>Menghantar...</span>`;
-
             // Medan sepunya untuk semua kawasan
             const common = {
                 idFile: fileParts.file,
@@ -2850,47 +2891,113 @@ html,body{max-width:100%;overflow-x:hidden}
                 jangkaSiap: jangkaVal
             };
             const tanpaId = ({ id, updatedAt, kawasan, ...rest }) => rest;
-            const payload = isEdit
-                ? { ...common, kawasan: items[0].kawasan, action: 'editKawasan',
-                    updates: rekodItems.filter(x => x.id).map(x => ({ id: x.id, updatedAt: x.updatedAt, ...tanpaId(x) })),
-                    adds: rekodItems.filter(x => !x.id).map(tanpaId) }
-                : { ...common, action: 'addMany', items: rekodItems };
 
+            // Mod edit: medan sepunya yang TAK diubah kekal ikut nilai asal setiap tugasan, supaya tarikh /
+            // surveyor / kategori tugasan lain dalam kawasan sama tak ditimpa dengan nilai tugasan pertama.
+            // Apps Script editKawasan ambil medan sepunya dari aras atas payload, jadi tugasan dikumpul ikut
+            // set nilai yang sama dan setiap kumpulan dihantar sebagai satu panggilan editKawasan.
+            let batches = [];
+            if (isEdit) {
+                const asal = editingRecord.asal || {};
+                const ubah = {
+                    tarikh: tarikhVal !== asal.tarikh,
+                    jangkaSiap: jangkaVal !== asal.jangkaSiap,
+                    surveyor: senaraiKey(selectedSurveyorList) !== asal.surveyorKey,
+                    kategori: senaraiKey(selectedKategoriList) !== asal.kategoriKey
+                };
+                const MEDAN = ['tarikh', 'jangkaSiap', 'surveyor', 'kategori'];
+                const kumpulan = new Map();
+                const masuk = (medan, jenis, item) => {
+                    const k = JSON.stringify(MEDAN.map(m => medan[m]));
+                    if (!kumpulan.has(k)) kumpulan.set(k, { common: { ...common, ...medan }, updates: [], adds: [] });
+                    kumpulan.get(k)[jenis].push(item);
+                };
+                for (const x of rekodItems.filter(x => x.id)) {
+                    const lama = nilaiAsal(window.__rekodById?.get(x.id) || {});
+                    const medan = {};
+                    MEDAN.forEach(m => { medan[m] = ubah[m] ? common[m] : (lama[m] || common[m]); });
+                    if (medan.tarikh && medan.jangkaSiap && medan.jangkaSiap < medan.tarikh) {
+                        showModal('Tarikh Jangka Siap', `Tugasan "${x.tugas}": jangka siap ${formatTarikh(medan.jangkaSiap)} lebih awal daripada tarikh kerja ${formatTarikh(medan.tarikh)}. Ubah salah satu tarikh.`, 'error');
+                        return;
+                    }
+                    masuk(medan, 'updates', { id: x.id, updatedAt: x.updatedAt, ...tanpaId(x) });
+                }
+                // Tugasan baru dalam mod edit guna nilai yang dipapar dalam borang
+                rekodItems.filter(x => !x.id).forEach(x => masuk(
+                    { tarikh: common.tarikh, jangkaSiap: common.jangkaSiap, surveyor: common.surveyor, kategori: common.kategori },
+                    'adds', tanpaId(x)));
+                batches = [...kumpulan.values()];
+            }
+
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = `<span class="spin sm"></span> <span>Menghantar...</span>`;
+
+            let separaGagal = ''; // mod edit: sebahagian kumpulan disimpan, kumpulan seterusnya gagal
             try {
-                const result = await postToAppsScript(payload);
-                if (result.status === 'duplicate') {
-                    showModal('Rekod Sudah Wujud', result.message || (isEdit ? 'Kerja lain dengan maklumat yang sama sudah ada. Perubahan tidak disimpan.' : 'Kerja yang sama sudah ada dalam sheet. Tiada rekod baru disimpan.'), 'error');
-                    return;
+                let result;
+                const disimpan = []; // [{ b, res }] kumpulan yang berjaya disimpan
+                if (isEdit) {
+                    for (const b of batches) {
+                        let res;
+                        try {
+                            res = await postToAppsScript({ ...b.common, kawasan: items[0].kawasan, action: 'editKawasan', updates: b.updates, adds: b.adds });
+                        } catch (err) {
+                            if (!disimpan.length) throw err; // belum ada yang disimpan: ralat biasa
+                            res = { status: 'error', message: err.userMessage || err.message };
+                        }
+                        if (res.status !== 'ok') {
+                            if (disimpan.length) separaGagal = res.message || `status ${res.status}`;
+                            result = res;
+                            break;
+                        }
+                        disimpan.push({ b, res });
+                        result = res;
+                    }
+                } else {
+                    result = await postToAppsScript({ ...common, action: 'addMany', items: rekodItems });
                 }
-                if (result.status === 'conflict') {
-                    showModal('Rekod Telah Berubah', result.message || 'Rekod ini telah diubah oleh orang lain. Muat semula dan cuba lagi.', 'error');
-                    return;
-                }
-                if (result.status !== 'ok') {
-                    showModal('Gagal Disimpan', result.message || `Rekod gagal disimpan. Respons pelayan: ${JSON.stringify(result).slice(0, 160)}`, 'error');
-                    return;
+
+                // Semakan status hanya bila TIADA apa-apa disimpan (mod edit separa diurus di bawah)
+                if (!disimpan.length) {
+                    if (result.status === 'duplicate') {
+                        showModal('Rekod Sudah Wujud', result.message || (isEdit ? 'Kerja lain dengan maklumat yang sama sudah ada. Perubahan tidak disimpan.' : 'Kerja yang sama sudah ada dalam sheet. Tiada rekod baru disimpan.'), 'error');
+                        return;
+                    }
+                    if (result.status === 'conflict') {
+                        showModal('Rekod Telah Berubah', result.message || 'Rekod ini telah diubah oleh orang lain. Muat semula dan cuba lagi.', 'error');
+                        return;
+                    }
+                    if (result.status !== 'ok') {
+                        showModal('Gagal Disimpan', result.message || `Rekod gagal disimpan. Respons pelayan: ${JSON.stringify(result).slice(0, 160)}`, 'error');
+                        return;
+                    }
                 }
 
                 lastAddedFileId = common.idFile;
                 let savedRows = [];
                 let nUpdated = 0, nAdded = 0;
                 if (isEdit) {
-                    // Bilangan kawasan ikut fail sasaran (Apps Script pulangkan nilai yang dipakai)
-                    const bil = result.bilanganKawasan !== undefined && result.bilanganKawasan !== '' ? Number(result.bilanganKawasan) : plannedBil;
-                    const byId = new Map(rekodItems.filter(x => x.id).map(x => [x.id, x]));
-                    (Array.isArray(result.updated) ? result.updated : []).forEach(u => {
-                        const it = byId.get(u.id) || {};
-                        localEdits.set(u.id, { ...common, ...it, bilanganKawasan: bil, id: u.id, updatedAt: u.updatedAt || '', isNewlyAdded: true, sourceType: 'rekod' });
-                        if (u.row) savedRows.push(u.row);
-                        nUpdated++;
+                    const kw = items[0].kawasan;
+                    disimpan.forEach(({ b, res }) => {
+                        // Bilangan kawasan ikut fail sasaran (Apps Script pulangkan nilai yang dipakai)
+                        const bil = res.bilanganKawasan !== undefined && res.bilanganKawasan !== '' ? Number(res.bilanganKawasan) : plannedBil;
+                        // Nilai asal = nilai yang baru disimpan, supaya Edit seterusnya (sebelum CSV dikemas kini) betul
+                        const asalBaru = { surveyorAsal: b.common.surveyor, kategoriAsal: b.common.kategori };
+                        const byId = new Map(b.updates.map(x => [x.id, x]));
+                        (Array.isArray(res.updated) ? res.updated : []).forEach(u => {
+                            const it = byId.get(u.id) || {};
+                            localEdits.set(u.id, { ...b.common, ...it, kawasan: kw, ...asalBaru, bilanganKawasan: bil, id: u.id, updatedAt: u.updatedAt || '', isNewlyAdded: true, sourceType: 'rekod' });
+                            if (u.row) savedRows.push(u.row);
+                            nUpdated++;
+                        });
+                        const baru = (Array.isArray(res.added) ? res.added : []).map((a, i) => {
+                            if (a.row) savedRows.push(a.row);
+                            return { ...b.common, ...b.adds[i], kawasan: kw, ...asalBaru, bilanganKawasan: bil, id: a.id || '', updatedAt: a.updatedAt || '', isNewlyAdded: true, sourceType: 'rekod' };
+                        });
+                        localAddedRecords.unshift(...baru);
+                        nAdded += baru.length;
                     });
-                    const baruItems = rekodItems.filter(x => !x.id);
-                    const baru = (Array.isArray(result.added) ? result.added : []).map((a, i) => {
-                        if (a.row) savedRows.push(a.row);
-                        return { ...common, ...baruItems[i], bilanganKawasan: bil, id: a.id || '', updatedAt: a.updatedAt || '', isNewlyAdded: true, sourceType: 'rekod' };
-                    });
-                    localAddedRecords.unshift(...baru);
-                    nAdded = baru.length;
                 } else {
                     // Respons addMany: records[i] sepadan dengan items[i]
                     const recs = Array.isArray(result.records) ? result.records : [];
@@ -2916,7 +3023,11 @@ html,body{max-width:100%;overflow-x:hidden}
                 switchTab('dashboard');
 
                 const rowTxt = savedRows.length > 1 ? `baris ${Math.min(...savedRows)}–${Math.max(...savedRows)}` : `baris ${savedRows[0] ?? '-'}`;
-                if (isEdit) {
+                if (separaGagal) {
+                    // Sebahagian tugasan dah disimpan. Borang ditutup supaya pengguna buka semula dengan data
+                    // terkini (updatedAt baru), bukan hantar semula semua & kena conflict.
+                    showModal('Sebahagian Disimpan', `"${common.idFile}" · ${items[0].kawasan}: ${nUpdated + nAdded} tugasan disimpan (${rowTxt}), tapi baki gagal: ${separaGagal}. Tunggu data dimuat semula, kemudian Edit kawasan ni sekali lagi untuk tugasan yang belum berubah.`, 'error');
+                } else if (isEdit) {
                     showModal('Kerja Dikemas Kini', `"${common.idFile}" · ${items[0].kawasan}: ${nUpdated} tugasan dikemas kini${nAdded ? `, ${nAdded} tugasan baru ditambah` : ''} (${rowTxt}).`, 'success');
                 } else {
                     showModal('Kerja Berjaya Ditambah', `Fail "${common.idFile}": ${items.length} kawasan (${items.map(i => i.kawasan).join(', ')}) · ${rekodItems.length} tugasan disimpan dalam sheet (${rowTxt}).`, 'success');
