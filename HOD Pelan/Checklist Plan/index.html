@@ -301,6 +301,9 @@
     .img-attach-btn:hover { background: var(--ind-50); border-style: solid; }
     .img-thumb-wrap { display: inline-flex; align-items: center; gap: 5px; background: #fff; border: 1px solid var(--line); border-radius: 7px; padding: 2px 6px 2px 2px; }
     .img-thumb-wrap img { width: 32px; height: 32px; object-fit: cover; border-radius: 5px; cursor: pointer; }
+    #hod-rev-tbody > tr.paste-target > td { box-shadow: inset 0 2px 0 var(--ind-600), inset 0 -2px 0 var(--ind-600); }
+    .paste-hint { display: none; font-size: 10.5px; color: var(--muted); font-weight: 600; }
+    @media (hover: hover) and (pointer: fine) { .paste-hint { display: inline; } }
     .pct-group { display: flex; gap: 4px; justify-content: center; margin-top: 6px; flex-wrap: wrap; }
     .pct-btn {
       font-size: 10.5px; font-weight: 700; padding: 3px 5px; border-radius: 6px;
@@ -828,7 +831,7 @@
 
           <div style="background:var(--yel-50);border:1px solid #FDE047;border-radius:10px;padding:9px 13px;margin-bottom:12px;font-size:12px;color:#713F12;">
             <i class="fa-solid fa-circle-info" style="margin-right:6px;"></i>
-            <b>Nota Semakan:</b> Jika Drafter <b>tidak tick (–)</b> tetapi item wujud &amp; betul dalam DWG, pilih <b>L (Lulus)</b> — baris bertukar <b>Kuning (Kesalahan Kecil)</b>. Untuk <b>L</b> dan <b>G</b>, anda boleh pilih <b>peratus (20%–100%)</b> dan lampirkan sehingga <b>5 gambar</b> (Snap Kamera / Pilih Fail). Bagi <b>G</b> dan <b>D</b>, ruangan <b>Catatan</b> wajib diisi.
+            <b>Nota Semakan:</b> Jika Drafter <b>tidak tick (–)</b> tetapi item wujud &amp; betul dalam DWG, pilih <b>L (Lulus)</b> — baris bertukar <b>Kuning (Kesalahan Kecil)</b>. Untuk <b>L</b> dan <b>G</b>, anda boleh pilih <b>peratus (20%–100%)</b> dan lampirkan sehingga <b>5 gambar</b> (Snap Kamera / Pilih Fail). Di PC: snip gambar (<b>Win+Shift+S</b>), klik baris item, tekan <b>Ctrl+V</b>. Bagi <b>G</b> dan <b>D</b>, ruangan <b>Catatan</b> wajib diisi.
           </div>
 
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
@@ -2675,6 +2678,7 @@
       if (!rec) return;
 
       showCorrectedOnly = false;
+      hodPasteIdx = null;
       activeHodRecord = JSON.parse(JSON.stringify(rec));
       activeHodRecord.items = renumberClientRows(activeHodRecord.items || []);
 
@@ -2726,6 +2730,7 @@
 
     function closeHodReview() {
       showCorrectedOnly = false;
+      hodPasteIdx = null;
       document.getElementById('hod-review-panel').classList.add('hidden');
       document.getElementById('hod-queue-panel').classList.remove('hidden');
       activeHodRecord = null;
@@ -2775,10 +2780,8 @@
       });
     }
 
-    async function handleHodEvidencePhoto(idx, event) {
-      const files = Array.from((event.target.files) || []);
-      event.target.value = '';
-      if (!files.length || !activeHodRecord) return;
+    async function addHodPhotos(idx, files) {
+      if (!files.length || !activeHodRecord || !activeHodRecord.items[idx]) return;
       const it = activeHodRecord.items[idx];
       const pending = getHodImgNew(it);
       const room = HOD_MAX_PHOTOS - getHodImgUrls(it).length - pending.length;
@@ -2792,6 +2795,48 @@
       if (added) showToast(added + ' gambar dilampirkan pada item ' + it.bil);
       if (files.length > take.length) alert('Hanya ' + take.length + ' gambar diambil (maksimum ' + HOD_MAX_PHOTOS + ' bagi setiap item).');
     }
+
+    function handleHodEvidencePhoto(idx, event) {
+      const files = Array.from((event.target.files) || []);
+      event.target.value = '';
+      addHodPhotos(idx, files);
+    }
+
+    // PC: snip (Win+Shift+S) → klik baris item → Ctrl+V. Gambar masuk ke baris yang terakhir diklik.
+    let hodPasteIdx = null;
+    function setHodPasteTarget(idx) {
+      if (hodPasteIdx === idx) return;
+      const prev = document.querySelector('#hod-rev-tbody > tr.paste-target');
+      if (prev) prev.classList.remove('paste-target');
+      hodPasteIdx = idx;
+      const row = document.querySelector(`#hod-rev-tbody > tr[data-idx="${idx}"]`);
+      if (row) row.classList.add('paste-target');
+    }
+    document.addEventListener('pointerdown', e => {
+      const tr = e.target.closest && e.target.closest('#hod-rev-tbody > tr[data-idx]');
+      if (tr) setHodPasteTarget(Number(tr.dataset.idx));
+    }, true);
+    document.addEventListener('focusin', e => {
+      const tr = e.target.closest && e.target.closest('#hod-rev-tbody > tr[data-idx]');
+      if (tr) setHodPasteTarget(Number(tr.dataset.idx));
+    });
+    document.addEventListener('paste', e => {
+      const panel = document.getElementById('hod-review-panel');
+      if (!activeHodRecord || !panel || panel.classList.contains('hidden')) return;
+      const files = Array.from((e.clipboardData && e.clipboardData.items) || [])
+        .filter(x => x.kind === 'file' && /^image\//.test(x.type))
+        .map(x => x.getAsFile()).filter(Boolean);
+      if (!files.length) return; // teks biasa → paste macam biasa
+      e.preventDefault();
+      const tr = e.target.closest && e.target.closest('#hod-rev-tbody > tr[data-idx]');
+      const idx = tr ? Number(tr.dataset.idx) : hodPasteIdx;
+      if (idx === null || idx === undefined || !activeHodRecord.items[idx]) {
+        showToast('Klik pada baris item dahulu, kemudian tekan Ctrl+V');
+        return;
+      }
+      setHodPasteTarget(idx);
+      addHodPhotos(idx, files);
+    });
 
     function removeHodEvidencePhoto(idx, kind, i) {
       const it = activeHodRecord.items[idx];
@@ -2986,6 +3031,7 @@
               <span>Pilih Fail</span>
               <input type="file" accept="image/*" multiple onchange="handleHodEvidencePhoto(${idx}, event)" class="hidden" />
             </label>` : ''}
+            ${canAddImg ? `<span class="paste-hint">atau Ctrl+V</span>` : ''}
             ${imgCount ? `<span style="font-size:11px;color:var(--muted);font-weight:700;">${imgCount}/${HOD_MAX_PHOTOS}</span>` : ''}
             ${thumbsHtml}
           </div>` : '';
@@ -3018,6 +3064,7 @@
             ${attachImgHtml}
           </td>
         `;
+        if (idx === hodPasteIdx) tr.classList.add('paste-target');
         return tr;
     }
 
