@@ -706,9 +706,21 @@
 
           <div id="drafter-evidence-wrap" class="subbox hidden"></div>
 
-          <div class="field" style="margin-top:14px;">
+          <div class="field lamp-drop" id="drf-ulasan-field" style="margin-top:14px;">
             <label for="inp-ulasan-drafter">Nota / Ulasan Tambahan Drafter untuk HOD (Pilihan)</label>
             <textarea id="inp-ulasan-drafter" rows="2" class="ctrl" placeholder="Contoh: Semua elevation TBM dan ikatan datum telah disemak..." oninput="saveDrafterDraftToLocal()"></textarea>
+            <div class="img-attach-bar">
+              <label class="img-attach-btn" id="drf-lamp-btn" title="PDF, gambar, Word, Excel, DWG, DXF, KML (maks 5 fail, 10MB setiap satu)">
+                <i class="fa-solid fa-paperclip"></i>
+                <span>Lampir Fail (PDF, Gambar, dll)</span>
+                <input type="file" multiple class="hidden"
+                  accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.heic,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.dwg,.dxf,.kml,.kmz"
+                  onchange="handleLampiranInput('drafter', event)" />
+              </label>
+              <span class="paste-hint">atau Ctrl+V / seret fail ke sini</span>
+              <span id="drf-lamp-count" style="font-size:11px;color:var(--muted);font-weight:700;"></span>
+            </div>
+            <div id="drf-lamp-list" class="img-attach-bar"></div>
           </div>
 
           <div class="no-print" style="margin-top:16px;display:flex;justify-content:flex-end;">
@@ -883,6 +895,8 @@
             </table>
           </div>
 
+          <div id="hod-rev-drafter-lamp" class="hidden" style="margin-top:14px;font-size:12px;font-weight:700;color:var(--ink2);"></div>
+
           <div class="field lamp-drop" id="hod-ulasan-field" style="margin-top:14px;">
             <label for="hod-rev-ulasan">Ulasan Keseluruhan HOD</label>
             <textarea id="hod-rev-ulasan" rows="2" class="ctrl" placeholder="Masukkan ulasan keseluruhan atau arahan pembetulan..." oninput="scheduleHodDraftSave()"></textarea>
@@ -892,7 +906,7 @@
                 <span>Lampir Fail (PDF, Gambar, dll)</span>
                 <input type="file" multiple class="hidden"
                   accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.heic,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.dwg,.dxf,.kml,.kmz"
-                  onchange="handleHodLampiranInput(event)" />
+                  onchange="handleLampiranInput('hod', event)" />
               </label>
               <span class="paste-hint">atau Ctrl+V / seret fail ke sini</span>
               <span id="hod-lamp-count" style="font-size:11px;color:var(--muted);font-weight:700;"></span>
@@ -1842,6 +1856,7 @@
       document.getElementById('inp-tarikh-mula').value = '';
       document.getElementById('inp-tarikh-selesai').value = '';
       document.getElementById('inp-ulasan-drafter').value = '';
+      resetDrafterLampiran('');
       drafterItemsState.forEach(r => {
         if (r.type === 'item') {
           r.drafter_status = '';
@@ -1857,6 +1872,7 @@
 
     function cancelCorrectionMode() {
       correctionRecordId = '';
+      resetDrafterLampiran('');
       document.getElementById('drafter-correction-banner').classList.add('hidden');
       document.getElementById('drafter-round-badge').textContent = 'Pusingan 1';
       document.getElementById('btn-submit-hod').innerHTML = '<i class="fa-solid fa-paper-plane"></i> Hantar Checklist ke HOD';
@@ -1884,6 +1900,7 @@
       }
       document.getElementById('inp-target-hod').value = rec.dihantarKepada || 'HOD 1';
       document.getElementById('inp-ulasan-drafter').value = rec.ulasan || '';
+      resetDrafterLampiran(rec.lampiranDrafter || '');
 
       document.getElementById('drafter-correction-banner').classList.remove('hidden');
       document.getElementById('corr-id-label').textContent = `${rec.noFile}-${rec.noSheet} ${rec.jenis} (${rec.idSemakan})`;
@@ -2426,6 +2443,7 @@
       showToast(nextVal ? 'Semua item ditanda (✓)' : 'Semua tandaan dikosongkan');
     }
 
+    let drafterReqId = '';
     function submitToHod() {
       const jenis = document.getElementById('inp-jenis').value;
       const noFile = document.getElementById('inp-nofile').value.trim().toUpperCase();
@@ -2470,7 +2488,11 @@
         dihantar_kepada: targetHod,
         ulasan_drafter: ulasan,
         items: itemsOnly,
-        rekod_bukti: bukti
+        rekod_bukti: bukti,
+        lampiran_drafter_url: drafterLamp.lampiran_url || '',
+        lampiran_drafter_baru: drafterLamp.lampiran_baru.map(f => ({ name: f.name, data: f.data })),
+        // ID tetap sehingga berjaya dihantar → tekan semula selepas timeout tak cipta rekod berganda
+        client_req_id: drafterReqId || (drafterReqId = 'DRF-' + Date.now() + '-' + Math.floor(Math.random() * 1e6))
       };
 
       // Fast path: save locally, show success at once, send to Google Sheets in the background.
@@ -2503,7 +2525,7 @@
           btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Hantar Checklist ke HOD';
           alert('Ralat Penghantaran: ' + err.message);
         },
-        30000
+        (payload.lampiran_drafter_baru.length ? 180000 : 30000)
       );
     }
 
@@ -2522,6 +2544,8 @@
       // Match the saved draft on screen too, so a second tap cannot resend the same sheet.
       document.getElementById('inp-nosheet').value = '';
       document.getElementById('inp-ulasan-drafter').value = '';
+      resetDrafterLampiran('');
+      drafterReqId = '';
       const sendBtn = document.getElementById('btn-submit-hod');
       sendBtn.disabled = true;
       setTimeout(() => { sendBtn.disabled = false; }, 1500);
@@ -2752,7 +2776,10 @@
       document.getElementById('hod-rev-ulasan').value = (savedHodDraft && savedHodDraft.ulasan !== undefined) ? savedHodDraft.ulasan : (rec.ulasan || '');
       activeHodRecord.lampiran_url = (savedHodDraft && typeof savedHodDraft.lampiran_url === 'string') ? savedHodDraft.lampiran_url : (rec.lampiranHod || '');
       activeHodRecord.lampiran_baru = [];
-      renderHodLampiran();
+      renderLampiran('hod');
+      const dLampEl = document.getElementById('hod-rev-drafter-lamp');
+      dLampEl.innerHTML = rec.lampiranDrafter ? '<i class="fa-solid fa-paperclip"></i> Lampiran dari Drafter: ' + renderLampiranLinks(rec.lampiranDrafter, 'Lampiran Drafter') : '';
+      dLampEl.classList.toggle('hidden', !rec.lampiranDrafter);
 
       renderHodReviewTable();
     }
@@ -2850,13 +2877,20 @@
       if (tr) setHodPasteTarget(Number(tr.dataset.idx));
     });
     document.addEventListener('paste', e => {
+      if (e.target.closest && e.target.closest('#drf-ulasan-field')) {
+        const dFiles = Array.from((e.clipboardData && e.clipboardData.files) || []);
+        if (!dFiles.length) return; // teks biasa
+        e.preventDefault();
+        addLampiran('drafter', dFiles);
+        return;
+      }
       const panel = document.getElementById('hod-review-panel');
       if (!activeHodRecord || !panel || panel.classList.contains('hidden')) return;
       if (e.target.closest && e.target.closest('#hod-ulasan-field')) {
         const anyFiles = Array.from((e.clipboardData && e.clipboardData.files) || []);
         if (!anyFiles.length) return; // teks biasa
         e.preventDefault();
-        addHodLampiran(anyFiles);
+        addLampiran('hod', anyFiles);
         return;
       }
       const files = Array.from((e.clipboardData && e.clipboardData.items) || [])
@@ -2906,12 +2940,20 @@
       if (/xlsx?|csv/i.test(ext)) return 'fa-file-excel';
       return 'fa-file';
     }
-    function getHodLampUrls() {
-      return String((activeHodRecord && activeHodRecord.lampiran_url) || '').split(/\s+/).filter(u => /^https?:\/\//i.test(u));
+    // Simpanan lampiran: 'hod' → activeHodRecord, 'drafter' → drafterLamp
+    const drafterLamp = { lampiran_url: '', lampiran_baru: [] };
+    const LAMP_UI = {
+      hod: { list: 'hod-lamp-list', count: 'hod-lamp-count', btn: 'hod-lamp-btn', zone: 'hod-ulasan-field', label: 'Ulasan HOD' },
+      drafter: { list: 'drf-lamp-list', count: 'drf-lamp-count', btn: 'drf-lamp-btn', zone: 'drf-ulasan-field', label: 'Nota Drafter' }
+    };
+    function lampStore(key) {
+      const st = key === 'hod' ? activeHodRecord : drafterLamp;
+      if (!st) return null;
+      if (!Array.isArray(st.lampiran_baru)) st.lampiran_baru = [];
+      return st;
     }
-    function getHodLampNew() {
-      if (!Array.isArray(activeHodRecord.lampiran_baru)) activeHodRecord.lampiran_baru = [];
-      return activeHodRecord.lampiran_baru;
+    function lampUrls(st) {
+      return String((st && st.lampiran_url) || '').split(/\s+/).filter(u => /^https?:\/\//i.test(u));
     }
 
     function readFileAsDataUrl(file) {
@@ -2923,13 +2965,14 @@
       });
     }
 
-    async function addHodLampiran(files) {
-      if (!activeHodRecord || !files.length) return;
-      const pending = getHodLampNew();
+    async function addLampiran(key, files) {
+      const st = lampStore(key);
+      if (!st || !files.length) return;
+      const pending = st.lampiran_baru;
       const errors = [];
       let added = 0;
       for (const f of files) {
-        if (getHodLampUrls().length + pending.length >= LAMP_MAX_FILES) { errors.push('Maksimum ' + LAMP_MAX_FILES + ' lampiran.'); break; }
+        if (lampUrls(st).length + pending.length >= LAMP_MAX_FILES) { errors.push('Maksimum ' + LAMP_MAX_FILES + ' lampiran.'); break; }
         let name = f.name || '';
         if (!name || !/\.[a-z0-9]+$/i.test(name)) {
           const extFromType = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'application/pdf': 'pdf' }[f.type];
@@ -2952,64 +2995,77 @@
           added++;
         } catch (e) { errors.push('"' + name + '": ' + e.message); }
       }
-      renderHodLampiran();
-      if (added) showToast(added + ' fail dilampirkan pada Ulasan HOD');
+      renderLampiran(key);
+      if (added) showToast(added + ' fail dilampirkan pada ' + LAMP_UI[key].label);
       if (errors.length) alert('Sebahagian fail tidak dilampirkan:\n- ' + errors.join('\n- '));
     }
 
-    function handleHodLampiranInput(event) {
+    function handleLampiranInput(key, event) {
       const files = Array.from(event.target.files || []);
       event.target.value = '';
-      addHodLampiran(files);
+      addLampiran(key, files);
     }
 
-    function removeHodLampiran(kind, i) {
+    function removeLampiran(key, kind, i) {
+      const st = lampStore(key);
+      if (!st) return;
       if (kind === 'url') {
-        const urls = getHodLampUrls();
+        const urls = lampUrls(st);
         urls.splice(i, 1);
-        activeHodRecord.lampiran_url = urls.join('\n');
-        saveHodDraftToLocal();
+        st.lampiran_url = urls.join('\n');
+        if (key === 'hod') saveHodDraftToLocal();
       } else {
-        getHodLampNew().splice(i, 1);
+        st.lampiran_baru.splice(i, 1);
       }
-      renderHodLampiran();
+      renderLampiran(key);
     }
 
-    function renderHodLampiran() {
-      const list = document.getElementById('hod-lamp-list');
-      if (!list || !activeHodRecord) return;
-      const urls = getHodLampUrls();
-      const baru = getHodLampNew();
+    function resetDrafterLampiran(urlStr) {
+      drafterLamp.lampiran_url = urlStr || '';
+      drafterLamp.lampiran_baru = [];
+      renderLampiran('drafter');
+    }
+
+    function renderLampiran(key) {
+      const ui = LAMP_UI[key];
+      const list = document.getElementById(ui.list);
+      const st = lampStore(key);
+      if (!list || !st) return;
+      const urls = lampUrls(st);
+      const baru = st.lampiran_baru;
       const total = urls.length + baru.length;
-      const x = (kind, i) => `<button type="button" onclick="removeHodLampiran('${kind}', ${i})" style="border:0;background:none;color:var(--bad);font-weight:800;padding:0 4px;cursor:pointer;" title="Buang">×</button>`;
+      const x = (kind, i) => `<button type="button" onclick="removeLampiran('${key}', '${kind}', ${i})" style="border:0;background:none;color:var(--bad);font-weight:800;padding:0 4px;cursor:pointer;" title="Buang">×</button>`;
       list.innerHTML =
         urls.map((u, i) => `<span class="lamp-chip"><i class="fa-solid fa-cloud"></i><a class="nm" href="${escHtml(u)}" target="_blank" rel="noopener">Lampiran ${i + 1} (Drive)</a>${x('url', i)}</span>`).join('') +
         baru.map((f, i) => `<span class="lamp-chip"><i class="fa-solid ${lampIcon(f.name)}"></i><span class="nm" title="${escHtml(f.name)}">${escHtml(f.name)}</span><span style="color:var(--muted);font-weight:600;">${fmtBytes(f.size)}</span>${x('new', i)}</span>`).join('');
-      document.getElementById('hod-lamp-count').textContent = total ? `${total}/${LAMP_MAX_FILES}` : '';
-      document.getElementById('hod-lamp-btn').style.display = total >= LAMP_MAX_FILES ? 'none' : '';
+      document.getElementById(ui.count).textContent = total ? `${total}/${LAMP_MAX_FILES}` : '';
+      document.getElementById(ui.btn).style.display = total >= LAMP_MAX_FILES ? 'none' : '';
     }
 
-    function renderLampiranLinks(urlStr) {
+    function renderLampiranLinks(urlStr, label) {
+      label = label || 'Lampiran HOD';
       const urls = String(urlStr || '').split(/\s+/).filter(u => /^https?:\/\//i.test(u));
       return urls.map((u, i) =>
-        `<a href="${escHtml(u)}" target="_blank" rel="noopener" class="chip info" style="text-decoration:none;margin:4px 4px 0 0;"><i class="fa-solid fa-paperclip"></i> Lampiran HOD${urls.length > 1 ? ' ' + (i + 1) : ''}</a>`
+        `<a href="${escHtml(u)}" target="_blank" rel="noopener" class="chip info" style="text-decoration:none;margin:4px 4px 0 0;"><i class="fa-solid fa-paperclip"></i> ${label}${urls.length > 1 ? ' ' + (i + 1) : ''}</a>`
       ).join('');
     }
 
-    // Seret & lepas fail ke kotak Ulasan HOD
-    (function initHodLampiranDrop() {
+    // Seret & lepas fail ke kotak Ulasan HOD / Nota Drafter
+    (function initLampiranDrop() {
       const bind = () => {
-        const zone = document.getElementById('hod-ulasan-field');
-        if (!zone) return;
-        ['dragenter', 'dragover'].forEach(t => zone.addEventListener(t, e => {
-          if (!e.dataTransfer || Array.from(e.dataTransfer.types || []).indexOf('Files') === -1) return;
-          e.preventDefault(); zone.classList.add('drag-on');
-        }));
-        ['dragleave', 'drop'].forEach(t => zone.addEventListener(t, () => zone.classList.remove('drag-on')));
-        zone.addEventListener('drop', e => {
-          if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
-          e.preventDefault();
-          addHodLampiran(Array.from(e.dataTransfer.files));
+        Object.keys(LAMP_UI).forEach(key => {
+          const zone = document.getElementById(LAMP_UI[key].zone);
+          if (!zone) return;
+          ['dragenter', 'dragover'].forEach(t => zone.addEventListener(t, e => {
+            if (!e.dataTransfer || Array.from(e.dataTransfer.types || []).indexOf('Files') === -1) return;
+            e.preventDefault(); zone.classList.add('drag-on');
+          }));
+          ['dragleave', 'drop'].forEach(t => zone.addEventListener(t, () => zone.classList.remove('drag-on')));
+          zone.addEventListener('drop', e => {
+            if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+            e.preventDefault();
+            addLampiran(key, Array.from(e.dataTransfer.files));
+          });
         });
       };
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
