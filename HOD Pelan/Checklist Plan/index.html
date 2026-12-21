@@ -1637,7 +1637,10 @@
     // Returns the queued item, or null if it could not be stored (e.g. storage full because of photos).
     function enqueueOfflineSubmission(fnName, payload, label, meta) {
       const q = getOfflineQueue();
-      const item = Object.assign({ id: 'OFF-' + Date.now() + '-' + Math.floor(Math.random() * 1e4), fn: fnName, payload: payload, label: label, createdAt: new Date().toISOString() }, meta || {});
+      const id = 'OFF-' + Date.now() + '-' + Math.floor(Math.random() * 1e4);
+      // ID yang sama dihantar setiap kali cuba semula → pelayan tak cipta rekod berganda
+      payload = Object.assign({}, payload, { client_req_id: id });
+      const item = Object.assign({ id: id, fn: fnName, payload: payload, label: label, createdAt: new Date().toISOString() }, meta || {});
       q.push(item);
       if (!saveOfflineQueue(q)) return null;
       updateOnlineSyncIndicator();
@@ -1653,7 +1656,7 @@
     }
 
     function isNetworkError(err) {
-      return !navigator.onLine || /fetch|network|tidak membalas|HTTP 5\d\d|HTTP 429/i.test(String((err && err.message) || err || ''));
+      return !navigator.onLine || /fetch|network|tidak membalas|sibuk|HTTP 5\d\d|HTTP 429/i.test(String((err && err.message) || err || ''));
     }
 
     function getPendingHodReviewIds() {
