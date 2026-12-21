@@ -623,6 +623,8 @@
                 <option value="STATIK">STATIK (GNSS)</option>
                 <option value="SEK4">SEK4 (Pengambilan Seksyen 4)</option>
                 <option value="SEK8">SEK8 (Pengambilan Seksyen 8)</option>
+                <option value="AKUI">AKUI (Pelan Akui)</option>
+                <option value="FOLDER">FOLDER (Susunan Folder &amp; Fail PC)</option>
               </select>
             </div>
             <div class="field">
@@ -743,6 +745,8 @@
                   <option value="STATIK">STATIK</option>
                   <option value="SEK4">SEK4</option>
                   <option value="SEK8">SEK8</option>
+                  <option value="AKUI">AKUI</option>
+                  <option value="FOLDER">FOLDER</option>
                 </select>
               </div>
               <div class="field">
@@ -1205,7 +1209,7 @@
 
     let STAFF_NAMES = JSON.parse(localStorage.getItem(LS_KEYS.STAFF_CACHE) || 'null') ||
       ['NABILA', 'NAIM', 'ARINA', 'HANA', 'ALIF', 'AIN', 'SYAZANA', 'KAKLAH', 'ABG MIZI'];
-    const JENIS_ORDER = ['TOPO', 'UMAP', 'PRECOMP', 'TITLE', 'GPS', 'STATIK', 'SEK4', 'SEK8'];
+    const JENIS_ORDER = ['TOPO', 'UMAP', 'PRECOMP', 'TITLE', 'GPS', 'STATIK', 'SEK4', 'SEK8', 'AKUI', 'FOLDER'];
     let currentUserSession = null;
     let deferredInstallPrompt = null;
     let currentView = 'drafter';
