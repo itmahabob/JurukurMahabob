@@ -1869,6 +1869,19 @@
         .form-input.is-invalid { border-color: #dc2626; background: #fef2f2; }
         .form-input.is-invalid:focus { box-shadow: 0 0 0 3px rgba(220, 38, 38, .18); }
         select.form-input:disabled { background: #f8fafc; color: #94a3b8; }
+
+        /* Berbilang gambar: grid pratonton & navigasi galeri */
+        .img-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: .5rem; }
+        .img-tile { position: relative; aspect-ratio: 1 / 1; border-radius: .5rem; overflow: hidden; border: 1px solid #e2e8f0; background: #fff; }
+        .img-tile img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: zoom-in; }
+        .img-tile .img-x { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 9999px; background: rgba(10, 37, 64, .8); color: #fff; font-size: 11px; display: flex; align-items: center; justify-content: center; }
+        .img-tile .img-x:hover { background: #dc2626; }
+        .img-tile .img-no { position: absolute; left: 3px; bottom: 3px; font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 4px; background: rgba(10, 37, 64, .75); color: #FACC15; }
+        .img-tile.busy { display: flex; align-items: center; justify-content: center; color: #2563eb; background: #f1f5f9; font-size: 16px; }
+        .gal-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 9999px; background: rgba(10, 37, 64, .75); color: #fff; display: flex; align-items: center; justify-content: center; z-index: 5; }
+        .gal-nav:hover { background: #0A2540; }
+        .gal-prev { left: 10px; }
+        .gal-next { right: 10px; }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans antialiased selection:bg-jm-gold selection:text-jm-navy">
@@ -1883,7 +1896,7 @@
                 <div>
                     <h1 class="text-sm sm:text-base font-extrabold text-white flex items-center gap-2">
                         Laporan Harian Kerja Lapangan
-                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-jm-gold">FIELD v3.5</span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-jm-gold">FIELD v3.6</span>
                     </h1>
                     <p class="text-xs text-blue-200">Borang laporan harian &amp; pantau kemajuan kerja ukur tapak</p>
                 </div>
@@ -2131,17 +2144,16 @@
                             <div class="p-4 rounded-xl bg-jm-light border border-blue-100 space-y-3">
                                 <div class="flex items-center justify-between">
                                     <label for="imageFileInput" class="text-xs font-semibold text-jm-navy flex items-center gap-1.5">
-                                        <i class="fa-solid fa-image text-jm-blue"></i> Gambar
+                                        <i class="fa-solid fa-images text-jm-blue"></i> Gambar <span id="imageCountLabel" class="font-normal text-slate-400">(boleh pilih beberapa)</span>
                                     </label>
-                                    <button type="button" id="removeImgBtn" onclick="clearAttachedImage()" class="hidden text-[11px] font-semibold text-red-600 hover:underline">Buang Gambar</button>
+                                    <button type="button" id="removeImgBtn" onclick="clearAttachedImage()" class="hidden text-[11px] font-semibold text-red-600 hover:underline">Buang Semua</button>
                                 </div>
-                                <input type="file" id="imageFileInput" accept="image/*,.jpg,.jpeg,.png,.webp,.heic,.heif" onchange="handleImageUpload(event)" class="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-jm-navy file:text-white hover:file:bg-jm-blue cursor-pointer" />
-                                <input type="text" id="imageUrlInput" placeholder="Atau tampal URL gambar (https://...)" oninput="handleImageUrl(event)" class="w-full rounded-lg bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-jm-blue focus:border-jm-blue text-xs text-slate-700 px-3 py-2 transition-all" />
-                                <div id="imagePreviewContainer" class="hidden">
-                                    <div class="rounded-lg overflow-hidden border border-slate-200 bg-white max-h-44 flex items-center justify-center">
-                                        <img id="imagePreview" alt="Pratonton Lampiran" class="max-h-44 w-auto object-contain" />
-                                    </div>
+                                <input type="file" id="imageFileInput" multiple accept="image/*,.jpg,.jpeg,.png,.webp,.heic,.heif" onchange="handleImageUpload(event)" class="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-jm-navy file:text-white hover:file:bg-jm-blue cursor-pointer" />
+                                <div class="flex gap-2">
+                                    <input type="text" id="imageUrlInput" placeholder="Atau tampal URL gambar (https://...)" onkeydown="if(event.key==='Enter'){event.preventDefault();addImageUrl();}" class="flex-1 min-w-0 rounded-lg bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-jm-blue focus:border-jm-blue text-xs text-slate-700 px-3 py-2 transition-all" />
+                                    <button type="button" onclick="addImageUrl()" class="px-3 py-2 rounded-lg bg-white hover:bg-blue-50 text-jm-navy border border-slate-300 text-xs font-semibold transition-colors">Tambah</button>
                                 </div>
+                                <div id="imagePreviewContainer" class="img-grid hidden"></div>
                                 <p id="imageStatus" class="text-[11px] text-slate-500"><i class="fa-brands fa-google-drive text-jm-blue mr-1"></i>Disimpan dalam Google Drive.</p>
                             </div>
                             <div>
@@ -2369,7 +2381,9 @@
                     </button>
                 </div>
             </div>
-            <div class="flex justify-center bg-slate-100 p-3 max-h-[75vh] overflow-auto">
+            <div class="relative flex justify-center bg-slate-100 p-3 max-h-[75vh] overflow-auto">
+                <button type="button" id="galPrev" onclick="galleryStep(-1)" class="gal-nav gal-prev hidden" aria-label="Gambar sebelum"><i class="fa-solid fa-chevron-left"></i></button>
+                <button type="button" id="galNext" onclick="galleryStep(1)" class="gal-nav gal-next hidden" aria-label="Gambar seterusnya"><i class="fa-solid fa-chevron-right"></i></button>
                 <img id="modalImage" alt="Lampiran Penuh" class="max-h-[70vh] w-auto object-contain rounded-lg" />
                 <div id="modalImageError" class="hidden py-12 text-center text-slate-500 text-sm">
                     <i class="fa-solid fa-image text-3xl text-slate-300 mb-2"></i>
@@ -2411,15 +2425,16 @@
                 <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
                     <div class="flex items-center justify-between">
                         <span class="text-xs font-semibold text-jm-navy flex items-center gap-1.5">
-                            <i class="fa-solid fa-image text-jm-blue"></i> Gambar Tapak
+                            <i class="fa-solid fa-images text-jm-blue"></i> Gambar Tapak <span id="editImageCountLabel" class="font-normal text-slate-400"></span>
                         </span>
-                        <button type="button" id="editRemoveImgBtn" onclick="removeEditImage()" class="hidden text-[11px] font-semibold text-red-600 hover:underline">Buang Gambar</button>
+                        <button type="button" id="editRemoveImgBtn" onclick="removeAllEditImages()" class="hidden text-[11px] font-semibold text-red-600 hover:underline">Buang Semua</button>
                     </div>
-                    <div id="editImagePreviewWrap" class="hidden rounded-lg overflow-hidden border border-slate-200 bg-white max-h-40 flex items-center justify-center">
-                        <img id="editImagePreview" alt="Gambar laporan" class="max-h-40 w-auto object-contain" />
+                    <div id="editImagePreviewWrap" class="img-grid hidden"></div>
+                    <input type="file" id="editImageFile" multiple accept="image/*,.jpg,.jpeg,.png,.webp,.heic,.heif" onchange="handleEditImageUpload(event)" class="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-jm-navy file:text-white hover:file:bg-jm-blue cursor-pointer" />
+                    <div class="flex gap-2">
+                        <input type="text" id="editImageUrl" placeholder="Atau tampal URL gambar (https://...)" onkeydown="if(event.key==='Enter'){event.preventDefault();addEditImageUrl();}" class="flex-1 min-w-0 rounded-lg bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-jm-blue focus:border-jm-blue text-xs text-slate-700 px-3 py-2 transition-all" />
+                        <button type="button" onclick="addEditImageUrl()" class="px-3 py-2 rounded-lg bg-white hover:bg-blue-50 text-jm-navy border border-slate-300 text-xs font-semibold transition-colors">Tambah</button>
                     </div>
-                    <input type="file" id="editImageFile" accept="image/*,.jpg,.jpeg,.png,.webp,.heic,.heif" onchange="handleEditImageUpload(event)" class="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-jm-navy file:text-white hover:file:bg-jm-blue cursor-pointer" />
-                    <input type="text" id="editImageUrl" placeholder="Atau tampal URL gambar baharu (https://...)" oninput="handleEditImageUrl(event)" class="w-full rounded-lg bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-jm-blue focus:border-jm-blue text-xs text-slate-700 px-3 py-2 transition-all" />
                 </div>
             </form>
 
@@ -2445,7 +2460,7 @@
                         <i class="fa-solid fa-file-code"></i>
                     </div>
                     <div>
-                        <h3 class="text-sm font-bold text-white">Full Code Google Apps Script v3.5 (Auto-Tab, Edit &amp; Google Drive)</h3>
+                        <h3 class="text-sm font-bold text-white">Full Code Google Apps Script v3.6 (Auto-Tab, Edit &amp; Google Drive)</h3>
                         <p class="text-[11px] text-blue-200">Guna Active Spreadsheet • Tetapkan MACRO_URL dalam index.html sebelum push ke GitHub</p>
                     </div>
                 </div>
@@ -2487,6 +2502,8 @@
  * v2.8: Gambar disimpan sebagai fail dalam Google Drive. Sheet hanya simpan link.
  *       Jalankan migrateImagesToDrive() sekali untuk pindah gambar lama (Base64) ke Drive.
  * v2.9: Lajur 'Edit Token' supaya dashboard boleh sahkan simpanan SENDIRI yang masuk.
+ * v3.6: Berbilang gambar setiap laporan. Sel Gambar simpan satu link Drive setiap baris.
+ *       Payload: images = [Base64 / URL, ...] (payload.image lama masih diterima).
  * v3.5: Lajur 'Teks Asal' tidak digunakan lagi (tidak ditulis / dibaca). Data lama dalam
  *       lajur tu tidak dipadam; boleh dipadam sendiri jika tak perlu.
  * v3.4: Tab laporan dikesan automatik: jika tab 'Laporan_Lapangan' tiada (contoh data disalin
@@ -2514,6 +2531,9 @@ const DRIVE_FOLDER_NAME = 'Gambar_Laporan_Lapangan';
 
 // true = fail dikongsi "Anyone with the link (Viewer)" supaya gambar boleh dipapar di dashboard
 const SHARE_IMAGES_PUBLIC = true;
+
+// Had bilangan gambar setiap laporan (dashboard hadkan 6)
+const MAX_IMAGES = 10;
 
 // Untuk pindah database sahaja: ID atau URL (docs.google.com/spreadsheets/d/&lt;ID&gt;/edit) Sheet LAMA.
 // Jalankan importFromSpreadsheet() dari Sheet BARU. Biarkan kosong jika tidak pindah.
@@ -2550,7 +2570,7 @@ const COLUMNS = [
   { key: 'editToken',       header: 'Edit Token' }
 ];
 const HEADERS = COLUMNS.map(c =&gt; c.header);
-const SERVER_VERSION = '3.5';
+const SERVER_VERSION = '3.6';
 const LOG_HEADERS = ['Masa Edit', 'ID', 'Versi Lama', 'Data Lama (JSON)'];
 
 // Medan teks laporan yang ditulis dari payload dashboard
@@ -2704,7 +2724,8 @@ function saveImageToDrive(dataUrl, info) {
     safeFileName(info.tarikh),
     safeFileName(info.noFile),
     safeFileName(info.nama),
-    String(info.id || '').slice(0, 8)
+    String(info.id || '').slice(0, 8),
+    info.imgNo ? 'g' + info.imgNo : ''
   ].filter(Boolean).join('_') + '.' + ext;
 
   const blob = Utilities.newBlob(bytes, mime, name);
@@ -2752,6 +2773,28 @@ function prepareImage(value, info) {
 }
 
 /**
+ * v3.6: Sediakan SEMUA gambar laporan. payload.images = [Base64 / URL https, ...]
+ * (fallback payload.image untuk dashboard lama). Sel Gambar = satu link setiap baris.
+ * Jika satu gambar gagal, fail Drive yang baru dibina dibuang ke Trash.
+ */
+function prepareImages(payload) {
+  const list = Array.isArray(payload.images) ? payload.images : (payload.image ? [payload.image] : []);
+  const cells = [], newFileIds = [];
+  try {
+    list.slice(0, MAX_IMAGES).forEach(function (v, i) {
+      const info = Object.assign({}, payload, { imgNo: list.length &gt; 1 ? i + 1 : 0 });
+      const r = prepareImage(v, info);
+      if (r.cell &amp;&amp; cells.indexOf(r.cell) === -1) cells.push(r.cell);
+      if (r.newFileId) newFileIds.push(r.newFileId);
+    });
+  } catch (err) {
+    newFileIds.forEach(trashDriveFile);
+    throw err;
+  }
+  return { cell: cells.join('\n'), newFileIds: newFileIds };
+}
+
+/**
  * Untuk dashboard: link Drive ditukar kepada URL thumbnail yang boleh dipapar dalam &lt;img&gt;.
  */
 function imageUrlsForClient(cell) {
@@ -2766,6 +2809,23 @@ function imageUrlsForClient(cell) {
     };
   }
   return { image: v, imageThumb: v, imageLink: /^https:\/\//i.test(v) ? v : '' };
+}
+
+/**
+ * v3.6: Sel Gambar boleh ada beberapa link (satu setiap baris).
+ * image/imageThumb/imageLink = gambar pertama (dashboard lama); images/imageThumbs/imageLinks = semua.
+ */
+function imagesForClient(cell) {
+  const list = String(cell || '').split(/\s+/).filter(function (x) { return x; }).map(imageUrlsForClient);
+  const first = list[0] || { image: '', imageThumb: '', imageLink: '' };
+  return {
+    image: first.image,
+    imageThumb: first.imageThumb,
+    imageLink: first.imageLink,
+    images: list.map(function (x) { return x.image; }),
+    imageThumbs: list.map(function (x) { return x.imageThumb; }),
+    imageLinks: list.map(function (x) { return x.imageLink; })
+  };
 }
 
 // ============================================================================
@@ -2944,11 +3004,11 @@ function doPost(e) {
   const isUpdate = payload.action === 'update';
   if (!isUpdate) payload.id = String(payload.id || '').trim() || Utilities.getUuid();
 
-  let image = { cell: '', newFileId: '' };
+  let image = { cell: '', newFileIds: [] };
   const needImage = isUpdate ? !!payload.imageChanged : true;
   if (needImage) {
     try {
-      image = prepareImage(payload.image, payload);
+      image = prepareImages(payload);
     } catch (err) {
       return jsonOutput({ status: 'error', message: 'Gagal simpan gambar ke Drive: ' + err });
     }
@@ -2956,7 +3016,7 @@ function doPost(e) {
 
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) {
-    trashDriveFile(image.newFileId);
+    image.newFileIds.forEach(trashDriveFile);
     return jsonOutput({ status: 'error', message: 'Server sibuk, cuba lagi sebentar.' });
   }
 
@@ -2966,11 +3026,11 @@ function doPost(e) {
       ? updateReport(sheet, payload, image.cell)
       : createReport(sheet, payload, image.cell);
 
-    if (result.duplicate) trashDriveFile(image.newFileId);
+    if (result.duplicate) image.newFileIds.forEach(trashDriveFile);
     return jsonOutput(result);
 
   } catch (error) {
-    trashDriveFile(image.newFileId);
+    image.newFileIds.forEach(trashDriveFile);
     return jsonOutput({ status: 'error', message: error.toString() });
   } finally {
     lock.releaseLock();
@@ -2998,12 +3058,15 @@ function doGet(e) {
 
     const data = rows.slice(1).reverse().map(r =&gt; {
       const get = key =&gt; (map[key] ? r[map[key] - 1] : '') || '';
-      const img = imageUrlsForClient(get('gambar'));
+      const img = imagesForClient(get('gambar'));
       const rec = {
         timestamp: get('timestamp'),
         image: img.image,
         imageThumb: img.imageThumb,
         imageLink: img.imageLink,
+        images: img.images,
+        imageThumbs: img.imageThumbs,
+        imageLinks: img.imageLinks,
         id: get('id'),
         versi: Number(get('versi')) || 1,
         updatedAt: get('kemaskini'),
@@ -3337,7 +3400,7 @@ function checkSetup() {
         // ============================================================================
         // Versi Code.gs yang dashboard ni perlukan. Jika web app pulangkan versi lain,
         // dashboard beri amaran (biasanya: kod dah ditampal tapi belum Deploy > New version).
-        const EXPECTED_SERVER_VERSION = '3.5';
+        const EXPECTED_SERVER_VERSION = '3.6';
         const MACRO_URL = "https://script.google.com/macros/s/AKfycbzu234tM0u-2HvyWmrFoNQsjv7clAORvnP5ssRD4Zbw6MRghG66PozhVI9pyV4_QQjL/exec";
 
         // URL CSV Fallback (bacaan sandaran)
@@ -3352,11 +3415,13 @@ function checkSetup() {
 
         let reportsData = [];
         let renderedData = [];
-        let attachedImageData = "";
+        // Berbilang gambar: maksimum setiap laporan (Apps Script v3.6 terima sehingga 10)
+        const MAX_IMAGES = 6;
+        let attachedImages = [];   // [{ uid, data }] data = dataURL termampat atau URL https
 
         // State untuk Edit Laporan
         let editingId = null;
-        let editImageData = "";
+        let editImages = [];       // [{ preview, value }] value = yang dihantar ke Apps Script
         let editImageChanged = false;
 
         // Medan yang boleh diedit dalam modal (susunan ikut Borang Laporan Harian)
@@ -3378,12 +3443,23 @@ function checkSetup() {
 
         // Senarai No File & Kawasan (sheet master, published CSV)
         const MASTER_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTiPquW-mu4szQ_bobiFeASM9MFhtx55roSl8QcZj2H7JrKO1s-GBeTID_7zvjokCkIVYjQaMMM92Aq/pub?gid=0&single=true&output=csv";
-        const MASTER_CACHE_KEY = 'drafter_master_files_v5';
+        const MASTER_CACHE_KEY = 'drafter_master_files_v6';
         const NAMA_PREF_KEY = 'drafter_last_nama';
         let masterRows = [];      // [{ noFile, kawasan, tugas, kuantiti, unit, status }]
 
         // Pilihan Unit dalam dropdown tugas
-        const UNITS = ['m', 'km', 'meter persegi', 'ekar', 'stesen', 'point'];
+        const UNITS = ['m', 'km', 'm²', 'ekar', 'stesen', 'point'];
+        // Ejaan lain untuk unit yang sama (sheet master / laporan lama) -> unit dalam UNITS
+        const UNIT_ALIASES = { 'm²': ['meter persegi', 'meterpersegi', 'm persegi', 'm2', 'm^2', 'sqm', 'sq m', 'meter2', 'mpersegi'] };
+        function canonUnit(u) {
+            const s = String(u || '').trim();
+            const k = s.replace(/\s+/g, '').toLowerCase();
+            if (!k) return '';
+            for (const [unit, alts] of Object.entries(UNIT_ALIASES)) {
+                if (unit.toLowerCase() === k || alts.some(a => a.replace(/\s+/g, '') === k)) return unit;
+            }
+            return UNITS.find(x => x.replace(/\s+/g, '').toLowerCase() === k) || s;
+        }
         const TASK_OTHER = '__lain__';
         let masterLoading = false;
 
@@ -3463,12 +3539,15 @@ function checkSetup() {
             if (!btn) return;
             const item = renderedData[Number(btn.dataset.imgIdx)];
             if (!item) return;
-            const src = safeImageSrc(item.image);
-            if (src) openImageModal(src, item.noFile || 'Lampiran', item.imageLink);
+            openImageGallery(recordImages(item), 0, item.noFile || 'Lampiran');
         });
 
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') { closeImageModal(); closeAppsScriptModal(); closeEditModal(); }
+            if (!document.getElementById('imageModal').classList.contains('hidden')) {
+                if (e.key === 'ArrowLeft') galleryStep(-1);
+                if (e.key === 'ArrowRight') galleryStep(1);
+            }
         });
 
         function openAppsScriptModal() {
@@ -3536,15 +3615,39 @@ function checkSetup() {
 
         const sameText = (a, b) => String(a || '').trim().toUpperCase() === String(b || '').trim().toUpperCase();
 
-        // Header sheet master: No File | Lokasi Site | Tugasan | Kuantiti | Unit (tak kira huruf besar/kecil)
-        // Hanya 5 header ini dibaca; lajur lain dalam sheet diabaikan. 'Lokasi Site' -> dropdown Kawasan.
-        const MASTER_HEADERS = { noFile: 'no file', kawasan: 'lokasi site', tugas: 'tugasan', kuantiti: 'kuantiti', unit: 'unit' };
+        // Header sheet master (tak kira huruf besar/kecil & tanda baca). Nama pertama = nama utama,
+        // selebihnya alias supaya sheet yang guna "Kawasan"/"Tugas"/"Target" pun dibaca.
+        // Lajur lain dalam sheet diabaikan. 'Lokasi Site' / 'Kawasan' -> dropdown Kawasan.
+        const MASTER_HEADERS = {
+            noFile:   ['no file', 'no fail', 'nombor file', 'file no'],
+            kawasan:  ['lokasi site', 'kawasan', 'lokasi', 'site', 'tapak'],
+            tugas:    ['tugasan', 'tugas', 'tugasan output', 'skop kerja', 'skop'],
+            kuantiti: ['kuantiti', 'kuantiti kerja', 'kuantiti skop', 'target', 'sasaran', 'qty', 'quantity'],
+            unit:     ['unit'],
+            status:   ['status tugas', 'tugas siap', 'status']
+        };
+
+        // Kuantiti dari sheet / borang -> nombor. Sokong "1,200", "1 200", "12,5", "120 m", "±9746".
+        function parseQty(v) {
+            let s = String(v ?? '').trim().replace(/\s+/g, '');
+            if (!s || s === '-') return NaN;
+            if (/^-?\d{1,3}(,\d{3})+(\.\d+)?/.test(s)) s = s.replace(/,/g, '');   // pemisah ribu
+            else s = s.replace(',', '.');                                        // koma perpuluhan
+            const m = s.match(/-?\d+(\.\d+)?/);
+            return m ? parseFloat(m[0]) : NaN;
+        }
 
         function parseMasterRows(rows) {
             if (!Array.isArray(rows) || rows.length === 0) return [];
             const header = rows[0].map(normHeader);
             const col = {};
-            Object.entries(MASTER_HEADERS).forEach(([k, h]) => { col[k] = header.indexOf(h); });
+            Object.entries(MASTER_HEADERS).forEach(([k, names]) => {
+                col[k] = -1;
+                for (const h of names) { const i = header.indexOf(h); if (i !== -1) { col[k] = i; break; } }
+            });
+            if (col.tugas === -1 || col.kuantiti === -1) {
+                console.warn('Sheet master: header Tugasan/Kuantiti tak dijumpai. Header dijumpai:', rows[0]);
+            }
             if (col.noFile === -1) {
                 console.warn('Sheet master tiada header "No File". Header dijumpai:', rows[0]);
                 return [];
@@ -3718,10 +3821,10 @@ function checkSetup() {
             return masterTasksForSelection().find(r => sameText(r.tugas, tugas)) || null;
         }
 
-        const sameUnit = (a, b) => String(a || '').replace(/\s+/g, '').toLowerCase() === String(b || '').replace(/\s+/g, '').toLowerCase();
+        const sameUnit = (a, b) => canonUnit(a).toLowerCase() === canonUnit(b).toLowerCase();
         const fmtNum = n => String(Number(Number(n).toFixed(2)));
-        // Unit dari sheet master dipapar ikut nama dalam dropdown Unit ("meterpersegi" -> "meter persegi")
-        const displayUnit = u => UNITS.find(x => sameUnit(x, u)) || String(u || '');
+        // Unit dari sheet master / laporan lama dipapar ikut dropdown Unit ("meter persegi" -> "m²")
+        const displayUnit = u => canonUnit(u);
 
         // Lajur Status dalam sheet master: "Siap", "Selesai", "Done" = siap; "Belum siap", "Tak siap" = belum
         function isStatusSiap(status) {
@@ -3740,11 +3843,11 @@ function checkSetup() {
                 reportTasks(r).forEach(t => {
                     if (!sameText(t.tugas, m.tugas)) return;
                     reports++;
-                    const q = parseFloat(String(t.kuantiti || '').replace(',', '.'));
+                    const q = parseQty(t.kuantiti);
                     if (Number.isFinite(q) && (!t.unit || !m.unit || sameUnit(t.unit, m.unit))) done += q;
                 });
             });
-            const skop = parseFloat(String(m.kuantiti || '').replace(',', '.'));
+            const skop = parseQty(m.kuantiti);
             const hasSkop = Number.isFinite(skop) && skop > 0;
             const statusSiap = isStatusSiap(m.status);
             return {
@@ -3770,9 +3873,15 @@ function checkSetup() {
             return { open, done };
         }
 
+        // Label dropdown sentiasa tunjuk kuantiti perlu dibuat (skop) jika ada dalam sheet master
         function taskOptionLabel(m, pr) {
+            const u = displayUnit(m.unit);
+            if (pr.skop !== null) {
+                return (pr.reports === 0
+                    ? `${m.tugas} — perlu buat ${fmtNum(pr.skop)} ${u} (belum mula)`
+                    : `${m.tugas} — baki ${fmtNum(pr.baki)}/${fmtNum(pr.skop)} ${u}`).replace(/\s+/g, ' ').trim();
+            }
             if (pr.reports === 0) return `${m.tugas} — belum mula`;
-            if (pr.skop !== null) return `${m.tugas} — baki ${fmtNum(pr.baki)}/${fmtNum(pr.skop)} ${displayUnit(m.unit)}`.trim();
             return `${m.tugas} — dah lapor ${pr.reports} kali`;
         }
 
@@ -3875,15 +3984,19 @@ function checkSetup() {
 
             const info = isOther ? null : masterTaskInfo(p.tugas.value);
             // Unit ikut tugas: isi jika kosong, atau ganti bila pengguna tukar tugas (elak unit tugas lama tertinggal)
-            if (info && info.unit && (!p.unit.value || fromUser)) setSelectValue(p.unit, info.unit);
+            if (info && info.unit && (!p.unit.value || fromUser)) setSelectValue(p.unit, canonUnit(info.unit));
             const pr = info ? taskProgress(info) : null;
+            p.kuantiti.placeholder = 'Kuantiti (pilihan)';
+            p.skop.className = 'task-skop text-[11px] mt-1';
             if (pr && pr.skop !== null) {
                 const u = displayUnit(info.unit);
-                p.skop.textContent = `Skop ${fmtNum(pr.skop)} ${u} • Dah buat ${fmtNum(pr.done)} • Baki ${fmtNum(pr.baki)} ${u}`.replace(/\s+/g, ' ').trim();
-                p.skop.classList.remove('hidden');
-            } else if (pr && pr.reports) {
-                p.skop.textContent = `Dah dilapor ${pr.reports} kali (tiada skop dalam sheet master)`;
-                p.skop.classList.remove('hidden');
+                p.skop.innerHTML =
+                    `<span class="inline-flex font-semibold text-jm-navy bg-yellow-50 border border-yellow-200 rounded px-1.5 py-0.5">Perlu buat: ${escapeHtml(fmtNum(pr.skop))} ${escapeHtml(u)}</span> ` +
+                    `<span class="text-slate-500">Dah buat ${escapeHtml(fmtNum(pr.done))} • Baki <b class="text-jm-royal">${escapeHtml(fmtNum(pr.baki))} ${escapeHtml(u)}</b></span>`;
+                p.kuantiti.placeholder = `Baki ${fmtNum(pr.baki)}`;
+            } else if (info) {
+                p.skop.innerHTML = `<span class="text-amber-700">Tiada kuantiti untuk tugas ini dalam sheet Status Site</span>` +
+                    (pr && pr.reports ? `<span class="text-slate-500"> • dah dilapor ${pr.reports} kali</span>` : '');
             } else {
                 p.skop.classList.add('hidden');
             }
@@ -3929,9 +4042,9 @@ function checkSetup() {
                 } else {
                     setSelectValue(p.tugas, task.tugas);
                 }
-                const q = parseFloat(String(task.kuantiti || '').replace(',', '.'));
+                const q = parseQty(task.kuantiti);
                 p.kuantiti.value = Number.isFinite(q) ? String(q) : '';
-                setSelectValue(p.unit, task.unit);
+                setSelectValue(p.unit, canonUnit(task.unit));
                 onTaskChange(li, false);
             }
             updateTaskRemoveButtons();
@@ -4077,7 +4190,7 @@ function checkSetup() {
         function formHasContent() {
             return ['f_noFile', 'f_isu', 'f_perancangan', 'f_waktuMula', 'f_waktuTamat'].some(id => getField(id))
                 || taskRows().some(r => { const v = rowValue(r); return v.tugas || v.kuantiti; })
-                || !!attachedImageData;
+                || attachedImages.length > 0;
         }
 
         // Isi borang dari rekod. today=true: TARIKH jadi hari ini (untuk contoh laporan)
@@ -4259,13 +4372,17 @@ function checkSetup() {
             });
         }
 
-        async function draftImageSet(value) {
+        // Simpan senarai gambar draf (array). 'image' = kunci lama (satu gambar), dibuang.
+        async function draftImageSet(list) {
+            const arr = (Array.isArray(list) ? list : [list]).filter(Boolean);
             try {
                 const db = await draftDb();
                 await new Promise((resolve, reject) => {
                     const tx = db.transaction('kv', 'readwrite');
-                    if (value) tx.objectStore('kv').put(value, 'image');
-                    else tx.objectStore('kv').delete('image');
+                    const store = tx.objectStore('kv');
+                    if (arr.length) store.put(arr, 'images');
+                    else store.delete('images');
+                    store.delete('image');
                     tx.oncomplete = resolve;
                     tx.onerror = () => reject(tx.error);
                 });
@@ -4280,15 +4397,18 @@ function checkSetup() {
         async function draftImageGet() {
             try {
                 const db = await draftDb();
-                const value = await new Promise((resolve, reject) => {
-                    const req = db.transaction('kv', 'readonly').objectStore('kv').get('image');
-                    req.onsuccess = () => resolve(req.result || '');
+                const store = db.transaction('kv', 'readonly').objectStore('kv');
+                const get = key => new Promise((resolve, reject) => {
+                    const req = store.get(key);
+                    req.onsuccess = () => resolve(req.result);
                     req.onerror = () => reject(req.error);
                 });
+                const [list, legacy] = await Promise.all([get('images'), get('image')]);
                 db.close();
-                return value;
+                if (Array.isArray(list) && list.length) return list.filter(Boolean);
+                return legacy ? [legacy] : [];
             } catch (e) {
-                return '';
+                return [];
             }
         }
 
@@ -4298,14 +4418,12 @@ function checkSetup() {
             if (draftRestoring) return;
             try {
                 if (!formHasContent()) { localStorage.removeItem(DRAFT_KEY); return; }
-                const imageUrl = getField('imageUrlInput');
                 const draft = {
                     at: Date.now(),
                     fields: Object.fromEntries(DRAFT_FIELDS.map(id => [id, getField(id)])),
                     tasks: taskRows().map(r => ({ ...rowValue(r), auto: r.dataset.auto === '1' }))
                         .filter(t => t.tugas || t.kuantiti || t.unit),
-                    imageUrl,
-                    hasImage: !!attachedImageData && !imageUrl
+                    imageCount: attachedImages.length
                 };
                 localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
             } catch (e) {
@@ -4361,18 +4479,20 @@ function checkSetup() {
                 updateHoursHint();
                 updateDelayHint();
 
-                if (d.imageUrl) {
-                    const el = document.getElementById('imageUrlInput');
-                    el.value = d.imageUrl;
-                    handleImageUrl({ target: el });
-                } else if (d.hasImage) {
-                    const img = await draftImageGet();
-                    if (img && !attachedImageData && !imageJob) {
-                        attachedImageData = img;
-                        updateImagePreview(img);
-                        setImageStatus('ok', `Gambar dipulihkan (${kbOf(img)} KB)`);
-                    } else if (!img) {
-                        imageNote = ' Gambar tak dapat dipulihkan, sila lampir semula.';
+                // d.imageUrl / d.hasImage = format draf lama (satu gambar)
+                const expected = d.imageCount || (d.hasImage || d.imageUrl ? 1 : 0);
+                if (expected) {
+                    let imgs = await draftImageGet();
+                    if (!imgs.length && d.imageUrl) imgs = [d.imageUrl];
+                    imgs = imgs.map(v => safeImageSrc(v)).filter(Boolean).slice(0, MAX_IMAGES);
+                    if (imgs.length && !attachedImages.length && !imageJobs.size) {
+                        attachedImages = imgs.map(data => ({ uid: generateId(), data }));
+                        renderImageList();
+                    }
+                    if (imgs.length < expected) {
+                        imageNote = imgs.length
+                            ? ` ${expected - imgs.length} gambar tak dapat dipulihkan, sila lampir semula.`
+                            : ' Gambar tak dapat dipulihkan, sila lampir semula.';
                     }
                 }
             } finally {
@@ -4660,15 +4780,20 @@ function checkSetup() {
             return '';
         }
 
-        let imageJob = null;       // Promise gambar sedang diproses
-        let imageToken = 0;        // elak hasil gambar lama tindih gambar baru
-        let imageFailed = false;   // gambar dipilih tapi gagal diproses
+        // ============================================================================
+        // BERBILANG GAMBAR (BORANG)
+        // Gambar diproses SATU-SATU (jimat memori phone bila pilih banyak gambar sekali gus).
+        // ============================================================================
+        const imageJobs = new Set();  // Promise kumpulan gambar sedang diproses
+        let imageBusy = 0;            // bilangan gambar menunggu / sedang diproses
+        let imageToken = 0;           // dinaikkan bila Buang Semua / reset: hasil lama diabaikan
+        let imageFailed = 0;          // gambar dipilih tapi gagal diproses
 
         function setImageStatus(state, text) {
             const el = document.getElementById('imageStatus');
             if (!el) return;
             const map = {
-                idle: ['text-slate-500', '<i class="fa-brands fa-google-drive text-jm-blue mr-1"></i>Disimpan dalam Google Drive.'],
+                idle: ['text-slate-500', `<i class="fa-brands fa-google-drive text-jm-blue mr-1"></i>Disimpan dalam Google Drive. Maksimum ${MAX_IMAGES} gambar.`],
                 busy: ['text-jm-blue font-semibold', `<i class="fa-solid fa-circle-notch fa-spin mr-1"></i>${escapeHtml(text)}`],
                 ok: ['text-emerald-700 font-semibold', `<i class="fa-solid fa-circle-check mr-1"></i>${escapeHtml(text)}`],
                 error: ['text-red-600 font-semibold', `<i class="fa-solid fa-triangle-exclamation mr-1"></i>${escapeHtml(text)}`]
@@ -4678,85 +4803,208 @@ function checkSetup() {
             el.innerHTML = html;
         }
 
-        async function handleImageUpload(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-
-            const token = ++imageToken;
-            attachedImageData = '';
-            imageFailed = false;
-            document.getElementById('imagePreviewContainer').classList.add('hidden');
-            document.getElementById('removeImgBtn').classList.add('hidden');
-            setImageStatus('busy', 'Memproses gambar...');
-
-            const job = processImageFile(file).then(data => {
-                if (token !== imageToken) return;
-                attachedImageData = data;
-                document.getElementById('imageUrlInput').value = '';
-                updateImagePreview(data);
-                setImageStatus('ok', `Gambar sedia (${kbOf(data)} KB)`);
-                draftImageSet(data).then(() => saveDraftNow());
-            }).catch(err => {
-                if (token !== imageToken) return;
-                attachedImageData = '';
-                imageFailed = true;
-                document.getElementById('imageFileInput').value = '';
-                setImageStatus('error', err.msg || 'Gambar gagal diproses.');
-                showToast('error', err.title || 'Gambar Gagal', err.msg || 'Gambar gagal diproses.');
-                console.warn('Gambar gagal diproses:', err);
-            });
-
-            imageJob = job;
-            await job;
-            if (imageJob === job) imageJob = null;
+        // Grid pratonton: setiap gambar ada butang × untuk buang satu-satu
+        function imageTilesHtml(items, busyCount) {
+            return items.map((it, i) => `
+                <div class="img-tile">
+                    <img src="${escapeHtml(it.preview)}" alt="Gambar ${i + 1}" data-view-idx="${i}" loading="lazy" referrerpolicy="no-referrer" />
+                    <span class="img-no">${i + 1}</span>
+                    <button type="button" class="img-x" data-remove-idx="${i}" title="Buang gambar ${i + 1}" aria-label="Buang gambar ${i + 1}"><i class="fa-solid fa-xmark"></i></button>
+                </div>`).join('') +
+                Array.from({ length: busyCount }, () => `<div class="img-tile busy"><i class="fa-solid fa-circle-notch fa-spin"></i></div>`).join('');
         }
 
-        function handleImageUrl(event) {
-            const url = event.target.value.trim();
-            if (!url) { clearAttachedImage(); return; }
-            const safe = safeImageSrc(url);
-            imageToken++;
-            imageJob = null;
-            imageFailed = false;
-            if (safe) {
-                attachedImageData = safe;
-                updateImagePreview(safe);
-                setImageStatus('ok', 'Gambar dari URL');
+        function renderImageList() {
+            const box = document.getElementById('imagePreviewContainer');
+            if (!box) return;
+            const n = attachedImages.length;
+            box.innerHTML = imageTilesHtml(attachedImages.map(x => ({ preview: x.data })), imageBusy);
+            box.classList.toggle('hidden', n + imageBusy === 0);
+            document.getElementById('removeImgBtn').classList.toggle('hidden', n + imageBusy === 0);
+            document.getElementById('imageCountLabel').textContent = n ? `(${n}/${MAX_IMAGES})` : '(boleh pilih beberapa)';
+            if (imageBusy) {
+                setImageStatus('busy', `Memproses ${imageBusy} gambar...`);
+            } else if (n) {
+                const kb = attachedImages.reduce((t, x) => t + (/^data:/.test(x.data) ? kbOf(x.data) : 0), 0);
+                setImageStatus('ok', `${n} gambar sedia${kb ? ` (${kb} KB)` : ''}${n >= MAX_IMAGES ? ' • had maksimum' : ''}`);
             } else {
-                attachedImageData = '';
-                document.getElementById('imagePreviewContainer').classList.add('hidden');
+                setImageStatus('idle');
             }
         }
 
-        function updateImagePreview(src) {
-            if (!src) return;
-            document.getElementById('imagePreview').src = src;
-            document.getElementById('imagePreviewContainer').classList.remove('hidden');
-            document.getElementById('removeImgBtn').classList.remove('hidden');
+        function persistDraftImages() {
+            if (draftRestoring) return;
+            draftImageSet(attachedImages.map(x => x.data)).then(() => saveDraftNow());
+        }
+
+        // Berapa gambar lagi boleh ditambah. Beri amaran jika pengguna pilih lebih.
+        function takeWithinLimit(files, current) {
+            const room = Math.max(MAX_IMAGES - current, 0);
+            if (room === 0) {
+                showToast('warning', 'Had Gambar', `Maksimum ${MAX_IMAGES} gambar setiap laporan. Buang gambar lain dahulu.`);
+                return [];
+            }
+            if (files.length > room) {
+                showToast('warning', 'Had Gambar', `Hanya ${room} gambar lagi boleh ditambah (maks ${MAX_IMAGES}). ${files.length - room} gambar tak diambil.`);
+            }
+            return files.slice(0, room);
+        }
+
+        async function handleImageUpload(event) {
+            const files = takeWithinLimit([...(event.target.files || [])], attachedImages.length + imageBusy);
+            event.target.value = '';   // benarkan pilih gambar sama sekali lagi
+            if (!files.length) return;
+
+            const token = imageToken;
+            imageBusy += files.length;
+            renderImageList();
+
+            const job = (async () => {
+                for (const file of files) {
+                    try {
+                        const data = await processImageFile(file);
+                        if (token !== imageToken) return;
+                        attachedImages.push({ uid: generateId(), data });
+                    } catch (err) {
+                        if (token !== imageToken) return;
+                        imageFailed++;
+                        showToast('error', err.title || 'Gambar Gagal', `${file.name ? file.name + ': ' : ''}${err.msg || 'Gambar gagal diproses.'}`);
+                        console.warn('Gambar gagal diproses:', err);
+                    } finally {
+                        if (token === imageToken) { imageBusy--; renderImageList(); }
+                    }
+                }
+                if (token === imageToken) persistDraftImages();
+            })();
+
+            imageJobs.add(job);
+            try { await job; } finally { imageJobs.delete(job); }
+        }
+
+        async function waitImageJobs(jobs) {
+            while (jobs.size) await Promise.all([...jobs]);
+        }
+
+        function addImageUrl() {
+            const el = document.getElementById('imageUrlInput');
+            const url = el.value.trim();
+            if (!url) return;
+            const safe = safeImageSrc(url);
+            if (!safe || /^data:/i.test(safe)) {
+                showToast('warning', 'URL Tidak Sah', 'URL gambar mesti bermula dengan https://');
+                return;
+            }
+            if (!takeWithinLimit([safe], attachedImages.length + imageBusy).length) return;
+            if (attachedImages.some(x => x.data === safe)) { el.value = ''; return; }
+            attachedImages.push({ uid: generateId(), data: safe });
+            el.value = '';
+            renderImageList();
+            persistDraftImages();
+        }
+
+        function removeAttachedImage(idx) {
+            attachedImages.splice(idx, 1);
+            renderImageList();
+            persistDraftImages();
         }
 
         function clearAttachedImage() {
             imageToken++;
-            imageJob = null;
-            imageFailed = false;
-            setImageStatus('idle');
-            attachedImageData = "";
+            imageJobs.clear();
+            imageBusy = 0;
+            imageFailed = 0;
+            attachedImages = [];
             document.getElementById('imageFileInput').value = "";
             document.getElementById('imageUrlInput').value = "";
-            document.getElementById('imagePreviewContainer').classList.add('hidden');
-            document.getElementById('removeImgBtn').classList.add('hidden');
-            if (!draftRestoring) { draftImageSet(''); scheduleDraftSave(); }
+            renderImageList();
+            if (!draftRestoring) { draftImageSet([]); scheduleDraftSave(); }
         }
 
-        function openImageModal(src, title, link) {
+        document.getElementById('imagePreviewContainer').addEventListener('click', (e) => {
+            const rm = e.target.closest('[data-remove-idx]');
+            if (rm) { removeAttachedImage(Number(rm.dataset.removeIdx)); return; }
+            const view = e.target.closest('[data-view-idx]');
+            if (view) openImageGallery(attachedImages.map(x => ({ src: x.data, link: /^https:/i.test(x.data) ? x.data : '' })), Number(view.dataset.viewIdx), 'Pratonton gambar');
+        });
+
+        // ============================================================================
+        // GAMBAR REKOD: satu rekod boleh ada beberapa gambar.
+        // Sumber: images[] (Apps Script v3.6 / rekod pending), atau image (satu, atau beberapa
+        // link dipisah baris dari CSV fallback). Link Drive ditukar ke URL thumbnail.
+        // ============================================================================
+        function driveIdOf(url) {
+            const s = String(url || '');
+            const m = s.match(/\/d\/([A-Za-z0-9_-]{20,})/) || s.match(/[?&]id=([A-Za-z0-9_-]{20,})/);
+            return m ? m[1] : '';
+        }
+
+        // -> { src (paparan penuh), thumb, link (buka di Drive), value (disimpan semula bila edit) }
+        function toImageItem(v, thumbHint, linkHint) {
+            const raw = String(v || '').trim();
+            if (!raw) return null;
+            if (/^data:/i.test(raw)) {
+                const s = safeImageSrc(raw);
+                return s ? { src: s, thumb: s, link: '', value: s } : null;
+            }
+            const id = driveIdOf(raw);
+            if (id && /drive\.google\.com/i.test(raw)) {
+                const view = `https://drive.google.com/file/d/${id}/view`;
+                return {
+                    src: `https://drive.google.com/thumbnail?id=${id}&sz=w1600`,
+                    thumb: `https://drive.google.com/thumbnail?id=${id}&sz=w200`,
+                    link: view, value: view
+                };
+            }
+            const s = safeImageSrc(raw);
+            if (!s) return null;
+            const link = /^https:\/\//i.test(linkHint || '') ? linkHint : s;
+            return { src: s, thumb: safeImageSrc(thumbHint) || s, link, value: s };
+        }
+
+        function recordImages(item) {
+            if (!item) return [];
+            const multi = Array.isArray(item.images) && item.images.length;
+            const vals = multi ? item.images : String(item.image || '').trim().split(/\s+/);
+            const thumbs = multi ? (item.imageThumbs || []) : [item.imageThumb];
+            const links = multi ? (item.imageLinks || []) : [item.imageLink];
+            const seen = new Set();
+            return vals.map((v, i) => toImageItem(v, thumbs[i], links[i]))
+                .filter(x => x && !seen.has(x.value) && seen.add(x.value));
+        }
+
+        // Nilai gambar untuk dihantar ke Apps Script (dataURL / https sahaja)
+        function recordImageValues(rec) {
+            const vals = Array.isArray(rec.images) && rec.images.length ? rec.images : [rec.image];
+            return [...new Set(vals.map(v => safeImageSrc(v)).filter(Boolean))].slice(0, MAX_IMAGES);
+        }
+
+        // ============================================================================
+        // GALERI (modal lightbox dengan butang kiri/kanan)
+        // ============================================================================
+        let galleryItems = [], galleryIdx = 0, galleryTitle = '';
+
+        function openImageGallery(items, idx, title) {
+            galleryItems = (items || []).filter(x => x && x.src);
+            if (!galleryItems.length) return;
+            galleryIdx = Math.min(Math.max(Number(idx) || 0, 0), galleryItems.length - 1);
+            galleryTitle = title || 'Lampiran Gambar Kerja Lapangan';
+            showGalleryImage();
+            document.getElementById('imageModal').classList.remove('hidden');
+        }
+
+        function showGalleryImage() {
+            const it = galleryItems[galleryIdx];
+            if (!it) return;
+            const n = galleryItems.length;
             const img = document.getElementById('modalImage');
             img.classList.remove('hidden');
             document.getElementById('modalImageError').classList.add('hidden');
-            img.src = src;
-            document.getElementById('modalTitle').textContent = title || 'Lampiran Gambar Kerja Lapangan';
+            img.src = it.src;
+            document.getElementById('modalTitle').textContent = n > 1 ? `${galleryTitle} • Gambar ${galleryIdx + 1}/${n}` : galleryTitle;
+            ['galPrev', 'galNext'].forEach(id => document.getElementById(id).classList.toggle('hidden', n < 2));
 
             const a = document.getElementById('modalDriveLink');
-            const safeLink = /^https:\/\//i.test(link || '') ? link : '';
+            const safeLink = /^https:\/\//i.test(it.link || '') ? it.link : '';
             if (safeLink) {
                 a.href = safeLink;
                 a.classList.remove('hidden');
@@ -4765,7 +5013,13 @@ function checkSetup() {
                 a.classList.add('hidden');
                 a.classList.remove('inline-flex');
             }
-            document.getElementById('imageModal').classList.remove('hidden');
+        }
+
+        function galleryStep(d) {
+            const n = galleryItems.length;
+            if (n < 2) return;
+            galleryIdx = (galleryIdx + d + n) % n;
+            showGalleryImage();
         }
 
         function onModalImageError() {
@@ -4793,11 +5047,11 @@ function checkSetup() {
 
             // Gambar besar dari kamera phone ambil beberapa saat untuk diproses: tunggu dulu,
             // jangan hantar laporan tanpa gambar
-            if (imageJob) {
+            if (imageJobs.size) {
                 setSubmitting(true, 'Memproses gambar...');
-                try { await imageJob; } finally { setSubmitting(false); }
+                try { await waitImageJobs(imageJobs); } finally { setSubmitting(false); }
             }
-            if (imageFailed && !confirm('Gambar gagal diproses dan TIDAK akan dihantar. Teruskan hantar laporan tanpa gambar?')) {
+            if (imageFailed && !confirm(`${imageFailed} gambar gagal diproses dan TIDAK akan dihantar. Teruskan hantar laporan${attachedImages.length ? ` dengan ${attachedImages.length} gambar yang berjaya` : ' tanpa gambar'}?`)) {
                 return;
             }
 
@@ -4809,7 +5063,8 @@ function checkSetup() {
             }
 
             const record = collectReportForm();
-            record.image = attachedImageData || '';
+            record.images = attachedImages.map(x => x.data);
+            record.image = record.images[0] || '';
             record.id = generateId();
             record.versi = 1;
             record.editToken = generateId();
@@ -4934,7 +5189,8 @@ function checkSetup() {
         function buildCreatePayload(rec) {
             const payload = { action: 'create', id: rec.id, editToken: rec.editToken || generateId() };
             EDIT_FIELDS.forEach(f => { payload[f.key] = rec[f.key]; });
-            payload.image = safeImageSrc(rec.image);
+            payload.images = recordImageValues(rec);
+            payload.image = payload.images[0] || '';   // Apps Script lama (sebelum 3.6) baca gambar pertama sahaja
             return payload;
         }
 
@@ -4991,8 +5247,8 @@ function checkSetup() {
             resendingIds.add(id);
             filterReports();
             try {
-                if (rec.imageDropped && !rec.image) {
-                    showToast('info', 'Gambar Tak Dapat Dihantar', 'Gambar laporan ni tak sempat disimpan dalam pelayar. Lampir semula melalui Edit selepas laporan masuk Sheet.');
+                if (rec.imageDropped) {
+                    showToast('info', 'Gambar Tak Dapat Dihantar', 'Sebahagian atau semua gambar laporan ni tak sempat disimpan dalam pelayar. Lampir semula melalui Edit selepas laporan masuk Sheet.');
                 }
                 const out = await submitAndReport(rec);
                 if (out && out.state !== 'rejected') autoResendSkip.delete(id);
@@ -5031,8 +5287,10 @@ function checkSetup() {
             }
 
             editingId = id;
-            editImageData = safeImageSrc(item.image);
+            editImages = recordImages(item).map(x => ({ preview: x.thumb || x.src, src: x.src, value: x.value }));
             editImageChanged = false;
+            editImageToken++;
+            editImageBusy = 0;
 
             document.getElementById('editModalSub').textContent =
                 `${item.nama || '-'} • ${item.noFile || '-'} • Versi ${item.versi || 1}`;
@@ -5064,68 +5322,93 @@ function checkSetup() {
             if (document.getElementById('editSaveBtn').disabled) return; // jangan tutup masa sedang simpan
             modal.classList.add('hidden');
             editingId = null;
-            editImageData = '';
+            editImages = [];
             editImageChanged = false;
+            editImageToken++;
+            editImageBusy = 0;
         }
 
         function refreshEditImagePreview() {
             const wrap = document.getElementById('editImagePreviewWrap');
-            const img = document.getElementById('editImagePreview');
-            const removeBtn = document.getElementById('editRemoveImgBtn');
-            if (editImageData) {
-                img.src = editImageData;
-                wrap.classList.remove('hidden');
-                removeBtn.classList.remove('hidden');
-            } else {
-                img.src = '';
-                wrap.classList.add('hidden');
-                removeBtn.classList.add('hidden');
-            }
+            const n = editImages.length;
+            wrap.innerHTML = imageTilesHtml(editImages, editImageBusy);
+            wrap.classList.toggle('hidden', n + editImageBusy === 0);
+            document.getElementById('editRemoveImgBtn').classList.toggle('hidden', n === 0);
+            document.getElementById('editImageCountLabel').textContent = n ? `(${n}/${MAX_IMAGES})` : '';
         }
 
-        let editImageJob = null;
+        const editImageJobs = new Set();
         let editImageToken = 0;
+        let editImageBusy = 0;
 
         async function handleEditImageUpload(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            const token = ++editImageToken;
-            const job = processImageFile(file).then(data => {
-                if (token !== editImageToken) return;
-                editImageData = data;
-                editImageChanged = true;
-                document.getElementById('editImageUrl').value = '';
-                refreshEditImagePreview();
-                showToast('success', 'Gambar Sedia', `Gambar baru (${kbOf(data)} KB) akan disimpan bila tekan Simpan.`);
-            }).catch(err => {
-                if (token !== editImageToken) return;
-                event.target.value = '';
-                showToast('error', err.title || 'Gambar Gagal', err.msg || 'Gambar gagal diproses.');
-            });
-            editImageJob = job;
-            await job;
-            if (editImageJob === job) editImageJob = null;
+            const files = takeWithinLimit([...(event.target.files || [])], editImages.length + editImageBusy);
+            event.target.value = '';
+            if (!files.length) return;
+            const token = editImageToken;
+            editImageBusy += files.length;
+            refreshEditImagePreview();
+            const job = (async () => {
+                let ok = 0;
+                for (const file of files) {
+                    try {
+                        const data = await processImageFile(file);
+                        if (token !== editImageToken) return;
+                        editImages.push({ preview: data, src: data, value: data });
+                        editImageChanged = true;
+                        ok++;
+                    } catch (err) {
+                        if (token !== editImageToken) return;
+                        showToast('error', err.title || 'Gambar Gagal', `${file.name ? file.name + ': ' : ''}${err.msg || 'Gambar gagal diproses.'}`);
+                    } finally {
+                        if (token === editImageToken) { editImageBusy--; refreshEditImagePreview(); }
+                    }
+                }
+                if (token === editImageToken && ok) showToast('success', 'Gambar Sedia', `${ok} gambar baru akan disimpan bila tekan Simpan.`);
+            })();
+            editImageJobs.add(job);
+            try { await job; } finally { editImageJobs.delete(job); }
         }
 
-        function handleEditImageUrl(event) {
-            const url = event.target.value.trim();
+        function addEditImageUrl() {
+            const el = document.getElementById('editImageUrl');
+            const url = el.value.trim();
             if (!url) return;
             const safe = safeImageSrc(url);
-            if (safe) {
-                editImageData = safe;
-                editImageChanged = true;
-                document.getElementById('editImageFile').value = '';
-                refreshEditImagePreview();
+            if (!safe || /^data:/i.test(safe)) {
+                showToast('warning', 'URL Tidak Sah', 'URL gambar mesti bermula dengan https://');
+                return;
             }
+            if (!takeWithinLimit([safe], editImages.length + editImageBusy).length) return;
+            const item = toImageItem(safe);
+            if (item && !editImages.some(x => x.value === item.value)) {
+                editImages.push({ preview: item.thumb, src: item.src, value: item.value });
+                editImageChanged = true;
+            }
+            el.value = '';
+            refreshEditImagePreview();
         }
 
-        function removeEditImage() {
-            editImageData = '';
+        function removeEditImage(idx) {
+            editImages.splice(idx, 1);
+            editImageChanged = true;
+            refreshEditImagePreview();
+        }
+
+        function removeAllEditImages() {
+            editImages = [];
             editImageChanged = true;
             document.getElementById('editImageFile').value = '';
             document.getElementById('editImageUrl').value = '';
             refreshEditImagePreview();
         }
+
+        document.getElementById('editImagePreviewWrap').addEventListener('click', (e) => {
+            const rm = e.target.closest('[data-remove-idx]');
+            if (rm) { removeEditImage(Number(rm.dataset.removeIdx)); return; }
+            const view = e.target.closest('[data-view-idx]');
+            if (view) openImageGallery(editImages.map(x => ({ src: x.src, link: /^https:/i.test(x.value) ? x.value : '' })), Number(view.dataset.viewIdx), 'Gambar laporan');
+        });
 
         function setEditSaving(isBusy, label) {
             const btn = document.getElementById('editSaveBtn');
@@ -5139,9 +5422,9 @@ function checkSetup() {
         async function saveEdit() {
             if (!editingId) return;
             // Tunggu gambar baru siap diproses (phone ambil masa beberapa saat)
-            if (editImageJob) {
+            if (editImageJobs.size) {
                 setEditSaving(true, 'Memproses gambar...');
-                try { await editImageJob; } finally { setEditSaving(false); }
+                try { await waitImageJobs(editImageJobs); } finally { setEditSaving(false); }
             }
             const idx = reportsData.findIndex(r => r.id === editingId);
             if (idx === -1) {
@@ -5166,8 +5449,12 @@ function checkSetup() {
                 updated.status = (parseFloat(updated.totalSiap) || 0) >= 100 ? 'SIAP' : 'DALAM PROSES';
             }
             if (editImageChanged) {
-                updated.image = editImageData;
+                updated.images = editImages.map(x => x.value);
+                updated.image = updated.images[0] || '';
                 updated.imageThumb = '';
+                updated.imageLink = '';
+                updated.imageThumbs = [];
+                updated.imageLinks = [];
                 delete updated.imageDropped;
             }
 
@@ -5211,7 +5498,10 @@ function checkSetup() {
                 editToken: editToken
             };
             EDIT_FIELDS.forEach(f => { payload[f.key] = updated[f.key]; });
-            if (editImageChanged) payload.image = safeImageSrc(editImageData);
+            if (editImageChanged) {
+                payload.images = recordImageValues(updated);
+                payload.image = payload.images[0] || '';
+            }
 
             const showFreshVersion = () => {
                 const fresh = reportsData.find(r => r.id === editingId);
@@ -5283,7 +5573,7 @@ function checkSetup() {
             return `<ul class="space-y-1">${tasks.map(t => `
                 <li class="flex gap-1.5 leading-snug">
                     <span class="mt-[5px] w-1.5 h-1.5 rounded-full bg-jm-gold ring-2 ring-jm-gold/30 shrink-0"></span>
-                    <span>${escapeHtml(t.tugas)}${t.kuantiti ? ` <span class="ml-1 whitespace-nowrap px-1.5 py-0.5 rounded bg-jm-light text-jm-navy text-[10px] font-bold">${escapeHtml(t.kuantiti)} ${escapeHtml(t.unit)}</span>` : ''}</span>
+                    <span>${escapeHtml(t.tugas)}${t.kuantiti ? ` <span class="ml-1 whitespace-nowrap px-1.5 py-0.5 rounded bg-jm-light text-jm-navy text-[10px] font-bold">${escapeHtml(t.kuantiti)} ${escapeHtml(displayUnit(t.unit))}</span>` : ''}</span>
                 </li>`).join('')}
             </ul>`;
         }
@@ -5306,12 +5596,11 @@ function checkSetup() {
 
             tbody.innerHTML = renderedData.map((item, idx) => {
 
-                const img = safeImageSrc(item.image);
-                const thumb = safeImageSrc(item.imageThumb) || img;
-                const imgCell = img
+                const imgs = recordImages(item);
+                const imgCell = imgs.length
                     ? `<button type="button" data-img-idx="${idx}" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white hover:bg-blue-50 text-jm-navy border border-slate-300 text-[11px] font-semibold transition-colors">
-                           <img src="${escapeHtml(thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" class="w-5 h-5 rounded object-cover" onerror="this.style.display='none'" />
-                           Lihat
+                           <img src="${escapeHtml(imgs[0].thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" class="w-5 h-5 rounded object-cover" onerror="this.style.display='none'" />
+                           Lihat${imgs.length > 1 ? ` (${imgs.length})` : ''}
                        </button>`
                     : `<span class="text-slate-400">-</span>`;
 
@@ -5327,7 +5616,7 @@ function checkSetup() {
                 const isResending = isPending && resendingIds.has(item.id);
                 const pendingCell = isPending
                     ? `<div class="mt-1.5 flex flex-col items-center gap-1">
-                           <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700" title="${item.imageDropped && !item.image ? 'Gambar tak tersimpan dalam pelayar, lampir semula melalui Edit' : 'Laporan disimpan dalam pelayar sahaja'}">Belum masuk Sheet</span>
+                           <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700" title="${item.imageDropped ? 'Gambar tak tersimpan dalam pelayar, lampir semula melalui Edit' : 'Laporan disimpan dalam pelayar sahaja'}">Belum masuk Sheet</span>
                            <button type="button" data-resend-id="${escapeHtml(item.id)}" ${isResending ? 'disabled' : ''} class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-jm-navy hover:bg-jm-blue disabled:opacity-60 text-white text-[10px] font-bold transition-colors">
                                <i class="fa-solid ${isResending ? 'fa-circle-notch fa-spin' : 'fa-rotate-right'} text-jm-gold"></i> ${isResending ? 'Menghantar...' : 'Hantar Semula'}
                            </button>
@@ -6041,11 +6330,15 @@ function checkSetup() {
         // Gambar rekod PENDING cuba disimpan supaya boleh dihantar semula selepas refresh.
         // Jika localStorage penuh (had ~5MB), gambar pending dibuang dan ditanda imageDropped.
         function saveStoredData() {
+            const isData = v => /^data:/i.test(String(v || ''));
             const build = (keepPendingImages) => reportsData.map(r0 => {
                 const { rawText, ...r } = r0;   // Teks Asal tak digunakan lagi
-                if (!/^data:/i.test(String(r.image || ''))) return r;
+                const vals = Array.isArray(r.images) ? r.images : [r.image];
+                if (!vals.some(isData)) return r;
                 if (keepPendingImages && isPendingLocal(r)) return r;
-                return { ...r, image: '', imageThumb: '', imageDropped: isPendingLocal(r) ? true : r.imageDropped };
+                const kept = vals.filter(v => v && !isData(v));   // URL https dikekalkan
+                return { ...r, images: kept, image: kept[0] || '', imageThumb: '', imageThumbs: [], imageLinks: [],
+                    imageDropped: isPendingLocal(r) ? true : r.imageDropped };
             });
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(build(true)));
