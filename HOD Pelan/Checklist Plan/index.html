@@ -304,6 +304,15 @@
     #hod-rev-tbody > tr.paste-target > td { box-shadow: inset 0 2px 0 var(--ind-600), inset 0 -2px 0 var(--ind-600); }
     .paste-hint { display: none; font-size: 10.5px; color: var(--muted); font-weight: 600; }
     @media (hover: hover) and (pointer: fine) { .paste-hint { display: inline; } }
+    .lamp-drop { border-radius: 10px; transition: background .12s ease, box-shadow .12s ease; }
+    .lamp-drop.drag-on { background: var(--ind-50); box-shadow: 0 0 0 2px var(--ind-600); }
+    .lamp-chip {
+      display: inline-flex; align-items: center; gap: 6px; max-width: 280px;
+      font-size: 11.5px; font-weight: 650; padding: 4px 6px 4px 9px; border-radius: 7px;
+      background: #fff; border: 1px solid var(--line); color: var(--ink);
+    }
+    .lamp-chip .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lamp-chip a { color: var(--ind-600); text-decoration: none; }
     .pct-group { display: flex; gap: 4px; justify-content: center; margin-top: 6px; flex-wrap: wrap; }
     .pct-btn {
       font-size: 10.5px; font-weight: 700; padding: 3px 5px; border-radius: 6px;
@@ -870,9 +879,21 @@
             </table>
           </div>
 
-          <div class="field" style="margin-top:14px;">
+          <div class="field lamp-drop" id="hod-ulasan-field" style="margin-top:14px;">
             <label for="hod-rev-ulasan">Ulasan Keseluruhan HOD</label>
             <textarea id="hod-rev-ulasan" rows="2" class="ctrl" placeholder="Masukkan ulasan keseluruhan atau arahan pembetulan..." oninput="scheduleHodDraftSave()"></textarea>
+            <div class="img-attach-bar">
+              <label class="img-attach-btn" id="hod-lamp-btn" title="PDF, gambar, Word, Excel, DWG, DXF, KML (maks 5 fail, 10MB setiap satu)">
+                <i class="fa-solid fa-paperclip"></i>
+                <span>Lampir Fail (PDF, Gambar, dll)</span>
+                <input type="file" multiple class="hidden"
+                  accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.heic,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.dwg,.dxf,.kml,.kmz"
+                  onchange="handleHodLampiranInput(event)" />
+              </label>
+              <span class="paste-hint">atau Ctrl+V / seret fail ke sini</span>
+              <span id="hod-lamp-count" style="font-size:11px;color:var(--muted);font-weight:700;"></span>
+            </div>
+            <div id="hod-lamp-list" class="img-attach-bar"></div>
           </div>
 
           <div style="margin-top:16px;display:flex;justify-content:flex-end;">
@@ -1923,6 +1944,7 @@
         role: document.getElementById('hod-rev-role').value,
         name: document.getElementById('hod-rev-name').value,
         ulasan: document.getElementById('hod-rev-ulasan').value,
+        lampiran_url: activeHodRecord.lampiran_url || '',
         items: activeHodRecord.items.map(it => ({
           perkara: it.perkara,
           hod_active_status: it.hod_active_status || '',
@@ -2169,7 +2191,7 @@
             <td><b>${r.noFile}</b> <span style="color:var(--muted);">(Sheet ${r.noSheet})</span></td>
             <td style="font-weight:650;">${r.namaPelukis}</td>
             <td><span class="chip ${isMinor ? 'minor' : 'bad'}">${r.status}</span></td>
-            <td style="font-size:12px;color:var(--ink2);">${r.ulasan || 'Sila semak item bertanda merah di dalam borang.'}</td>
+            <td style="font-size:12px;color:var(--ink2);">${escHtml(r.ulasan || 'Sila semak item bertanda merah di dalam borang.')}${r.lampiranHod ? `<div>${renderLampiranLinks(r.lampiranHod)}</div>` : ''}</td>
             <td class="tc">
               <button type="button" class="btn yel" style="padding:6px 12px;font-size:12px;" onclick="openDrafterCorrectionFromHod('${r.idSemakan}')">
                 <i class="fa-solid fa-pen-to-square"></i> Buka &amp; Buat Pembetulan
@@ -2724,6 +2746,9 @@
             ? currentUserSession.displayName
             : (HOD_DEFAULT_NAMES[selectedRole] || ''));
       document.getElementById('hod-rev-ulasan').value = (savedHodDraft && savedHodDraft.ulasan !== undefined) ? savedHodDraft.ulasan : (rec.ulasan || '');
+      activeHodRecord.lampiran_url = (savedHodDraft && typeof savedHodDraft.lampiran_url === 'string') ? savedHodDraft.lampiran_url : (rec.lampiranHod || '');
+      activeHodRecord.lampiran_baru = [];
+      renderHodLampiran();
 
       renderHodReviewTable();
     }
@@ -2755,7 +2780,7 @@
       ).join('');
     }
 
-    function compressImageFile(file) {
+    function compressImageFile(file, maxDimArg, qualityArg) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onerror = () => reject(new Error('Gagal baca fail'));
@@ -2763,7 +2788,7 @@
           const img = new Image();
           img.onerror = () => reject(new Error('Fail bukan gambar'));
           img.onload = function () {
-            const maxDim = 1280;
+            const maxDim = maxDimArg || 1280;
             let w = img.width, h = img.height;
             if (w > maxDim || h > maxDim) {
               if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
@@ -2772,7 +2797,7 @@
             const canvas = document.createElement('canvas');
             canvas.width = w; canvas.height = h;
             canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-            resolve(canvas.toDataURL('image/jpeg', 0.72));
+            resolve(canvas.toDataURL('image/jpeg', qualityArg || 0.72));
           };
           img.src = e.target.result;
         };
@@ -2823,6 +2848,13 @@
     document.addEventListener('paste', e => {
       const panel = document.getElementById('hod-review-panel');
       if (!activeHodRecord || !panel || panel.classList.contains('hidden')) return;
+      if (e.target.closest && e.target.closest('#hod-ulasan-field')) {
+        const anyFiles = Array.from((e.clipboardData && e.clipboardData.files) || []);
+        if (!anyFiles.length) return; // teks biasa
+        e.preventDefault();
+        addHodLampiran(anyFiles);
+        return;
+      }
       const files = Array.from((e.clipboardData && e.clipboardData.items) || [])
         .filter(x => x.kind === 'file' && /^image\//.test(x.type))
         .map(x => x.getAsFile()).filter(Boolean);
@@ -2850,6 +2882,134 @@
       saveHodDraftToLocal();
       refreshHodRow(idx);
     }
+
+    /* ---------- Lampiran Ulasan HOD ---------- */
+    const LAMP_MAX_FILES = 5;
+    const LAMP_MAX_BYTES = 10 * 1024 * 1024;
+    const LAMP_EXT = ['pdf','png','jpg','jpeg','gif','webp','heic','doc','docx','xls','xlsx','ppt','pptx','csv','txt','dwg','dxf','kml','kmz'];
+
+    function escHtml(v) {
+      return String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    }
+    function fmtBytes(n) {
+      return n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
+    }
+    function lampIcon(name) {
+      const ext = (String(name).match(/\.([a-z0-9]+)$/i) || [])[1] || '';
+      if (/pdf/i.test(ext)) return 'fa-file-pdf';
+      if (/png|jpe?g|gif|webp|heic/i.test(ext)) return 'fa-file-image';
+      if (/docx?/i.test(ext)) return 'fa-file-word';
+      if (/xlsx?|csv/i.test(ext)) return 'fa-file-excel';
+      return 'fa-file';
+    }
+    function getHodLampUrls() {
+      return String((activeHodRecord && activeHodRecord.lampiran_url) || '').split(/\s+/).filter(u => /^https?:\/\//i.test(u));
+    }
+    function getHodLampNew() {
+      if (!Array.isArray(activeHodRecord.lampiran_baru)) activeHodRecord.lampiran_baru = [];
+      return activeHodRecord.lampiran_baru;
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = e => resolve(e.target.result);
+        r.onerror = () => reject(new Error('Gagal baca fail'));
+        r.readAsDataURL(file);
+      });
+    }
+
+    async function addHodLampiran(files) {
+      if (!activeHodRecord || !files.length) return;
+      const pending = getHodLampNew();
+      const errors = [];
+      let added = 0;
+      for (const f of files) {
+        if (getHodLampUrls().length + pending.length >= LAMP_MAX_FILES) { errors.push('Maksimum ' + LAMP_MAX_FILES + ' lampiran.'); break; }
+        let name = f.name || '';
+        if (!name || !/\.[a-z0-9]+$/i.test(name)) {
+          const extFromType = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'application/pdf': 'pdf' }[f.type];
+          name = 'lampiran_' + Date.now() + '.' + (extFromType || 'bin');
+        }
+        const ext = (name.match(/\.([a-z0-9]+)$/i) || [])[1].toLowerCase();
+        if (LAMP_EXT.indexOf(ext) === -1) { errors.push('"' + name + '": jenis fail tidak dibenarkan'); continue; }
+        try {
+          let data, size = f.size;
+          // Gambar besar dikecilkan supaya cepat dihantar; gambar kecil (contoh snip) dikekalkan asal.
+          if (/^image\/(png|jpeg|webp)$/.test(f.type) && f.size > 1.5 * 1024 * 1024) {
+            data = await compressImageFile(f, 2000, 0.85);
+            name = name.replace(/\.[^.]+$/, '.jpg');
+            size = Math.round(data.length * 0.75);
+          } else {
+            if (f.size > LAMP_MAX_BYTES) { errors.push('"' + name + '" melebihi 10MB'); continue; }
+            data = await readFileAsDataUrl(f);
+          }
+          pending.push({ name: name, size: size, data: data });
+          added++;
+        } catch (e) { errors.push('"' + name + '": ' + e.message); }
+      }
+      renderHodLampiran();
+      if (added) showToast(added + ' fail dilampirkan pada Ulasan HOD');
+      if (errors.length) alert('Sebahagian fail tidak dilampirkan:\n- ' + errors.join('\n- '));
+    }
+
+    function handleHodLampiranInput(event) {
+      const files = Array.from(event.target.files || []);
+      event.target.value = '';
+      addHodLampiran(files);
+    }
+
+    function removeHodLampiran(kind, i) {
+      if (kind === 'url') {
+        const urls = getHodLampUrls();
+        urls.splice(i, 1);
+        activeHodRecord.lampiran_url = urls.join('\n');
+        saveHodDraftToLocal();
+      } else {
+        getHodLampNew().splice(i, 1);
+      }
+      renderHodLampiran();
+    }
+
+    function renderHodLampiran() {
+      const list = document.getElementById('hod-lamp-list');
+      if (!list || !activeHodRecord) return;
+      const urls = getHodLampUrls();
+      const baru = getHodLampNew();
+      const total = urls.length + baru.length;
+      const x = (kind, i) => `<button type="button" onclick="removeHodLampiran('${kind}', ${i})" style="border:0;background:none;color:var(--bad);font-weight:800;padding:0 4px;cursor:pointer;" title="Buang">×</button>`;
+      list.innerHTML =
+        urls.map((u, i) => `<span class="lamp-chip"><i class="fa-solid fa-cloud"></i><a class="nm" href="${escHtml(u)}" target="_blank" rel="noopener">Lampiran ${i + 1} (Drive)</a>${x('url', i)}</span>`).join('') +
+        baru.map((f, i) => `<span class="lamp-chip"><i class="fa-solid ${lampIcon(f.name)}"></i><span class="nm" title="${escHtml(f.name)}">${escHtml(f.name)}</span><span style="color:var(--muted);font-weight:600;">${fmtBytes(f.size)}</span>${x('new', i)}</span>`).join('');
+      document.getElementById('hod-lamp-count').textContent = total ? `${total}/${LAMP_MAX_FILES}` : '';
+      document.getElementById('hod-lamp-btn').style.display = total >= LAMP_MAX_FILES ? 'none' : '';
+    }
+
+    function renderLampiranLinks(urlStr) {
+      const urls = String(urlStr || '').split(/\s+/).filter(u => /^https?:\/\//i.test(u));
+      return urls.map((u, i) =>
+        `<a href="${escHtml(u)}" target="_blank" rel="noopener" class="chip info" style="text-decoration:none;margin:4px 4px 0 0;"><i class="fa-solid fa-paperclip"></i> Lampiran HOD${urls.length > 1 ? ' ' + (i + 1) : ''}</a>`
+      ).join('');
+    }
+
+    // Seret & lepas fail ke kotak Ulasan HOD
+    (function initHodLampiranDrop() {
+      const bind = () => {
+        const zone = document.getElementById('hod-ulasan-field');
+        if (!zone) return;
+        ['dragenter', 'dragover'].forEach(t => zone.addEventListener(t, e => {
+          if (!e.dataTransfer || Array.from(e.dataTransfer.types || []).indexOf('Files') === -1) return;
+          e.preventDefault(); zone.classList.add('drag-on');
+        }));
+        ['dragleave', 'drop'].forEach(t => zone.addEventListener(t, () => zone.classList.remove('drag-on')));
+        zone.addEventListener('drop', e => {
+          if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+          e.preventDefault();
+          addHodLampiran(Array.from(e.dataTransfer.files));
+        });
+      };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
+    })();
 
     function setHodItemPeratus(idx, pct) {
       const it = activeHodRecord.items[idx];
@@ -2883,7 +3043,11 @@
         peranan_hod: perananHod,
         nama_pemeriksa: namaPemeriksa,
         ulasan_keseluruhan: ulasan || 'Dikembalikan kepada Drafter untuk pembetulan (Pusingan 2).',
-        items: activeHodRecord.items
+        items: activeHodRecord.items,
+        lampiran_url: activeHodRecord.lampiran_url || '',
+        lampiran_baru: (activeHodRecord.lampiran_baru || []).map(f => ({ name: f.name, data: f.data })),
+        // ID tetap untuk sesi semakan ini → cuba semula tak cipta rekod/isu berganda
+        client_req_id: activeHodRecord._reqId || (activeHodRecord._reqId = 'DIR-' + Date.now() + '-' + Math.floor(Math.random() * 1e6))
       };
 
       const label = `${activeHodRecord.noFile}-${activeHodRecord.noSheet} ${activeHodRecord.jenis}`;
@@ -2917,7 +3081,7 @@
           btn.innerHTML = '<i class="fa-solid fa-rotate-left"></i> Kembali ke Drafter (Pembetulan)';
           alert('Ralat: ' + err.message);
         },
-        25000
+        (payload.lampiran_baru.length ? 180000 : 25000)
       );
     }
 
@@ -3114,7 +3278,11 @@
         peranan_hod: perananHod,
         nama_pemeriksa: namaPemeriksa,
         ulasan_keseluruhan: ulasan,
-        items: activeHodRecord.items
+        items: activeHodRecord.items,
+        lampiran_url: activeHodRecord.lampiran_url || '',
+        lampiran_baru: (activeHodRecord.lampiran_baru || []).map(f => ({ name: f.name, data: f.data })),
+        // ID tetap untuk sesi semakan ini → cuba semula tak cipta rekod/isu berganda
+        client_req_id: activeHodRecord._reqId || (activeHodRecord._reqId = 'DIR-' + Date.now() + '-' + Math.floor(Math.random() * 1e6))
       };
 
       const label = `${activeHodRecord.noFile}-${activeHodRecord.noSheet} ${activeHodRecord.jenis}`;
@@ -3154,7 +3322,7 @@
           btn.innerHTML = '<i class="fa-solid fa-check-circle"></i> Sahkan & Simpan Keputusan KPI';
           alert('Ralat Simpanan: ' + err.message);
         },
-        45000
+        (payload.lampiran_baru.length ? 180000 : 45000)
       );
     }
 
