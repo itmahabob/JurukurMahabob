@@ -443,6 +443,9 @@ html,body{max-width:100%;overflow-x:hidden}
   .tabbar .btn span,.hero-act .btn span{display:inline!important}
 }
 
+/* KPI hero: 3 kad (Purata progres dibuang) */
+.hero .kpis{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+
 /* ---------- Tab Statistik surveyor ---------- */
 .pk-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
 .pk-st{border:1px solid var(--line);border-top:3px solid var(--ind-600);border-radius:12px;padding:12px 14px;min-width:0;background:var(--surface)}
@@ -480,8 +483,7 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
       </div>
     </div>
     <div class="kpis">
-      <div class="kpi"><div class="l">Fail kerja</div><span class="kpi-bulat" aria-hidden="true"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(1 0)"><path fill="#FACC15" d="M10 2.5h7.5a1 1 0 0 1 1 1V13l1.3 1.7a1 1 0 0 1 .2.6v5.7a1 1 0 0 1-1 1H10z"/><path fill="#fff" d="M10 4.8h6.6v14.7H10z"/><path fill="#FACC15" d="M3 2h10a1 1 0 0 1 1 1v6.6l-2.2 2.5a1 1 0 0 0-.3.7V21a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/></g></svg></span><div class="v" id="statTotalFiles">0</div><div class="s">Kad progres aktif</div></div>
-      <div class="kpi hl"><div class="l">Purata progres</div><div class="v" id="statAvgProgress">0%</div><div class="s" id="statLaporanText">0 laporan harian</div></div>
+      <div class="kpi"><div class="l">Fail kerja</div><span class="kpi-bulat" aria-hidden="true"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(1 0)"><path fill="#FACC15" d="M10 2.5h7.5a1 1 0 0 1 1 1V13l1.3 1.7a1 1 0 0 1 .2.6v5.7a1 1 0 0 1-1 1H10z"/><path fill="#fff" d="M10 4.8h6.6v14.7H10z"/><path fill="#FACC15" d="M3 2h10a1 1 0 0 1 1 1v6.6l-2.2 2.5a1 1 0 0 0-.3.7V21a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/></g></svg></span><div class="v" id="statTotalFiles">0</div><div class="s" id="statLaporanText">Kad aktif · 0 laporan harian</div></div>
       <div class="kpi"><div class="l">Kategori aktif</div><div class="v" id="statTotalCategories">0</div><div class="s" id="statTotalTasksText">0 rekod kerja aktif</div></div>
       <div class="kpi"><div class="l">Surveyor terlibat</div><div class="v" id="statTotalSurveyors">0</div><div class="s">Mengikut kategori &amp; fail</div></div>
     </div>
@@ -2382,8 +2384,7 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
             publishSummary(fileGroups, combinedRecords.length, allSurveyorsGlobal.size, avgProgressGlobal);
 
             document.getElementById('statTotalFiles').innerText = fileGroups.length;
-            document.getElementById('statAvgProgress').innerText = `${avgProgressGlobal}%`;
-            document.getElementById('statLaporanText').innerText = `${laporanAll.length} laporan harian`;
+            document.getElementById('statLaporanText').innerText = `Kad aktif · ${laporanAll.length} laporan harian`;
             document.getElementById('statTotalCategories').innerText = allCategoriesGlobal.size;
             document.getElementById('statTotalSurveyors').innerText = allSurveyorsGlobal.size;
             document.getElementById('statTotalTasksText').innerText = `${combinedRecords.length} rekod kerja aktif`;
