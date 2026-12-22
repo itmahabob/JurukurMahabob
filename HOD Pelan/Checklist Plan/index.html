@@ -619,7 +619,7 @@
           <div class="fgrid">
             <div class="field">
               <label for="inp-jenis">Jenis Checklist</label>
-              <select id="inp-jenis" class="ctrl bold" onchange="saveDrafterDraftToLocal();loadDrafterChecklist()">
+              <select id="inp-jenis" class="ctrl bold" onchange="onJenisChanged()">
                 <option value="TOPO">TOPO (Topografi)</option>
                 <option value="UMAP">UMAP (Utiliti)</option>
                 <option value="PRECOMP">PRECOMP (Pra-Hitungan)</option>
@@ -1681,33 +1681,92 @@
       }
     }
 
+    // Barisan hantar disimpan dalam IndexedDB (muat lampiran besar, tak sekat skrin).
+    // Salinan dalam memori supaya bacaan sentiasa serta-merta.
+    let queueMem = [];
+    let queueDbPromise = null;
+
+    function openQueueDb() {
+      if (!queueDbPromise) {
+        queueDbPromise = new Promise((resolve, reject) => {
+          if (!window.indexedDB) { reject(new Error('IndexedDB tiada')); return; }
+          const req = indexedDB.open('jmc_qc_db', 1);
+          req.onupgradeneeded = () => req.result.createObjectStore('queue', { keyPath: 'id' });
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+      return queueDbPromise;
+    }
+
+    function queueTx(mode, work) {
+      return openQueueDb().then(db => new Promise((resolve, reject) => {
+        const tx = db.transaction('queue', mode);
+        const req = work(tx.objectStore('queue'));
+        tx.oncomplete = () => resolve(req && req.result);
+        tx.onerror = tx.onabort = () => reject(tx.error);
+      }));
+    }
+
+    function putQueueItem(item) {
+      return queueTx('readwrite', st => st.put(item)).then(() => { delete item.memoryOnly; });
+    }
+
+    function removeQueueItem(id) {
+      queueMem = queueMem.filter(x => x.id !== id);
+      // Jika padam gagal, rekod dihantar semula kemudian; pelayan tapis ikut client_req_id.
+      queueTx('readwrite', st => st.delete(id)).catch(() => {});
+    }
+
+    function loadQueueStore() {
+      const merge = list => {
+        const known = {};
+        queueMem.forEach(x => { known[x.id] = true; });
+        (list || []).forEach(x => { if (!known[x.id]) queueMem.push(x); });
+        queueMem.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+      };
+      // Rekod tertunggak daripada versi lama (localStorage) dipindahkan sekali.
+      let legacy = [];
+      try { legacy = JSON.parse(localStorage.getItem(LS_KEYS.OFFLINE_QUEUE) || '[]'); } catch (e) {}
+      merge(legacy);
+      return queueTx('readonly', st => st.getAll())
+        .then(stored => {
+          merge(stored);
+          return Promise.all(legacy.map(putQueueItem)).then(() => localStorage.removeItem(LS_KEYS.OFFLINE_QUEUE));
+        })
+        .catch(() => {})
+        .then(() => { updateOnlineSyncIndicator(); syncOfflineQueue(false); });
+    }
+
     function getOfflineQueue() {
-      try { return JSON.parse(localStorage.getItem(LS_KEYS.OFFLINE_QUEUE) || '[]'); } catch (e) { return []; }
+      return queueMem.slice();
     }
 
-    function saveOfflineQueue(q) {
-      try { localStorage.setItem(LS_KEYS.OFFLINE_QUEUE, JSON.stringify(q)); return true; } catch (e) { return false; }
-    }
-
-    // Returns the queued item, or null if it could not be stored (e.g. storage full because of photos).
     function enqueueOfflineSubmission(fnName, payload, label, meta) {
-      const q = getOfflineQueue();
       const id = 'OFF-' + Date.now() + '-' + Math.floor(Math.random() * 1e4);
       // ID yang sama dihantar setiap kali cuba semula → pelayan tak cipta rekod berganda
       payload = Object.assign({}, payload, { client_req_id: id });
       const item = Object.assign({ id: id, fn: fnName, payload: payload, label: label, createdAt: new Date().toISOString() }, meta || {});
-      q.push(item);
-      if (!saveOfflineQueue(q)) return null;
+      item.memoryOnly = true; // dibuang sebaik sahaja berjaya disimpan dalam peranti
+      queueMem.push(item);
+      putQueueItem(item).catch(() => {
+        if (queueMem.indexOf(item) !== -1) showToast('Jangan tutup halaman sehingga ' + label + ' selesai dihantar');
+      });
       updateOnlineSyncIndicator();
       return item;
     }
 
-    // Save the submission locally and send it to Google Sheets in the background,
-    // so the user does not wait for Apps Script. Returns the queued item or null.
+    // Skrin dikemas kini dahulu, penghantaran bermula selepas itu di latar belakang.
     function sendInBackground(fnName, payload, label, meta) {
       const item = enqueueOfflineSubmission(fnName, payload, label, meta);
-      if (item) setTimeout(() => syncOfflineQueue(false), 0);
+      setTimeout(() => syncOfflineQueue(false), 80);
       return item;
+    }
+
+    function hasAttachments(p) {
+      const n = list => (list || []).length > 0;
+      return n(p.lampiran_baru) || n(p.lampiran_drafter_baru) ||
+        (p.items || []).some(it => n(it.drafter_lampiran_baru) || n(it.gambar_baru) || !!it.gambar_base64);
     }
 
     function isNetworkError(err) {
@@ -1744,10 +1803,9 @@
 
     function syncOfflineQueue(manualTrigger) {
       if (isSyncingQueue) return;
-      let q = getOfflineQueue();
-      if (manualTrigger && q.some(x => x.failed)) {
-        q.forEach(x => { delete x.failed; });
-        saveOfflineQueue(q);
+      const q = getOfflineQueue();
+      if (manualTrigger) {
+        q.filter(x => x.failed).forEach(x => { delete x.failed; putQueueItem(x).catch(() => {}); });
       }
       const item = q.find(x => !x.failed);
       if (!item) { updateOnlineSyncIndicator(); return; }
@@ -1762,8 +1820,8 @@
 
       runServer(item.fn, [item.payload],
         (res) => {
-          const latestQ = getOfflineQueue().filter(x => x.id !== item.id);
-          saveOfflineQueue(latestQ);
+          removeQueueItem(item.id);
+          const latestQ = getOfflineQueue();
           isSyncingQueue = false;
           updateOnlineSyncIndicator();
           onQueuedSubmitSuccess(item, res);
@@ -1783,17 +1841,18 @@
           // Server rejected it: keep it safe, stop auto-retrying it, and tell the user.
           const latestQ = getOfflineQueue();
           const it = latestQ.find(x => x.id === item.id);
-          if (it) { it.failed = String((err && err.message) || err); saveOfflineQueue(latestQ); }
+          if (it) { it.failed = String((err && err.message) || err); putQueueItem(it).catch(() => {}); }
           updateOnlineSyncIndicator();
           alert('Rekod "' + item.label + '" gagal dihantar ke Google Sheets:\n' + ((err && err.message) || err) + '\n\nRekod masih disimpan. Tekan butang "Gagal Dihantar · Cuba Semula" untuk hantar semula.');
           if (latestQ.some(x => !x.failed)) syncOfflineQueue(false);
         },
-        60000
+        // Lampiran perlu masa lebih lama; had satu larian Apps Script ialah 6 minit.
+        (hasAttachments(item.payload) ? 360000 : 60000)
       );
     }
 
     window.addEventListener('beforeunload', (e) => {
-      if (navigator.onLine && getOfflineQueue().some(x => !x.failed)) {
+      if (getOfflineQueue().some(x => x.memoryOnly || (navigator.onLine && !x.failed))) {
         e.preventDefault();
         e.returnValue = 'Masih ada rekod sedang dihantar ke Google Sheets.';
         return e.returnValue;
@@ -1826,7 +1885,9 @@
           itemMap[r.perkara] = { checked: r.drafter_status === '✓', catatan: r.catatan || '' };
         }
       });
-      draft.byJenis[jenis] = itemMap;
+      // Simpan ikut checklist yang SEDANG DIPAPAR, bukan nilai dropdown (yang mungkin baru ditukar).
+      const shownJenis = drafterSchema && drafterSchema.tabName;
+      if (shownJenis && drafterItemsState.length) draft.byJenis[shownJenis] = itemMap;
 
       try { localStorage.setItem(LS_KEYS.DRAFTER_DRAFT, JSON.stringify(draft)); } catch (e) {}
     }
@@ -1862,6 +1923,7 @@
       document.getElementById('inp-tarikh-selesai').value = '';
       document.getElementById('inp-ulasan-drafter').value = '';
       resetDrafterLampiran('');
+      drafterFileStash = {};
       drafterItemsState.forEach(r => {
         if (r.type === 'item') {
           r.drafter_status = '';
@@ -1961,8 +2023,8 @@
       }
 
       runServer('getChecklistSchema', [rec.jenis], schema => {
-        localStorage.setItem(LS_KEYS.SCHEMA_PREFIX + rec.jenis, JSON.stringify(schema));
-        applyCorrectionItems(schema);
+        cacheSchema(rec.jenis, schema);
+        if (correctionRecordId === rec.idSemakan) applyCorrectionItems(schema);
       });
 
       switchTab('drafter');
@@ -2002,14 +2064,7 @@
       const jenis = document.getElementById('inp-jenis').value;
       const loadEl = document.getElementById('drafter-loading');
 
-      const cachedSchema = localStorage.getItem(LS_KEYS.SCHEMA_PREFIX + jenis);
-      if (cachedSchema) {
-        try { applySchemaToDrafterState(JSON.parse(cachedSchema)); } catch (e) {}
-      } else {
-        loadEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="margin-right:8px;"></i>Memuatkan senarai item checklist...';
-        loadEl.classList.remove('hidden');
-        document.getElementById('drafter-table-wrap').classList.add('hidden');
-      }
+      const cachedSchema = showCachedChecklist(jenis);
 
       const cachedHod = localStorage.getItem(LS_KEYS.HOD_QUEUE_CACHE);
       if (cachedHod) {
@@ -2029,8 +2084,8 @@
             renderStaffModalList();
           }
           if (res.schema) {
-            localStorage.setItem(LS_KEYS.SCHEMA_PREFIX + jenis, JSON.stringify(res.schema));
-            applySchemaToDrafterState(res.schema);
+            cacheSchema(jenis, res.schema);
+            if (document.getElementById('inp-jenis').value === jenis) applySchemaToDrafterState(res.schema);
           }
           if (Array.isArray(res.hodQueue)) {
             hodQueueData = res.hodQueue;
@@ -2039,6 +2094,7 @@
             renderDrafterReturnedQueue();
             if (currentView === 'hod') renderHodQueueTable();
           }
+          prefetchSchemas();
         },
         err => {
           if (!cachedSchema) {
@@ -2251,11 +2307,14 @@
       // The page shows the cached checklist first; when the server sends back the same
       // checklist, do not rebuild the table (that would wipe focus while someone is typing).
       const sig = JSON.stringify([schema.tabName, !!schema.hasEvidenceTable, cleanSchemaRows]);
-      const sameAsShown = sig === lastAppliedSchemaSig && drafterItemsState.length > 0;
+      const sameAsShown = sig === lastAppliedSchemaSig && drafterItemsState.length > 0 &&
+        !!drafterSchema && drafterSchema.tabName === schema.tabName;
       const inCorrectionForSameType = correctionRecordId && drafterSchema && drafterSchema.tabName === schema.tabName;
       if (sameAsShown || inCorrectionForSameType) return;
       lastAppliedSchemaSig = sig;
       drafterPasteIdx = null;
+      stashDrafterFiles();
+      const stash = drafterFileStash[schema.tabName] || {};
       drafterSchema = Object.assign({}, schema, { rows: cleanSchemaRows });
       const draft = getDrafterDraftObj();
       const savedMap = (draft.byJenis && draft.byJenis[schema.tabName]) ? draft.byJenis[schema.tabName] : {};
@@ -2276,36 +2335,103 @@
           hod_ref_note: '',
           gambar_url: '',
           drafter_lampiran_url: '',
-          drafter_lampiran_baru: [],
+          drafter_lampiran_baru: stash[r.perkara] || [],
           return_reason: ''
         };
       });
       renderDrafterTable();
     }
 
+    // Fail yang dilampir tapi belum dihantar kekal walaupun tukar-tukar checklist.
+    let drafterFileStash = {};
+    function stashDrafterFiles() {
+      if (!drafterSchema || !drafterItemsState.length) return;
+      const map = {};
+      drafterItemsState.forEach(r => {
+        if (r.type === 'item' && r.drafter_lampiran_baru && r.drafter_lampiran_baru.length) map[r.perkara] = r.drafter_lampiran_baru;
+      });
+      drafterFileStash[drafterSchema.tabName] = map;
+    }
+
+    const SCHEMA_FRESH_MS = 5 * 60 * 1000;
+    const schemaFetchedAt = {};
+
+    function cacheSchema(jenis, schema) {
+      schemaFetchedAt[jenis] = Date.now();
+      try { localStorage.setItem(LS_KEYS.SCHEMA_PREFIX + jenis, JSON.stringify(schema)); } catch (e) {}
+    }
+
+    // Papar daripada cache serta-merta. Pulangkan false jika tiada cache.
+    function showCachedChecklist(jenis) {
+      const raw = localStorage.getItem(LS_KEYS.SCHEMA_PREFIX + jenis);
+      if (raw) {
+        try { applySchemaToDrafterState(JSON.parse(raw)); return true; } catch (e) {}
+      }
+      // Jangan biarkan item checklist lama di belakang skrin "Memuatkan".
+      stashDrafterFiles();
+      drafterSchema = null;
+      drafterItemsState = [];
+      const loadEl = document.getElementById('drafter-loading');
+      loadEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="margin-right:8px;"></i>Memuatkan senarai item checklist...';
+      loadEl.classList.remove('hidden');
+      document.getElementById('drafter-table-wrap').classList.add('hidden');
+      document.getElementById('drafter-evidence-wrap').classList.add('hidden');
+      updateDrafterTickCounter();
+      return false;
+    }
+
+    function onJenisChanged() {
+      const sel = document.getElementById('inp-jenis');
+      if (correctionRecordId && drafterSchema && sel.value !== drafterSchema.tabName) {
+        if (!confirm('Anda sedang membuat pembetulan. Batalkan pembetulan dan tukar checklist?')) {
+          sel.value = drafterSchema.tabName;
+          return;
+        }
+        cancelCorrectionMode();
+      }
+      flushDrafterDraftSave();
+      saveDrafterDraftToLocal();
+      loadDrafterChecklist();
+    }
+
     function loadDrafterChecklist() {
       const jenis = document.getElementById('inp-jenis').value;
-      const loadEl = document.getElementById('drafter-loading');
-
-      const cachedRaw = localStorage.getItem(LS_KEYS.SCHEMA_PREFIX + jenis);
-      if (cachedRaw) {
-        try { applySchemaToDrafterState(JSON.parse(cachedRaw)); } catch (e) {}
-      } else {
-        loadEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="margin-right:8px;"></i>Memuatkan senarai item checklist...';
-        loadEl.classList.remove('hidden');
-        document.getElementById('drafter-table-wrap').classList.add('hidden');
-      }
+      const shown = showCachedChecklist(jenis);
+      if (shown && Date.now() - (schemaFetchedAt[jenis] || 0) < SCHEMA_FRESH_MS) return;
+      const stillSelected = () => document.getElementById('inp-jenis').value === jenis;
 
       runServer('getChecklistSchema', [jenis],
         schema => {
-          localStorage.setItem(LS_KEYS.SCHEMA_PREFIX + jenis, JSON.stringify(schema));
-          applySchemaToDrafterState(schema);
+          cacheSchema(jenis, schema);
+          // Jawapan lambat untuk checklist yang sudah ditinggalkan tidak dipapar.
+          if (stillSelected()) applySchemaToDrafterState(schema);
         },
         err => {
-          if (!cachedRaw) showSchemaLoadError(loadEl, 'Gagal memuatkan checklist: ' + err.message);
+          if (!shown && stillSelected()) showSchemaLoadError(document.getElementById('drafter-loading'), 'Gagal memuatkan checklist: ' + err.message);
         },
         10000
       );
+    }
+
+    // Muat turun semua checklist satu demi satu di latar belakang, supaya tukar terus laju.
+    let isPrefetching = false;
+    function prefetchSchemas() {
+      if (isPrefetching) return;
+      isPrefetching = true;
+      const pending = JENIS_ORDER.slice();
+      const next = () => {
+        if (!currentUserSession || !navigator.onLine) { isPrefetching = false; return; }
+        if (isSyncingQueue) { setTimeout(next, 3000); return; } // utamakan penghantaran
+        const jenis = pending.shift();
+        if (!jenis) { isPrefetching = false; return; }
+        if (schemaFetchedAt[jenis]) { next(); return; }
+        runServer('getChecklistSchema', [jenis],
+          schema => { cacheSchema(jenis, schema); setTimeout(next, 150); },
+          () => setTimeout(next, 150),
+          15000
+        );
+      };
+      next();
     }
 
     function updateDrafterTickCounter() {
@@ -2473,6 +2599,7 @@
       if (!noFile) { alert('Sila isi No. File / Projek terlebih dahulu.'); return; }
       if (!noSheet) { alert('Sila isi No. Sheet / Helai terlebih dahulu.'); return; }
       if (!nama) { alert('Sila pilih Nama Pelukis / Pemproses.'); return; }
+      if (!drafterSchema || drafterSchema.tabName !== jenis) { alert('Checklist ' + jenis + ' masih dimuatkan. Sila tunggu sebentar.'); return; }
 
       const itemsOnly = drafterItemsState.filter(r => r.type === 'item').map(r => Object.assign({}, r, {
         drafter_lampiran_baru: (r.drafter_lampiran_baru || []).map(f => ({ name: f.name, data: f.data }))
@@ -2483,7 +2610,6 @@
         alert('Jumlah lampiran terlalu besar (' + fmtBytes(lampBytes) + '). Had sekali hantar ialah 30MB — sila kurangkan atau kecilkan fail.');
         return;
       }
-      const hasItemLamp = itemsOnly.some(r => r.drafter_lampiran_baru.length);
 
       const bukti = [];
       if (jenis === 'GPS' && document.getElementById('ev-gps-stn')) {
@@ -2522,36 +2648,12 @@
 
       // Fast path: save locally, show success at once, send to Google Sheets in the background.
       const queued = sendInBackground('submitDrafterChecklist', payload, kodPelan, { kind: 'drafter' });
-      if (queued) {
-        clearCurrentDrafterFormAfterSend(kodPelan, targetHod, pusinganLabel, navigator.onLine ? PENDING_ID_TEXT : 'OFFLINE-QUEUE', queued.id);
-        if (navigator.onLine) {
-          showToast('Checklist ' + kodPelan + ' disimpan · sedang dihantar ke ' + targetHod);
-        } else {
-          alert('Tiada sambungan internet. Rekod "' + kodPelan + '" disimpan secara OFFLINE dan akan dihantar automatik ke Google Sheets apabila internet pulih.');
-        }
-        return;
+      clearCurrentDrafterFormAfterSend(kodPelan, targetHod, pusinganLabel, navigator.onLine ? PENDING_ID_TEXT : 'OFFLINE-QUEUE', queued.id);
+      if (navigator.onLine) {
+        showToast('Checklist ' + kodPelan + ' disimpan · sedang dihantar ke ' + targetHod);
+      } else {
+        alert('Tiada sambungan internet. Rekod "' + kodPelan + '" disimpan secara OFFLINE dan akan dihantar automatik ke Google Sheets apabila internet pulih.');
       }
-
-      // Fallback (local storage full): send directly and wait for the server.
-      const btn = document.getElementById('btn-submit-hod');
-      btn.disabled = true;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menghantar ke ' + targetHod + '...';
-
-      runServer('submitDrafterChecklist', [payload],
-        res => {
-          btn.disabled = false;
-          btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Hantar Checklist ke HOD';
-          clearCurrentDrafterFormAfterSend(kodPelan, res.targetHod, pusinganLabel, res.idSemakan);
-          refreshHodPendingBadge();
-          showToast('Checklist ' + kodPelan + ' berjaya dihantar ke ' + res.targetHod);
-        },
-        err => {
-          btn.disabled = false;
-          btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Hantar Checklist ke HOD';
-          alert('Ralat Penghantaran: ' + err.message);
-        },
-        ((payload.lampiran_drafter_baru.length || hasItemLamp) ? 180000 : 30000)
-      );
     }
 
     function clearCurrentDrafterFormAfterSend(kodPelan, targetHod, pusinganLabel, idSemakan, queueId) {
@@ -3240,37 +3342,13 @@
 
       const label = `${activeHodRecord.noFile}-${activeHodRecord.noSheet} ${activeHodRecord.jenis}`;
       const queued = sendInBackground('submitHodReview', payload, label, { kind: 'hod-return' });
-      if (queued) {
-        localStorage.removeItem(LS_KEYS.HOD_DRAFT_PREFIX + activeHodRecord.idSemakan);
-        closeHodReview();
-        renderHodQueueTable();
-        updateHodPendingBadgeCount(hodQueueData);
-        showToast(navigator.onLine
-          ? 'Checklist ' + label + ' disimpan · sedang dikembalikan kepada Drafter'
-          : 'Tiada internet: pemulangan ' + label + ' disimpan dan akan dihantar apabila talian pulih');
-        return;
-      }
-
-      const btn = document.getElementById('btn-return-to-drafter');
-      btn.disabled = true;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Memulangkan...';
-
-      runServer('submitHodReview', [payload],
-        () => {
-          btn.disabled = false;
-          btn.innerHTML = '<i class="fa-solid fa-rotate-left"></i> Kembali ke Drafter (Pembetulan)';
-          localStorage.removeItem(LS_KEYS.HOD_DRAFT_PREFIX + activeHodRecord.idSemakan);
-          closeHodReview();
-          loadHodQueue();
-          showToast('Checklist dikembalikan kepada Drafter untuk pembetulan');
-        },
-        err => {
-          btn.disabled = false;
-          btn.innerHTML = '<i class="fa-solid fa-rotate-left"></i> Kembali ke Drafter (Pembetulan)';
-          alert('Ralat: ' + err.message);
-        },
-        (payload.lampiran_baru.length ? 180000 : 25000)
-      );
+      localStorage.removeItem(LS_KEYS.HOD_DRAFT_PREFIX + activeHodRecord.idSemakan);
+      closeHodReview();
+      renderHodQueueTable();
+      updateHodPendingBadgeCount(hodQueueData);
+      showToast(navigator.onLine
+        ? 'Checklist ' + label + ' disimpan · sedang dikembalikan kepada Drafter'
+        : 'Tiada internet: pemulangan ' + label + ' disimpan dan akan dihantar apabila talian pulih');
     }
 
     function renderHodReviewTable() {
@@ -3478,41 +3556,15 @@
 
       // Fast path: save locally, close the review at once, send to Google Sheets in the background.
       const queued = sendInBackground('submitHodReview', payload, label, { kind: 'hod' });
-      if (queued) {
-        localStorage.removeItem(LS_KEYS.HOD_DRAFT_PREFIX + activeHodRecord.idSemakan);
-        closeHodReview();
-        renderHodQueueTable();
-        updateHodPendingBadgeCount(hodQueueData);
-        if (navigator.onLine) {
-          showToast('Keputusan ' + label + ' disimpan · sedang dihantar');
-        } else {
-          alert('Tiada sambungan internet. Keputusan semakan "' + label + '" disimpan secara OFFLINE dan akan disegerakkan automatik apabila internet pulih.');
-        }
-        return;
+      localStorage.removeItem(LS_KEYS.HOD_DRAFT_PREFIX + activeHodRecord.idSemakan);
+      closeHodReview();
+      renderHodQueueTable();
+      updateHodPendingBadgeCount(hodQueueData);
+      if (navigator.onLine) {
+        showToast('Keputusan ' + label + ' disimpan · sedang dihantar');
+      } else {
+        alert('Tiada sambungan internet. Keputusan semakan "' + label + '" disimpan secara OFFLINE dan akan disegerakkan automatik apabila internet pulih.');
       }
-
-      // Fallback (local storage full, e.g. many photos): send directly and wait for the server.
-      const btn = document.getElementById('btn-confirm-hod');
-      btn.disabled = true;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan Keputusan...';
-
-      runServer('submitHodReview', [payload],
-        res => {
-          btn.disabled = false;
-          btn.innerHTML = '<i class="fa-solid fa-check-circle"></i> Sahkan & Simpan Keputusan KPI';
-          localStorage.removeItem(LS_KEYS.HOD_DRAFT_PREFIX + activeHodRecord.idSemakan);
-          closeHodReview();
-          refreshHodPendingBadge();
-          showToast(`Keputusan Disahkan · Skor KPI: ${res.skorKeseluruhan}%`);
-          switchTab('dashboard');
-        },
-        err => {
-          btn.disabled = false;
-          btn.innerHTML = '<i class="fa-solid fa-check-circle"></i> Sahkan & Simpan Keputusan KPI';
-          alert('Ralat Simpanan: ' + err.message);
-        },
-        (payload.lampiran_baru.length ? 180000 : 45000)
-      );
     }
 
     function loadDashboard() {
@@ -3771,6 +3823,7 @@
 
     function initApp() {
       initPwaFeatures();
+      loadQueueStore();
       updateOnlineSyncIndicator();
       renderStaffDropdowns();
       restoreDrafterHeaderFromLocal();
