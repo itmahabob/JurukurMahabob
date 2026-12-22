@@ -3548,6 +3548,7 @@ function checkSetup() {
 
         // Nama Client ikut No File (dari header "Nama Client" sheet master Status Site)
         let clientIndex = null;
+        let masterInfo = null;    // { clientHeader } dari muat terakhir (bukan cache)
         function clientOf(noFile) {
             const key = String(noFile || '').replace(/\s+/g, '').toUpperCase();
             if (!key || key === '-') return '';
@@ -3862,6 +3863,11 @@ function checkSetup() {
                 col[k] = -1;
                 for (const h of names) { const i = header.indexOf(h); if (i !== -1) { col[k] = i; break; } }
             });
+            // Nama Client: jika nama tepat tiada, cari header yang MENGANDUNGI client/klien/pelanggan
+            // (contoh "Client / Pemilik", "Nama Client (Pemilik Tanah)")
+            if (col.client === -1) col.client = header.findIndex(h => /\b(client|klien|pelanggan|customer)\b/.test(h));
+            masterInfo = { clientHeader: col.client >= 0 ? String(rows[0][col.client] || '').trim() : '' };
+            if (col.client === -1) console.warn('Sheet master: header "Nama Client" tak dijumpai. Header dijumpai:', rows[0]);
             if (col.tugas === -1 || col.kuantiti === -1) {
                 console.warn('Sheet master: header Tugasan/Kuantiti tak dijumpai. Header dijumpai:', rows[0]);
             }
@@ -3934,7 +3940,11 @@ function checkSetup() {
             const when = at ? new Date(at) : null;
             const p = n => String(n).padStart(2, '0');
             const stamp = when ? ` • dikemas kini ${formatTarikh(when)} ${p(when.getHours())}:${p(when.getMinutes())}` : '';
-            return `${files} No File • ${areas} Kawasan • ${tasks} Tugas${stamp}`;
+            const withClient = uniqueSorted(masterRows.filter(r => r.client).map(r => r.noFile)).length;
+            const clientNote = withClient ? ` • ${withClient} Nama Client`
+                : (masterInfo && !masterInfo.clientHeader) ? ' • lajur "Nama Client" tiada dalam sheet'
+                : ' • Nama Client kosong';
+            return `${files} No File • ${areas} Kawasan • ${tasks} Tugas${clientNote}${stamp}`;
         }
 
         function loadMasterData(manual) {
