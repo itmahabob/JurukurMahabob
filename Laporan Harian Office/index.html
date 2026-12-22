@@ -2,7 +2,7 @@
 <html lang="ms">
 <head>
 <meta charset="utf-8">
-<title>Laporan Harian Staff</title>
+<title>Laporan Harian Office</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -82,6 +82,70 @@
   .msg.err { color: var(--bad); } .msg.ok { color: var(--ok); } .msg.wait { color: var(--warn); }
   .sync { font-size: 11.5px; color: var(--muted); margin-top: 8px; }
   .mt { margin-top: 18px; }
+
+  /* Tab jabatan & paparan */
+  .bar { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; border-top: 1px solid rgba(255,255,255,.12); padding-top: 14px; }
+  .tabs { display: flex; gap: 4px; background: rgba(10,37,64,.45); border: 1px solid rgba(255,255,255,.12); border-radius: 10px; padding: 3px; }
+  .tabs button { background: none; border: 0; color: #cbd5e1; padding: 7px 16px; border-radius: 7px; }
+  .tabs button:hover { color: #fff; background: rgba(255,255,255,.08); }
+  .tabs button[aria-pressed="true"] { background: var(--yel); color: var(--ind-950); font-weight: 700; }
+  [hidden] { display: none !important; }
+
+  /* Dashboard HOD */
+  .pin-box { max-width: 420px; margin: 40px auto; }
+  .dbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 16px; }
+  .dbar h2 { margin: 0; font-size: 19px; font-weight: 750; flex: 1 1 220px; }
+  .dbar h2 small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
+  .dbar label { width: 150px; } .dbar .lbl { margin-top: 0; }
+  .kpis { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 10px; margin-bottom: 16px; }
+  .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 13px 14px; box-shadow: var(--sh-sm); }
+  .kpi span { display: block; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .kpi b { display: block; font-size: 25px; font-weight: 750; line-height: 1.25; }
+  .kpi b small { font-size: 14px; color: var(--muted); font-weight: 600; }
+  .kpi em { font-style: normal; font-size: 11.5px; color: var(--ink2); }
+  @media (max-width: 900px) { .kpis { grid-template-columns: repeat(3, minmax(0,1fr)); } }
+  @media (max-width: 480px) { .kpis { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+  .dgrid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; margin-bottom: 16px; align-items: start; }
+  @media (max-width: 820px) { .dgrid { grid-template-columns: minmax(0,1fr); } }
+  #dash .card { min-width: 0; } #dash .full { margin-bottom: 16px; }
+  .title small { font-size: 11.5px; color: var(--muted); font-weight: 500; }
+  .chip { display: inline-block; font-size: 11px; font-weight: 650; padding: 2px 8px; border-radius: 20px; white-space: nowrap; background: var(--line2); color: var(--ink2); }
+  .chip.bad { background: var(--bad-50); color: #B91C1C; } .chip.warn { background: var(--warn-50); color: #92400E; }
+  .chip.ok { background: var(--ok-50); color: #047857; } .chip.info { background: var(--ind-50); color: var(--ind-600); }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 14px; }
+  .rows { max-height: 330px; overflow: auto; }
+  .row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 9px 2px; border-bottom: 1px solid var(--line2); font-size: 12.5px; }
+  .row:last-child { border-bottom: 0; } .row b { font-weight: 650; } .row p { margin: 2px 0 0; color: var(--ink2); overflow-wrap: anywhere; white-space: pre-line; }
+  .row .chips { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; flex: 0 1 45%; }
+  .mini { padding: 3px 9px; font-size: 11.5px; }
+  .kosong { padding: 20px 12px; text-align: center; color: var(--muted); font-size: 12.5px; background: var(--bg); border-radius: var(--r-md); }
+  .tw { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: left; font-size: 11.5px; color: var(--muted); font-weight: 650; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 9px 10px; border-bottom: 1px solid var(--line2); vertical-align: middle; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  td small { display: block; color: var(--muted); overflow-wrap: anywhere; }
+  .prog { display: flex; align-items: center; gap: 8px; min-width: 110px; font-variant-numeric: tabular-nums; }
+  .prog i { flex: 1; height: 7px; border-radius: 4px; background: var(--line); overflow: hidden; } .prog i u { display: block; height: 100%; background: var(--ind-600); border-radius: 4px; }
+  .hg th, .hg td { padding: 2px; border: 0; text-align: center; }
+  .hg th:first-child { text-align: left; padding-right: 12px; position: sticky; left: 0; background: var(--surface); color: var(--ink); font-size: 12.5px; }
+  .hg thead th { font-size: 10.5px; line-height: 1.25; }
+  .sel { vertical-align: middle; width: 26px; height: 24px; border-radius: 5px; padding: 0; display: inline-grid; place-items: center; font-size: 11px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+  button.sel { background: var(--ind-600); border-color: var(--ind-600); color: #fff; } button.sel:hover { background: var(--ind-800); }
+  .sel.cuti { background: var(--line2); border-color: var(--line2); } .sel.tiada { border-color: #CBD5E1; } .sel.na { border-style: dotted; }
+  .lgd { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; font-size: 11.5px; color: var(--ink2); align-items: center; } .lgd .sel { width: 18px; height: 17px; margin-right: 5px; font-size: 9px; }
+  #lapIsi h4 { margin: 14px 0 2px; font-size: 12px; color: var(--muted); } #lapIsi p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; font-size: 13px; }
+
+  .urus { background: none; border: 0; padding: 5px 0 0; color: var(--yel); font-size: 12px; font-weight: 600; }
+  .urus:hover { text-decoration: underline; }
+  dialog { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 18px 20px; width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 40px); color: var(--ink); box-shadow: 0 20px 50px rgba(10,37,64,.3); }
+  dialog::backdrop { background: rgba(10,37,64,.5); }
+  .tambah { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .senarai { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-md); }
+  .senarai li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--line2); font-size: 13px; font-weight: 600; }
+  .senarai li:last-child { border-bottom: 0; }
+  .senarai small { color: var(--muted); font-weight: 500; }
+  .link.sah { background: var(--bad); color: #fff; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -92,20 +156,45 @@
       <div class="co">JURUKUR MAHABOB &amp; CO SDN BHD</div>
       <h1>LAPORAN HARIAN</h1>
     </div>
-    <div class="meta">
-      <span>JABATAN</span>
-      <select id="jabatan"></select>
+    <div class="meta" id="metaBorang">
       <span>NAMA</span>
       <div>
         <select id="namaSel" hidden></select>
         <input id="namaTxt" placeholder="Nama anda" autocomplete="name">
+        <button class="urus" id="urusNama" type="button">+ Tambah / padam nama</button>
       </div>
       <span>TARIKH</span>
       <input id="tarikh" type="date">
     </div>
+    <div class="bar">
+      <div class="tabs" id="tabJab" role="group" aria-label="Jabatan"></div>
+      <div class="tabs" id="tabView" role="group" aria-label="Paparan">
+        <button type="button" data-v="borang" aria-pressed="true">Isi laporan</button>
+        <button type="button" data-v="dash" aria-pressed="false">Dashboard HOD</button>
+      </div>
+    </div>
   </header>
 
-  <div class="grid">
+  <main id="dash" hidden>
+    <section class="card pin-box" id="dPin">
+      <div class="title"><b>Dashboard HOD</b></div>
+      <label><span class="lbl">PIN HOD</span><input id="dPinIn" type="password" autocomplete="off"></label>
+      <button class="btn mt" id="dBuka" type="button" style="width:100%">Buka dashboard</button>
+      <div class="msg" id="dPinMsg" role="status"></div>
+    </section>
+    <div id="dIsi" hidden>
+      <div class="dbar">
+        <h2><span id="dTajuk"></span><small id="dSub" role="status"></small></h2>
+        <label><span class="lbl">Tarikh</span><input id="dTarikh" type="date"></label>
+        <label><span class="lbl">Tempoh</span><select id="dHari"><option value="7">7 hari</option><option value="14" selected>14 hari</option><option value="30">30 hari</option></select></label>
+        <button class="ghost" id="dMuat" type="button">Muat semula</button>
+        <button class="ghost" id="dKunci" type="button">Kunci</button>
+      </div>
+      <div id="dBadan"></div>
+    </div>
+  </main>
+
+  <div class="grid" id="borang">
     <section class="card">
       <div class="title"><b>TUGASAN</b><button class="btn" id="addTask" type="button">+ Tambah tugasan</button></div>
       <div id="tasks"></div>
@@ -135,6 +224,23 @@
     </section>
   </div>
 </div>
+
+<dialog id="dlgLap" aria-labelledby="lapTajuk">
+  <div class="title"><b id="lapTajuk"></b><button class="ghost" id="lapTutup" type="button">Tutup</button></div>
+  <div id="lapIsi"></div>
+</dialog>
+
+<dialog id="dlg" aria-labelledby="dlgTajuk">
+  <div class="title"><b id="dlgTajuk">Urus nama staff</b><button class="ghost" id="dlgTutup" type="button">Tutup</button></div>
+  <label><span class="lbl">PIN HOD</span><input id="pin" type="password" autocomplete="off" placeholder="Perlu untuk tambah dan padam"></label>
+  <label><span class="lbl">Jabatan</span><select id="dlgJab"></select></label>
+  <label for="namaBaru"><span class="lbl">Tambah nama baru</span></label>
+  <div class="tambah"><input id="namaBaru" maxlength="60" autocomplete="off" placeholder="Contoh: ARINA"><button class="btn" id="btnTambah" type="button">Tambah</button></div>
+  <div class="msg" id="dlgMsg" role="status"></div>
+  <span class="lbl" id="dlgKira"></span>
+  <ul class="senarai" id="dlgSenarai"></ul>
+  <div class="sync">Padam hanya buang nama dari senarai. Laporan lama kekal dalam Sheet.</div>
+</dialog>
 
 <script>
 (function () {
@@ -184,17 +290,28 @@
 
   let staffList = ls.get('lh.senarai', []); // [{ nama, jabatan }] — simpanan terakhir, supaya borang terus sedia
   let jabatanList = ['UKUR', 'BIM'];
-  let state = { nama: ls.get(K_NAMA, ''), jabatan: ls.get(K_JAB, ''), tarikh: todayISO(), tasks: [blankTask()], statusNota: '', isu: '', plan: '' };
+  let state = { nama: ls.get(K_NAMA, ''), jabatan: ls.get(K_JAB, '') || 'UKUR', tarikh: todayISO(), tasks: [blankTask()], statusNota: '', isu: '', plan: '' };
   let errIds = new Set();
 
   // ---------- NAMA ----------
   function getNama() { return (staffList.length ? $('namaSel').value : $('namaTxt').value).trim(); }
+  // Tab jabatan: dalam borang ia tukar senarai nama, dalam dashboard ia tukar dashboard
+  let view = 'borang', dashJab = '';
+  function renderTab() {
+    const aktifJab = view === 'dash' ? dashJab : state.jabatan;
+    const t = $('tabJab'); t.textContent = '';
+    jabatanList.forEach(j => {
+      const b = el('button', { type: 'button', textContent: j });
+      b.setAttribute('aria-pressed', String(j === aktifJab));
+      b.onclick = () => {
+        if (view === 'dash') { dashJab = j; renderTab(); muatDash(); }
+        else if (j !== state.jabatan) { setJabatan(j); setNamaUI(); ubahNama(); }
+      };
+      t.append(b);
+    });
+  }
   function setNamaUI() {
-    const jab = $('jabatan');
-    jab.textContent = '';
-    jab.append(new Option('Pilih jabatan…', ''));
-    jabatanList.forEach(j => jab.append(new Option(j, j)));
-    jab.value = jabatanList.includes(state.jabatan) ? state.jabatan : '';
+    renderTab();
     if (staffList.length) {
       // Staff yang belum ada jabatan dalam Sheet dipaparkan dalam semua jabatan
       const nama = staffList.filter(s => !state.jabatan || !s.jabatan || s.jabatan === state.jabatan).map(s => s.nama);
@@ -390,16 +507,328 @@
 
   // ---------- SALIN & WHATSAPP ----------
   const teksOut = () => { const t = $('out').textContent; return /^LAPORAN HARIAN/.test(t) ? t : ''; };
+  async function salinTeks(t) {
+    try { await navigator.clipboard.writeText(t); return true; }
+    catch (e) { const ta = el('textarea', { value: t }); document.body.append(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; }
+  }
   $('copy').onclick = async () => {
     const t = teksOut(); if (!t) { msg('Jana laporan dulu.', 'err'); return; }
-    try { await navigator.clipboard.writeText(t); }
-    catch (e) { const ta = el('textarea', { value: t }); document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+    if (!await salinTeks(t)) { msg('Tak dapat salin. Pilih teks secara manual.', 'err'); return; }
     msg('Disalin.', 'ok');
   };
   $('wa').onclick = () => {
     const t = teksOut(); if (!t) { msg('Jana laporan dulu.', 'err'); return; }
     window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
   };
+
+  // ---------- URUS NAMA ----------
+  let dlgSibuk = false;
+  function dlgMsg(t, cls) { $('dlgMsg').textContent = t; $('dlgMsg').className = 'msg ' + (cls || ''); }
+  function terimaStaff(senarai) {
+    staffList = senarai || []; ls.set('lh.senarai', staffList);
+    setNamaUI(); ubahNama();
+  }
+  function renderUrus() {
+    const jab = $('dlgJab').value;
+    const ada = staffList.filter(s => !s.jabatan || s.jabatan === jab);
+    $('dlgKira').textContent = 'Senarai ' + jab + ' (' + ada.length + ')';
+    const ul = $('dlgSenarai'); ul.textContent = '';
+    if (!ada.length) ul.append(el('li', null, [el('small', { textContent: 'Belum ada nama.' })]));
+    ada.forEach(s => {
+      const b = el('button', { className: 'link', type: 'button', textContent: 'Padam' });
+      b.setAttribute('aria-label', 'Padam ' + s.nama);
+      let tm = null;
+      b.onclick = () => {
+        if (!tm) { // klik pertama minta sahkan, klik kedua baru padam
+          b.textContent = 'Sahkan padam?'; b.classList.add('sah');
+          tm = setTimeout(() => { tm = null; b.textContent = 'Padam'; b.classList.remove('sah'); }, 4000);
+          return;
+        }
+        clearTimeout(tm); tm = null;
+        b.textContent = 'Padam'; b.classList.remove('sah');
+        urus('padamStaff', [s.nama], s.nama + ' dah dipadam.');
+      };
+      ul.append(el('li', null, [el('span', { textContent: s.nama }), b]));
+    });
+  }
+  async function urus(fn, args, berjaya) {
+    if (dlgSibuk) return false;
+    const pin = $('pin').value.trim();
+    if (!pin) { dlgMsg('Masukkan PIN HOD dulu.', 'err'); $('pin').focus(); return false; }
+    dlgSibuk = true; $('btnTambah').disabled = true; dlgMsg('Menyimpan…', 'wait');
+    try {
+      const r = await api(fn, pin, ...args);
+      terimaStaff(r.staff); renderUrus(); dlgMsg(berjaya, 'ok');
+      return true;
+    } catch (e) {
+      dlgMsg(!e.tolak ? 'Sheet tak dapat dihubungi. Semak internet dan cuba lagi.'
+        : /tidak dibenarkan/i.test(e.message) ? 'Code.gs dalam Apps Script masih versi lama. Ganti kod dan deploy New version.' : e.message, 'err');
+      return false;
+    } finally { dlgSibuk = false; $('btnTambah').disabled = false; }
+  }
+  async function tambahNama() {
+    const nama = $('namaBaru').value.replace(/\s+/g, ' ').trim().toUpperCase();
+    if (!nama) { dlgMsg('Taip nama dulu.', 'err'); $('namaBaru').focus(); return; }
+    if (await urus('tambahStaff', [nama, $('dlgJab').value], nama + ' dah ditambah.')) { $('namaBaru').value = ''; $('namaBaru').focus(); }
+  }
+  $('urusNama').onclick = () => {
+    const s = $('dlgJab'); s.textContent = '';
+    jabatanList.forEach(j => s.append(new Option(j, j)));
+    s.value = state.jabatan || jabatanList[0];
+    $('pin').value = pinHod;
+    dlgMsg(''); renderUrus(); $('dlg').showModal();
+  };
+  $('dlgTutup').onclick = () => $('dlg').close();
+  $('dlg').addEventListener('close', () => { $('pin').value = ''; $('namaBaru').value = ''; });
+  $('dlgJab').addEventListener('change', () => { dlgMsg(''); renderUrus(); });
+  $('btnTambah').onclick = tambahNama;
+  $('namaBaru').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); tambahNama(); } });
+
+  // ---------- DASHBOARD HOD ----------
+  const K_PIN = 'lh.pin'; // sessionStorage: hilang bila tab ditutup
+  let pinHod = ''; try { pinHod = sessionStorage.getItem(K_PIN) || ''; } catch (e) {}
+  function setPin(p) { pinHod = p; try { p ? sessionStorage.setItem(K_PIN, p) : sessionStorage.removeItem(K_PIN); } catch (e) {} }
+
+  const HARI_AMBIL = 30, HAMPIR = 3, SENYAP = 5; // ambil 30 hari; deadline dekat = 3 hari; tiada update = 5 hari
+  const TIADA_ISU = new Set(['', '-', '0', 'tiada', 'tiada isu', 'tiada masalah', 'tak ada', 'takde', 'none', 'no', 'nil', 'n/a', 'na']);
+  const keD = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
+  const keIso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const tolak = (iso, n) => { const d = keD(iso); d.setDate(d.getDate() - n); return keIso(d); };
+  const beza = (a, b) => Math.round((keD(a) - keD(b)) / 864e5);
+  const hujung = iso => { const h = keD(iso).getDay(); return h === 0 || h === 6; };
+  const HARI = ['Ahd', 'Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab'];
+
+  // Jam kerja sehari: masa yang bertindih digabung, tak dikira dua kali
+  function jamSehari(tasks) {
+    const min = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+    const sela = tasks.flatMap(t => t.masa || []).filter(m => m.mula && m.tamat).map(m => [min(m.mula), min(m.tamat)]).filter(x => x[1] > x[0]).sort((a, b) => a[0] - b[0]);
+    let jum = 0, akhir = -1;
+    sela.forEach(([a, b]) => { a = Math.max(a, akhir); if (b > a) { jum += b - a; akhir = b; } });
+    return jum / 60;
+  }
+
+  // Keadaan terkini setiap job bagi setiap staff
+  function kiraJob(laporan, hariIni) {
+    const peta = new Map();
+    laporan.slice().sort((a, b) => a.tarikh < b.tarikh ? -1 : 1).forEach(l => {
+      const seHari = new Map();
+      l.tasks.filter(isJob).forEach(t => {
+        const nama = (t.nama || '').trim() || '(tiada nama)';
+        const k = l.nama + '|' + nama.toUpperCase().replace(/\s+/g, ' ');
+        if (!seHari.has(k)) seHari.set(k, { nama, list: [] });
+        seHari.get(k).list.push(t);
+      });
+      seHari.forEach((v, k) => {
+        // Job sama ditulis lebih sekali dalam satu laporan: ambil bahagian yang belum siap
+        const belum = v.list.filter(t => t.status ? t.status !== 'siap' : t.progress !== '100');
+        const src = belum.length ? belum : v.list;
+        const pr = src.map(t => t.progress).filter(p => p !== '' && p != null).map(Number);
+        const dl = src.map(t => t.deadline).filter(Boolean).sort();
+        const lama = peta.get(k);
+        const sejarah = lama ? lama.sejarah : [];
+        const progress = pr.length ? Math.min(...pr) : null;
+        sejarah.push({ tarikh: l.tarikh, progress });
+        peta.set(k, { staff: l.nama, job: v.nama, siap: !belum.length, rework: belum.some(t => t.status === 'rework'), progress,
+          deadline: dl[0] || '', kategori: [...new Set(src.map(t => (t.category || '').trim()).filter(Boolean))].join(', '),
+          sub: src.map(t => (t.sub || '').trim()).filter(Boolean).join(', '), update: l.tarikh, sejarah });
+      });
+    });
+    const semua = [...peta.values()];
+    semua.forEach(j => {
+      j.baki = j.deadline ? beza(j.deadline, hariIni) : null;
+      j.lewat = !j.siap && j.baki != null && j.baki < 0;
+      j.senyap = beza(hariIni, j.update);
+      // Progress sama dalam 3 laporan berturut-turut atau lebih
+      const s = j.sejarah.slice(-3);
+      j.statik = !j.siap && s.length === 3 && s[0].progress != null && s.every(x => x.progress === s[0].progress);
+      j.tanda = [];
+      if (j.siap) return;
+      if (j.lewat) j.tanda.push(['bad', 'Lewat ' + -j.baki + ' hari']);
+      if (j.rework) j.tanda.push(['bad', 'Rework']);
+      if (!j.lewat && j.baki != null && j.baki <= HAMPIR) j.tanda.push(['warn', j.baki === 0 ? 'Deadline hari ini' : 'Deadline ' + j.baki + ' hari lagi']);
+      if (j.statik) j.tanda.push(['warn', 'Progress tak bergerak']);
+      if (j.senyap >= SENYAP) j.tanda.push(['warn', 'Tiada update ' + j.senyap + ' hari']);
+    });
+    return semua;
+  }
+
+  let dData = null, dNo = 0;
+  async function muatDash() {
+    const ada = !!pinHod;
+    $('dPin').hidden = ada; $('dIsi').hidden = !ada;
+    if (!ada) { $('dPinIn').focus(); return; }
+    const jab = dashJab, tarikh = $('dTarikh').value || todayISO(), no = ++dNo;
+    $('dTajuk').textContent = 'Dashboard ' + jab;
+    if (dData && (dData.jabatan !== jab || dData.akhir !== tarikh)) { dData = null; $('dBadan').textContent = ''; }
+    $('dSub').textContent = 'Memuatkan…';
+    try {
+      const d = await api('getDashboard', pinHod, jab, tarikh, HARI_AMBIL);
+      if (no !== dNo) return; // pengguna dah tukar jabatan / tarikh
+      dData = d; $('dPinMsg').textContent = ''; renderDash();
+    } catch (e) {
+      if (no !== dNo) return;
+      if (e.tolak && /PIN/i.test(e.message)) {
+        setPin(''); dData = null; $('dBadan').textContent = '';
+        $('dPin').hidden = false; $('dIsi').hidden = true;
+        $('dPinMsg').textContent = e.message; $('dPinMsg').className = 'msg err'; $('dPinIn').focus();
+      } else {
+        $('dSub').textContent = !e.tolak ? 'Sheet tak dapat dihubungi. Tekan Muat semula untuk cuba lagi.'
+          : /tidak dibenarkan/i.test(e.message) ? 'Code.gs dalam Apps Script masih versi lama. Ganti kod dan deploy New version.' : e.message;
+      }
+    }
+  }
+
+  const teks = (tag, t, cls) => el(tag, { textContent: t, className: cls || '' });
+  const chip = (cls, t) => teks('span', t, 'chip ' + cls);
+  const kosong = t => teks('div', t, 'kosong');
+  function panel(tajuk, nota, isi, cls) {
+    return el('section', { className: 'card ' + (cls || '') }, [el('div', { className: 'title' }, [teks('b', tajuk), nota instanceof Node ? nota : teks('small', nota || '')])].concat(isi));
+  }
+  function jadual(kepala, baris) {
+    const cel = (tag, v, n) => { const c = el(tag, n ? { className: 'n' } : null); c.append(v instanceof Node ? v : String(v)); return c; };
+    return el('div', { className: 'tw' }, [el('table', null, [
+      el('thead', null, [el('tr', null, kepala.map(k => cel('th', k[0], k[1])))]),
+      el('tbody', null, baris.map(r => el('tr', null, r.map((v, i) => cel('td', v, kepala[i][1]))))),
+    ])]);
+  }
+  function progBar(p) {
+    if (p == null) return teks('span', '–');
+    const u = el('u'); u.style.width = p + '%';
+    return el('div', { className: 'prog' }, [el('i', null, [u]), teks('span', p + '%')]);
+  }
+  const jam1 = j => j ? j.toFixed(1) : '–';
+
+  function renderDash() {
+    const d = dData; if (!d) return;
+    const hari = Number($('dHari').value), awal = tolak(d.akhir, hari - 1);
+    const tempoh = d.laporan.filter(l => l.tarikh >= awal);
+    const seLap = new Map(d.laporan.map(l => [l.tarikh + '|' + l.nama, l]));
+    const hariIni = d.laporan.filter(l => l.tarikh === d.akhir);
+    const belum = d.staff.filter(n => !seLap.has(d.akhir + '|' + n));
+    const dahStaff = d.staff.length - belum.length;
+    const jobs = kiraJob(d.laporan, d.akhir);
+    const aktifJ = jobs.filter(j => !j.siap), siapJ = jobs.filter(j => j.siap && j.update >= awal);
+    const lewat = aktifJ.filter(j => j.lewat), rework = aktifJ.filter(j => j.rework);
+    // Hari bekerja dikira dari laporan pertama jabatan ini, supaya hari sebelum sistem mula tak dikira ponteng
+    const hariKerja = [];
+    for (let i = hari - 1; i >= 0; i--) { const t = tolak(d.akhir, i); if (!hujung(t) && d.mula && t >= d.mula) hariKerja.push(t); }
+    const hantarKerja = n => hariKerja.filter(t => seLap.has(t + '|' + n)).length;
+    const patut = hariKerja.length * d.staff.length;
+    const kadar = patut ? Math.round(d.staff.reduce((a, n) => a + hantarKerja(n), 0) / patut * 100) : null;
+
+    $('dSub').textContent = 'Setakat ' + fmt(d.akhir) + '. Dimuat ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    const kpi = (l, v, kecil, nota) => el('div', { className: 'kpi' }, [teks('span', l), el('b', null, [String(v), teks('small', kecil || '')]), teks('em', nota)]);
+    const out = $('dBadan'); out.textContent = '';
+    out.append(el('div', { className: 'kpis' }, [
+      kpi('Dah hantar', dahStaff, '/' + d.staff.length, belum.length ? belum.length + ' belum hantar' : 'Semua dah hantar'),
+      kpi('Kadar hantar', kadar == null ? '–' : kadar + '%', '', hariKerja.length + ' hari bekerja'),
+      kpi('Job aktif', aktifJ.length, '', new Set(aktifJ.map(j => j.staff)).size + ' staff'),
+      kpi('Lewat deadline', lewat.length, '', lewat.length ? 'Perlu tindakan' : 'Tiada'),
+      kpi('Rework', rework.length, '', rework.length ? 'Belum selesai' : 'Tiada'),
+      kpi('Job siap', siapJ.length, '', hari + ' hari terakhir'),
+    ]));
+
+    // Penghantaran hari ini
+    const isiH = [];
+    if (!d.staff.length) isiH.push(kosong('Belum ada nama staff untuk jabatan ini.'));
+    if (belum.length) {
+      const salin = el('button', { className: 'ghost mini', type: 'button', textContent: 'Salin peringatan' });
+      salin.onclick = async () => {
+        const t = 'Peringatan laporan harian ' + d.jabatan + ' (' + fmt(d.akhir) + ')\n\nBelum hantar:\n' + belum.map((n, i) => (i + 1) + '. ' + n).join('\n') + '\n\nMohon hantar hari ini. Terima kasih.';
+        salin.textContent = await salinTeks(t) ? 'Dah disalin' : 'Gagal salin';
+        setTimeout(() => { salin.textContent = 'Salin peringatan'; }, 2000);
+      };
+      isiH.push(el('div', { className: 'row' }, [teks('b', 'Belum hantar (' + belum.length + ')'), salin]), el('div', { className: 'pills' }, belum.map(n => chip('bad', n))));
+    }
+    if (hariIni.length) isiH.push(teks('b', 'Dah hantar (' + hariIni.length + ')', 'lbl'), el('div', { className: 'rows' }, hariIni.map(l => {
+      const b = el('button', { className: 'ghost mini', type: 'button', textContent: 'Lihat' }); b.setAttribute('aria-label', 'Lihat laporan ' + l.nama); b.onclick = () => bukaLaporan(l);
+      return el('div', { className: 'row' }, [el('div', null, [teks('b', l.nama), teks('p', l.tasks.length + ' tugasan, ' + jam1(jamSehari(l.tasks)) + ' jam. Dihantar ' + l.masa)]), b]);
+    })));
+
+    // Perlu perhatian
+    const berat = j => (j.lewat ? 1000 - j.baki : 0) + (j.rework ? 500 : 0) + j.tanda.length;
+    const perhatian = aktifJ.filter(j => j.tanda.length).sort((a, b) => berat(b) - berat(a));
+    out.append(el('div', { className: 'dgrid' }, [
+      panel('Penghantaran ' + fmt(d.akhir), '', isiH),
+      panel('Perlu perhatian', perhatian.length + ' job', [perhatian.length ? el('div', { className: 'rows' }, perhatian.map(j =>
+        el('div', { className: 'row' }, [el('div', null, [teks('b', j.job), teks('p', j.staff + (j.deadline ? ', deadline ' + fmt(j.deadline) : ''))]), el('div', { className: 'chips' }, j.tanda.map(t => chip(t[0], t[1])))]))) : kosong('Tiada job yang bermasalah.')]),
+    ]));
+
+    // Job aktif
+    const susun = aktifJ.slice().sort((a, b) => (a.deadline || '9999') < (b.deadline || '9999') ? -1 : 1);
+    out.append(panel('Job aktif', 'Keadaan terkini dari laporan 30 hari terakhir', [susun.length ? jadual([['Job'], ['Staff'], ['Kategori'], ['Progress'], ['Status'], ['Deadline', 1], ['Update', 1]], susun.map(j => [
+      el('div', null, [teks('b', j.job), teks('small', j.sub)]), j.staff, j.kategori || '–', progBar(j.progress),
+      j.rework ? chip('bad', 'Rework') : chip('info', 'In progress'),
+      el('div', null, [j.deadline ? fmt(j.deadline) : '–', teks('small', j.baki == null ? '' : j.baki < 0 ? 'Lewat ' + -j.baki + ' hari' : j.baki === 0 ? 'Hari ini' : j.baki + ' hari lagi')]),
+      j.senyap === 0 ? 'Hari ini' : j.senyap + ' hari lalu',
+    ])) : kosong('Tiada job aktif.')], 'full'));
+
+    // Ikut staff
+    const nama = [...new Set(d.staff.concat(tempoh.map(l => l.nama)))];
+    out.append(panel('Ikut staff', hari + ' hari terakhir', [nama.length ? jadual([['Staff'], ['Hantar', 1], ['Job aktif', 1], ['Siap', 1], ['Rework', 1], ['Lewat', 1], ['Jam', 1], ['Purata jam sehari', 1]], nama.map(n => {
+      const lap = tempoh.filter(l => l.nama === n), jam = lap.map(l => jamSehari(l.tasks)).filter(Boolean), jum = jam.reduce((a, b) => a + b, 0), m = j => j.staff === n;
+      return [teks('b', n), hantarKerja(n) + '/' + hariKerja.length, aktifJ.filter(m).length, siapJ.filter(m).length, rework.filter(m).length, lewat.filter(m).length, jam1(jum), jam1(jam.length ? jum / jam.length : 0)];
+    })) : kosong('Tiada data.')], 'full'));
+
+    // Grid penghantaran
+    const lajur = []; for (let i = hari - 1; i >= 0; i--) lajur.push(tolak(d.akhir, i));
+    const sel = (cls, t, tip) => el('span', { className: 'sel ' + cls, textContent: t, title: tip || '' });
+    const tb = el('table', { className: 'hg' }, [
+      el('thead', null, [el('tr', null, [el('th')].concat(lajur.map(t => el('th', null, [HARI[keD(t).getDay()], el('br'), String(keD(t).getDate())]))))]),
+      el('tbody', null, d.staff.map(n => el('tr', null, [teks('th', n)].concat(lajur.map(t => {
+        const l = seLap.get(t + '|' + n); let c;
+        if (l) { c = el('button', { className: 'sel', type: 'button', textContent: '✓', title: n + ', ' + fmt(t) + ': ' + l.tasks.length + ' tugasan' }); c.setAttribute('aria-label', 'Lihat laporan ' + n + ' ' + fmt(t)); c.onclick = () => bukaLaporan(l); }
+        else if (!d.mula || t < d.mula) c = sel('na', '', 'Sebelum laporan pertama');
+        else if (hujung(t)) c = sel('cuti', '', 'Hujung minggu');
+        else c = sel('tiada', '–', n + ', ' + fmt(t) + ': tiada laporan');
+        return el('td', null, [c]);
+      }))))),
+    ]);
+    const dah = sel('', '✓'); dah.style.cssText = 'background:var(--ind-600);color:#fff;border-color:var(--ind-600)';
+    out.append(panel('Rekod penghantaran', 'Tekan ✓ untuk baca laporan', d.staff.length ? [el('div', { className: 'tw' }, [tb]), el('div', { className: 'lgd' }, [
+      el('span', null, [dah, 'Dah hantar']), el('span', null, [sel('tiada', '–'), 'Tiada laporan']), el('span', null, [sel('cuti', ''), 'Sabtu / Ahad']), el('span', null, [sel('na', ''), 'Sebelum sistem mula']),
+    ])] : [kosong('Tiada data.')], 'full'));
+
+    // Isu & perancangan
+    const isu = tempoh.filter(l => !TIADA_ISU.has(l.isu.trim().toLowerCase())).sort((a, b) => a.tarikh < b.tarikh ? 1 : -1);
+    const plan = hariIni.filter(l => l.plan.trim());
+    const senarai = (arr, k, tarikh) => el('div', { className: 'rows' }, arr.map(l => el('div', { className: 'row' }, [el('div', null, [teks('b', l.nama), teks('p', l[k].trim())]), tarikh ? chip('', fmt(l.tarikh)) : ''])));
+    out.append(el('div', { className: 'dgrid' }, [
+      panel('Isu dilapor', hari + ' hari terakhir', [isu.length ? senarai(isu, 'isu', true) : kosong('Tiada isu dilapor.')]),
+      panel('Perancangan seterusnya', fmt(d.akhir), [plan.length ? senarai(plan, 'plan') : kosong('Belum ada perancangan untuk tarikh ini.')]),
+    ]));
+  }
+
+  function bukaLaporan(l) {
+    $('lapTajuk').textContent = l.nama + ', ' + fmt(l.tarikh);
+    const b = $('lapIsi'); b.textContent = '';
+    l.tasks.forEach((t, i) => {
+      const info = [t.category, t.progress !== '' ? t.progress + '%' : '', (STATUS[t.status] || ''), masaStr(t), t.deadline ? 'deadline ' + fmt(t.deadline) : ''].filter(Boolean).join(', ');
+      b.append(el('div', { className: 'row' }, [el('div', null, [teks('b', (i + 1) + '. ' + (t.nama || '')), teks('p', (t.sub || '').trim()), teks('p', info)])]));
+    });
+    if (!l.tasks.length) b.append(kosong('Tiada tugasan.'));
+    [['Status', l.statusNota], ['Isu', l.isu], ['Perancangan seterusnya', l.plan]].forEach(([k, v]) => { if (v.trim()) b.append(teks('h4', k), teks('p', v.trim())); });
+    $('dlgLap').showModal();
+  }
+  $('lapTutup').onclick = () => $('dlgLap').close();
+
+  function tukarView(v) {
+    view = v;
+    $('tabView').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+    $('metaBorang').hidden = v === 'dash'; $('borang').hidden = v === 'dash'; $('dash').hidden = v !== 'dash';
+    if (v === 'dash') { dashJab = state.jabatan; if (!$('dTarikh').value) $('dTarikh').value = todayISO(); }
+    renderTab();
+    if (v === 'dash') muatDash();
+  }
+  $('tabView').addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.v !== view) tukarView(b.dataset.v); });
+  const bukaDash = () => { const p = $('dPinIn').value.trim(); if (!p) return; setPin(p); $('dPinIn').value = ''; muatDash(); };
+  $('dBuka').onclick = bukaDash;
+  $('dPinIn').addEventListener('keydown', e => { if (e.key === 'Enter') bukaDash(); });
+  $('dKunci').onclick = () => { dNo++; setPin(''); dData = null; $('dBadan').textContent = ''; $('dPinMsg').textContent = ''; muatDash(); };
+  $('dMuat').onclick = muatDash;
+  $('dTarikh').addEventListener('change', muatDash);
+  $('dHari').addEventListener('change', renderDash);
+  setInterval(() => { if (view === 'dash' && pinHod && !document.hidden && !$('dlgLap').open) muatDash(); }, 5 * 60 * 1000);
 
   // ---------- EVENTS ----------
   $('addTask').onclick = () => { state.tasks.push(blankTask()); save(); renderTasks(); };
@@ -418,7 +847,6 @@
     if (!lama && aktif().length && !ls.get(draftKey(), null)) { simpanDraf(); ls.del(K_DRAFT + state.tarikh + '|'); return; }
     if (!loadDraft()) tarikDariSheet();
   }
-  $('jabatan').addEventListener('change', () => { setJabatan($('jabatan').value); setNamaUI(); ubahNama(); });
   $('namaSel').addEventListener('change', ubahNama);
   $('namaTxt').addEventListener('change', ubahNama);
   $('tarikh').addEventListener('change', () => {
