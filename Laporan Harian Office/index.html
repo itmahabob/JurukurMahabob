@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<title>Laporan Harian Staff</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap">
+<style>
+  /* Tema: JMC Operations Hub (indigo + kuning) */
+  :root {
+    --ind-950:#0A2540; --ind-900:#0F2A52; --ind-800:#13346B; --ind-600:#1D4ED8; --ind-500:#3B82F6; --ind-100:#DBEAFE; --ind-50:#EFF6FF;
+    --yel:#FACC15; --yel-50:#FEF9C3; --yel-ink:#0A2540;
+    --bg:#F1F5F9; --surface:#ffffff; --line:#E2E8F0; --line2:#F1F5F9;
+    --ink:#0F172A; --ink2:#334155; --muted:#64748B;
+    --ok:#059669; --ok-50:#ECFDF5; --warn:#D97706; --warn-50:#FFFBEB; --bad:#DC2626; --bad-50:#FEF2F2;
+    --f:'Inter','Segoe UI',system-ui,-apple-system,Arial,sans-serif;
+    --r-lg:16px; --r-md:12px; --r-sm:8px;
+    --sh-sm:0 1px 2px rgba(15,23,42,.04),0 1px 3px rgba(15,23,42,.03);
+    --sh-md:0 4px 14px -2px rgba(15,23,42,.06),0 2px 6px -2px rgba(15,23,42,.04);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--f); background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  :focus-visible { outline: 2px solid var(--yel); outline-offset: 2px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 20px 16px 40px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 18px 20px; box-shadow: var(--sh-sm); }
+
+  /* Header ikut hero hub: gradient indigo, teks putih */
+  header.card { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; margin-bottom: 18px;
+    background: linear-gradient(135deg, var(--ind-950) 0%, var(--ind-800) 100%); border-color: var(--ind-900); box-shadow: var(--sh-md); }
+  h1 { margin: 2px 0 0; color: #fff; font-size: 23px; font-weight: 780; font-stretch: 115%; letter-spacing: -.3px; line-height: 1.15; }
+  .co { font-size: 11px; letter-spacing: 1.5px; color: var(--yel); font-weight: 700; }
+  .meta { display: grid; grid-template-columns: auto 220px; gap: 8px 12px; align-items: center; }
+  .meta span { font-size: 11px; letter-spacing: .7px; color: #cbd5e1; font-weight: 650; }
+  .meta input, .meta select { border-color: rgba(255,255,255,.18); }
+
+  .grid { display: grid; grid-template-columns: minmax(0,1.45fr) minmax(0,1fr); gap: 16px; align-items: start; }
+  @media (max-width: 820px) { .grid { grid-template-columns: minmax(0,1fr); } .meta { grid-template-columns: auto 1fr; width: 100%; } }
+
+  /* Tajuk panel ikut .ph h3 hub: bar kuning di kiri */
+  .title { display: flex; align-items: center; justify-content: space-between; gap: 9px; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+  .title b { display: flex; align-items: center; gap: 9px; color: var(--ink); font-size: 14.5px; font-weight: 720; font-stretch: 106%; }
+  .title b::before { content: ""; width: 4px; height: 16px; border-radius: 2px; background: var(--yel); flex: none; }
+
+  input, select, textarea { width: 100%; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 8px 11px; transition: border-color .15s; }
+  textarea { resize: vertical; min-height: 54px; }
+  input:hover, select:hover, textarea:hover { border-color: #CBD5E1; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--ind-100); border-color: var(--ind-600); }
+  label { display: block; }
+  .lbl { display: block; font-size: 12px; color: var(--muted); font-weight: 600; margin: 9px 0 4px; }
+
+  /* Butang ikut .btn hub */
+  button { font: inherit; cursor: pointer; border: 1px solid var(--line); border-radius: 9px; padding: 8px 13px; font-size: 12.5px; font-weight: 600; white-space: nowrap; transition: border-color .15s, color .15s, background .15s; }
+  .btn { background: var(--ind-600); border-color: var(--ind-600); color: #fff; }
+  .btn:hover { background: var(--ind-800); border-color: var(--ind-800); }
+  .btn:disabled { opacity: .6; cursor: wait; }
+  #jana { padding: 11px 13px; font-size: 13.5px; }
+  .ghost { background: var(--surface); color: var(--ink); }
+  .ghost:hover { border-color: var(--ind-600); color: var(--ind-600); }
+  .link { background: none; border: 0; color: var(--bad); padding: 4px 7px; font-size: 12px; font-weight: 650; border-radius: 7px; }
+  .link:hover { background: var(--bad-50); }
+
+  .task { border: 1px solid var(--line); border-left: 3px solid var(--ind-600); border-radius: var(--r-md); padding: 12px 14px; margin-bottom: 12px; background: #FAFBFD; }
+  .task.err { border-left-color: var(--bad); background: var(--bad-50); }
+  .task-head { display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; align-items: end; }
+  .no { color: var(--ind-800); font-weight: 750; font-size: 16px; padding-bottom: 8px; font-variant-numeric: tabular-nums; }
+  .row3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+  .row-masa { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; }
+  @media (max-width: 520px) { .row3 { grid-template-columns: minmax(0,1fr); } }
+
+  /* Kiraan ikut .stat hub */
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 9px; margin-bottom: 12px; }
+  .stat { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 12px; }
+  .stat b { display: block; font-size: 19px; font-weight: 750; font-stretch: 110%; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 11.5px; color: var(--muted); font-weight: 550; }
+  .s-ok b { color: var(--ok); } .s-pr b { color: var(--warn); } .s-rw b { color: var(--bad); }
+
+  pre#out { white-space: pre-wrap; word-break: break-word; background: var(--bg); border: 1px dashed var(--line); border-radius: var(--r-md); padding: 12px 14px; min-height: 220px; font-size: 12.5px; color: var(--ink2); margin: 12px 0; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .msg { font-size: 12.5px; font-weight: 600; margin-top: 8px; min-height: 18px; }
+  .msg.err { color: var(--bad); } .msg.ok { color: var(--ok); } .msg.wait { color: var(--warn); }
+  .sync { font-size: 11.5px; color: var(--muted); margin-top: 8px; }
+  .mt { margin-top: 18px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="card">
+    <div>
+      <div class="co">JURUKUR MAHABOB &amp; CO SDN BHD</div>
+      <h1>LAPORAN HARIAN</h1>
+    </div>
+    <div class="meta">
+      <span>JABATAN</span>
+      <select id="jabatan"></select>
+      <span>NAMA</span>
+      <div>
+        <select id="namaSel" hidden></select>
+        <input id="namaTxt" placeholder="Nama anda" autocomplete="name">
+      </div>
+      <span>TARIKH</span>
+      <input id="tarikh" type="date">
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <div class="title"><b>TUGASAN</b><button class="btn" id="addTask" type="button">+ Tambah tugasan</button></div>
+      <div id="tasks"></div>
+      <datalist id="jobList"></datalist>
+
+      <div class="title mt"><b>LAIN-LAIN</b></div>
+      <label><span class="lbl">Status (nota ringkas)</span><textarea id="statusNota"></textarea></label>
+      <label><span class="lbl">Isu</span><textarea id="isu"></textarea></label>
+      <label><span class="lbl">Perancangan seterusnya (satu baris satu item)</span><textarea id="plan"></textarea></label>
+    </section>
+
+    <section class="card">
+      <div class="title"><b>LAPORAN</b></div>
+      <div class="stats">
+        <div class="stat s-ok"><b id="cSiap">0</b><span>Job siap</span></div>
+        <div class="stat s-pr"><b id="cProses">0</b><span>Job progress</span></div>
+        <div class="stat s-rw"><b id="cRework">0</b><span>Rework</span></div>
+      </div>
+      <button class="btn" id="jana" type="button" style="width:100%">Jana &amp; Hantar ke Sheet</button>
+      <div class="msg" id="msg"></div>
+      <pre id="out">Tekan "Jana &amp; Hantar ke Sheet"</pre>
+      <div class="actions">
+        <button class="ghost" id="copy" type="button">Salin</button>
+        <button class="ghost" id="wa" type="button">Hantar WhatsApp</button>
+      </div>
+      <div class="sync" id="sync"></div>
+    </section>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  /* ===== TUKAR DI SINI: paste link Web App (hujung /exec) dari Apps Script ===== */
+  const API_URL = 'https://script.google.com/macros/s/AKfycbyP9-OVR9sipTOZE49Kz6mRkP3SmH4LDv17-YnT0cD_H0le_XWvnfSL9KMxpb2g024s/exec';
+  /* ============================================================================= */
+  const STATUS = { siap: '✅ Dah siap', proses: '🟡 In progress', rework: '🔴 Rework' };
+  const STATUS_OUT = { siap: '✅', proses: '🟡', rework: '🔴' };
+  const PROGRESS = ['', '0', '10', '20', '30', '40', '50', '60', '70', '80', '90', '100'];
+  const K_NAMA = 'lh.nama', K_JAB = 'lh.jabatan', K_DRAFT = 'lh.draft.', K_QUEUE = 'lh.queue';
+
+  const $ = id => document.getElementById(id);
+  const uid = () => Math.random().toString(36).slice(2, 10);
+  const todayISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const fmt = iso => iso ? iso.split('-').reverse().join('/') : '';
+  const blankTask = () => ({ id: uid(), nama: '', sub: '', category: '', progress: '', status: '', deadline: '', masa: [{ mula: '', tamat: '' }] });
+
+  // localStorage boleh gagal (mod private) — bungkus dalam try/catch
+  const ls = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+  };
+
+  // ---------- API (Apps Script) ----------
+  const apiSedia = /^https:\/\/script\.google\.com\/.+\/exec$/.test(API_URL);
+  async function api(fn, ...args) {
+    if (!apiSedia) { const e = new Error('Link API belum diisi (API_URL dalam index.html)'); e.tolak = true; throw e; }
+    const ctl = new AbortController();
+    const tm = setTimeout(() => ctl.abort(), 30000);
+    let j;
+    try {
+      // text/plain supaya browser tak buat CORS preflight (Apps Script tak sokong OPTIONS)
+      const r = await fetch(API_URL, { method: 'POST', redirect: 'follow', cache: 'no-store', signal: ctl.signal,
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      j = await r.json();
+    } finally { clearTimeout(tm); }
+    if (!j || j.ok !== true) {
+      const e = new Error((j && j.error) || 'Ralat server');
+      e.tolak = !/sibuk/i.test(e.message); // server jawab dan menolak: jangan cuba hantar semula
+      throw e;
+    }
+    return j.result;
+  }
+
+  let staffList = ls.get('lh.senarai', []); // [{ nama, jabatan }] — simpanan terakhir, supaya borang terus sedia
+  let jabatanList = ['UKUR', 'BIM'];
+  let state = { nama: ls.get(K_NAMA, ''), jabatan: ls.get(K_JAB, ''), tarikh: todayISO(), tasks: [blankTask()], statusNota: '', isu: '', plan: '' };
+  let errIds = new Set();
+
+  // ---------- NAMA ----------
+  function getNama() { return (staffList.length ? $('namaSel').value : $('namaTxt').value).trim(); }
+  function setNamaUI() {
+    const jab = $('jabatan');
+    jab.textContent = '';
+    jab.append(new Option('Pilih jabatan…', ''));
+    jabatanList.forEach(j => jab.append(new Option(j, j)));
+    jab.value = jabatanList.includes(state.jabatan) ? state.jabatan : '';
+    if (staffList.length) {
+      // Staff yang belum ada jabatan dalam Sheet dipaparkan dalam semua jabatan
+      const nama = staffList.filter(s => !state.jabatan || !s.jabatan || s.jabatan === state.jabatan).map(s => s.nama);
+      const sel = $('namaSel');
+      sel.textContent = '';
+      sel.append(new Option('Pilih nama…', ''));
+      nama.forEach(n => sel.append(new Option(n, n)));
+      sel.value = nama.includes(state.nama) ? state.nama : '';
+      sel.hidden = false; $('namaTxt').hidden = true;
+    } else {
+      $('namaTxt').value = state.nama;
+    }
+  }
+
+  // ---------- DRAF (ikut tarikh + nama, supaya PC yang dikongsi tak bercampur) ----------
+  const draftKey = () => K_DRAFT + state.tarikh + '|' + state.nama;
+  let saveT = null;
+  function save() {
+    clearTimeout(saveT);
+    saveT = setTimeout(simpanDraf, 300);
+    renderCounts();
+  }
+  function simpanDraf() {
+    clearTimeout(saveT); saveT = null;
+    ls.set(draftKey(), { tasks: state.tasks, statusNota: state.statusNota, isu: state.isu, plan: state.plan });
+  }
+  const siapkanDraf = () => { if (saveT) simpanDraf(); }; // panggil sebelum tukar nama / tarikh
+  function loadDraft() {
+    const d = ls.get(draftKey(), null);
+    if (d) Object.assign(state, d);
+    else Object.assign(state, { tasks: [blankTask()], statusNota: '', isu: '', plan: '' });
+    if (!state.tasks.length) state.tasks.push(blankTask());
+    ['statusNota', 'isu', 'plan'].forEach(k => { $(k).value = state[k] || ''; });
+    renderTasks();
+    return !!d;
+  }
+  // Tiada draf dalam peranti ni? Cuba tarik dari Sheet (contoh: isi di PC, sambung di phone)
+  function tarikDariSheet() {
+    const nama = getNama();
+    if (!nama) return;
+    const kunci = draftKey();
+    api('getLaporan', nama, state.tarikh).then(d => {
+      if (!d || saveT || kunci !== draftKey() || ls.get(draftKey(), null)) return;
+      Object.assign(state, { tasks: d.tasks && d.tasks.length ? d.tasks.map(t => Object.assign(blankTask(), t, { id: uid() })) : [blankTask()], statusNota: d.statusNota || '', isu: d.isu || '', plan: d.plan || '' });
+      ['statusNota', 'isu', 'plan'].forEach(k => { $(k).value = state[k]; });
+      renderTasks(); save();
+      msg('Laporan yang dah dihantar sebelum ni dimuatkan.', 'ok');
+    }).catch(() => {});
+  }
+
+  // ---------- RENDER TUGASAN (tiada innerHTML untuk data pengguna) ----------
+  function el(tag, props, kids) {
+    const e = document.createElement(tag);
+    if (props) Object.keys(props).forEach(k => { if (k === 'list') e.setAttribute('list', props[k]); else e[k] = props[k]; });
+    (kids || []).forEach(c => e.append(c));
+    return e;
+  }
+  function field(label, input) { return el('label', null, [el('span', { className: 'lbl', textContent: label }), input]); }
+  function bind(input, obj, key) { input.value = obj[key] || ''; input.addEventListener('input', () => { obj[key] = input.value; save(); }); input.addEventListener('change', () => { obj[key] = input.value; save(); }); return input; }
+  function select(obj, key, opts) {
+    const s = el('select');
+    opts.forEach(([v, t]) => s.append(new Option(t, v)));
+    return bind(s, obj, key);
+  }
+
+  function renderTasks() {
+    const box = $('tasks');
+    box.textContent = '';
+    state.tasks.forEach((t, i) => {
+      if (!Array.isArray(t.masa) || !t.masa.length) t.masa = [{ mula: '', tamat: '' }];
+      const del = el('button', { className: 'link', type: 'button', textContent: 'Padam' });
+      del.onclick = () => { state.tasks.splice(i, 1); if (!state.tasks.length) state.tasks.push(blankTask()); save(); renderTasks(); };
+
+      const masaBox = el('div');
+      t.masa.forEach((m, mi) => {
+        const buang = el('button', { className: 'link', type: 'button', textContent: 'Buang' });
+        buang.onclick = () => { t.masa.splice(mi, 1); save(); renderTasks(); };
+        masaBox.append(el('span', { className: 'lbl', textContent: 'Sesi ' + (mi + 1) }),
+          el('div', { className: 'row-masa' }, [
+            field('Masa mula', bind(el('input', { type: 'time' }), m, 'mula')),
+            field('Masa tamat', bind(el('input', { type: 'time' }), m, 'tamat')),
+            t.masa.length > 1 ? buang : el('span'),
+          ]));
+      });
+      const tambahSesi = el('button', { className: 'ghost', type: 'button', textContent: '+ Sesi masa' });
+      tambahSesi.style.marginTop = '8px';
+      tambahSesi.onclick = () => { if (t.masa.length < 4) { t.masa.push({ mula: '', tamat: '' }); save(); renderTasks(); } };
+
+      box.append(el('div', { className: 'task' + (errIds.has(t.id) ? ' err' : '') }, [
+        el('div', { className: 'task-head' }, [
+          el('div', { className: 'no', textContent: (i + 1) + '.' }),
+          field('Nama job / aktiviti', bind(el('input', { list: 'jobList', placeholder: 'Contoh: MCP0492026 - KECHAU TUI' }), t, 'nama')),
+          del,
+        ]),
+        field('Sub-tugasan (satu baris satu item)', bind(el('textarea'), t, 'sub')),
+        el('div', { className: 'row3' }, [
+          field('Category', bind(el('input', { placeholder: 'Contoh: DRAFTING' }), t, 'category')),
+          field('Progress', select(t, 'progress', PROGRESS.map(p => [p, p === '' ? '—' : p + '%']))),
+          field('Status', select(t, 'status', [['', '—']].concat(Object.keys(STATUS).map(k => [k, STATUS[k]])))),
+        ]),
+        el('div', { className: 'row3' }, [field('Deadline', bind(el('input', { type: 'date' }), t, 'deadline'))]),
+        masaBox, tambahSesi,
+      ]));
+    });
+    renderCounts();
+  }
+
+  const aktif = () => state.tasks.filter(t => (t.nama || '').trim() || (t.sub || '').trim());
+  const isJob = t => !!(t.status || t.progress !== '' || (t.category || '').trim());
+  function renderCounts() {
+    const c = { siap: 0, proses: 0, rework: 0 };
+    aktif().forEach(t => { if (c[t.status] !== undefined) c[t.status]++; });
+    $('cSiap').textContent = c.siap; $('cProses').textContent = c.proses; $('cRework').textContent = c.rework;
+    return c;
+  }
+
+  // ---------- JANA TEKS ----------
+  function masaStr(t) { return (t.masa || []).filter(m => m.mula || m.tamat).map(m => (m.mula || '?') + ' - ' + (m.tamat || '?')).join(', '); }
+  function janaTeks(nama) {
+    const U = s => String(s).toUpperCase();
+    const L = ['LAPORAN HARIAN', '', 'TARIKH: ' + fmt(state.tarikh), 'NAMA: ' + U(nama), 'JABATAN: ' + state.jabatan, '', '*TUGASAN*', ''];
+    const list = aktif();
+    if (!list.length) L.push('(Tiada tugasan)', '');
+    list.forEach((t, i) => {
+      L.push((i + 1) + '. ' + U((t.nama || '').trim()));
+      (t.sub || '').split('\n').map(s => s.trim()).filter(Boolean).forEach(s => L.push('* ' + U(s)));
+      const m = masaStr(t);
+      if (isJob(t)) {
+        L.push('');
+        if (t.category) L.push('CATEGORY: ' + U(t.category));
+        if (t.progress !== '') L.push('PROGRESS: ' + t.progress + '%');
+        if (STATUS_OUT[t.status]) L.push('STATUS: ' + STATUS_OUT[t.status]);
+        if (m) L.push('MASA: ' + m);
+        if (t.deadline) L.push('DEADLINE: ' + fmt(t.deadline));
+      } else if (m) L.push('* MASA: ' + m);
+      L.push('');
+    });
+    const c = renderCounts();
+    L.push('RINGKASAN', '', 'JOB SIAP - ' + c.siap, 'JOB PROGRESS - ' + c.proses);
+    if (c.rework) L.push('REWORK - ' + c.rework);
+    L.push('', 'STATUS', U(state.statusNota.trim()), '', 'ISU', U(state.isu.trim()), '', 'PERANCANGAN SETERUSNYA', '');
+    state.plan.split('\n').map(p => p.trim()).filter(Boolean).forEach(p => L.push(U(p)));
+    return L.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  // ---------- HANTAR (dengan queue kalau offline) ----------
+  function msg(t, cls) { $('msg').textContent = t; $('msg').className = 'msg ' + (cls || ''); }
+  function payload(nama, teks) {
+    return { nama, jabatan: state.jabatan, tarikh: state.tarikh, statusNota: state.statusNota, isu: state.isu, plan: state.plan, teks,
+      tasks: aktif().map(t => ({ nama: t.nama, sub: t.sub, category: t.category, progress: t.progress, status: t.status, deadline: t.deadline, masa: t.masa })) };
+  }
+  const hantar = p => api('simpanLaporan', p);
+  const isRangkaian = e => !(e && e.tolak); // bukan ditolak server = masalah sambungan, simpan dan cuba lagi
+  function queue() { return ls.get(K_QUEUE, {}); }
+  function setQueue(q) { ls.set(K_QUEUE, q); const n = Object.keys(q).length; $('sync').textContent = n ? n + ' laporan menunggu untuk dihantar.' : ''; }
+
+  let flushing = false;
+  async function flush() {
+    if (flushing) return; flushing = true;
+    try {
+      const q = queue();
+      for (const k of Object.keys(q)) {
+        try { await hantar(q[k]); delete q[k]; setQueue(q); }
+        catch (e) { if (isRangkaian(e)) break; delete q[k]; setQueue(q); msg('Laporan ' + k + ' ditolak: ' + (e.message || e), 'err'); }
+      }
+    } finally { flushing = false; }
+  }
+
+  $('jana').onclick = async () => {
+    const nama = getNama();
+    if (!state.jabatan) { msg('Pilih jabatan dulu.', 'err'); return; }
+    if (!nama) { msg('Isi / pilih nama dulu.', 'err'); return; }
+    if (!state.tarikh) { msg('Pilih tarikh dulu.', 'err'); return; }
+    const kurang = aktif().filter(t => isJob(t) && !t.deadline);
+    errIds = new Set(kurang.map(t => t.id));
+    if (kurang.length) { renderTasks(); msg('Isi deadline untuk: ' + kurang.map(t => (state.tasks.indexOf(t) + 1) + '. ' + (t.nama || '').trim()).join(', '), 'err'); return; }
+    renderTasks();
+
+    const teks = janaTeks(nama);
+    $('out').textContent = teks;
+    const p = payload(nama, teks);
+    const btn = $('jana'); btn.disabled = true; msg('Menghantar ke Sheet…', 'wait');
+    try {
+      const r = await hantar(p);
+      msg('Disimpan dalam Sheet (' + r.masa + ').', 'ok');
+    } catch (e) {
+      if (isRangkaian(e)) {
+        const q = queue(); q[p.tarikh + '|' + nama] = p; setQueue(q); // satu staff satu hari = satu entri, yang terbaru menang
+        msg((navigator.onLine ? 'Sheet tak dapat dihubungi.' : 'Tiada internet.') + ' Laporan disimpan dalam peranti ini dan akan dihantar bila borang dibuka semula.', 'wait');
+      } else msg('Gagal: ' + (e.message || e), 'err');
+    } finally { btn.disabled = false; }
+  };
+
+  // ---------- SALIN & WHATSAPP ----------
+  const teksOut = () => { const t = $('out').textContent; return /^LAPORAN HARIAN/.test(t) ? t : ''; };
+  $('copy').onclick = async () => {
+    const t = teksOut(); if (!t) { msg('Jana laporan dulu.', 'err'); return; }
+    try { await navigator.clipboard.writeText(t); }
+    catch (e) { const ta = el('textarea', { value: t }); document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+    msg('Disalin.', 'ok');
+  };
+  $('wa').onclick = () => {
+    const t = teksOut(); if (!t) { msg('Jana laporan dulu.', 'err'); return; }
+    window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
+  };
+
+  // ---------- EVENTS ----------
+  $('addTask').onclick = () => { state.tasks.push(blankTask()); save(); renderTasks(); };
+  ['statusNota', 'isu', 'plan'].forEach(k => $(k).addEventListener('input', () => { state[k] = $(k).value; save(); }));
+  function setJabatan(j) { state.jabatan = j; ls.set(K_JAB, j); }
+  function ubahNama() {
+    siapkanDraf();
+    const baru = getNama(), lama = state.nama;
+    if (baru === lama) return;
+    state.nama = baru; ls.set(K_NAMA, baru);
+    const s = staffList.find(x => x.nama === baru);
+    if (s && s.jabatan && s.jabatan !== state.jabatan) { setJabatan(s.jabatan); setNamaUI(); }
+    errIds.clear(); msg('');
+    $('out').textContent = 'Tekan "Jana & Hantar ke Sheet"';
+    // Dah mula menaip sebelum pilih nama: bawa isi tu ke nama yang dipilih
+    if (!lama && aktif().length && !ls.get(draftKey(), null)) { simpanDraf(); ls.del(K_DRAFT + state.tarikh + '|'); return; }
+    if (!loadDraft()) tarikDariSheet();
+  }
+  $('jabatan').addEventListener('change', () => { setJabatan($('jabatan').value); setNamaUI(); ubahNama(); });
+  $('namaSel').addEventListener('change', ubahNama);
+  $('namaTxt').addEventListener('change', ubahNama);
+  $('tarikh').addEventListener('change', () => {
+    if (!$('tarikh').value) return;
+    siapkanDraf();
+    state.tarikh = $('tarikh').value; errIds.clear(); msg('');
+    $('out').textContent = 'Tekan "Jana & Hantar ke Sheet"';
+    if (!loadDraft()) tarikDariSheet();
+  });
+  window.addEventListener('online', flush);
+
+  // ---------- MULA ----------
+  $('tarikh').value = state.tarikh;
+  setNamaUI();
+  loadDraft();
+  setQueue(queue());
+  api('getSenarai').then(s => {
+    staffList = s.staff || []; ls.set('lh.senarai', staffList);
+    jabatanList = s.jabatan || jabatanList;
+    const saya = staffList.find(x => x.nama === state.nama);
+    if (saya && saya.jabatan) setJabatan(saya.jabatan);
+    setNamaUI();
+    ubahNama(); // nama tersimpan mungkin dah tiada dalam STAFF
+    const dl = $('jobList'); dl.textContent = '';
+    (s.job || []).forEach(j => dl.append(el('option', { value: j })));
+    if (!ls.get(draftKey(), null)) tarikDariSheet();
+    flush();
+  }).catch(e => { if (e.tolak) msg(e.message, 'err'); });
+})();
+</script>
+</body>
+</html>
