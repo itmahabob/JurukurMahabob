@@ -1881,6 +1881,15 @@
         .gal-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 9999px; background: rgba(10, 37, 64, .75); color: #fff; display: flex; align-items: center; justify-content: center; z-index: 5; }
         .gal-nav:hover { background: #0A2540; }
         .gal-prev { left: 10px; }
+        /* Pengesahan HOD */
+        .sah-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 9999px; border: 1px solid #cbd5e1; background: #fff; font-size: 11px; font-weight: 700; color: #0A2540; cursor: pointer; white-space: nowrap; user-select: none; }
+        .sah-toggle:hover { background: #eff6ff; border-color: #2563eb; }
+        .sah-toggle input { width: 15px; height: 15px; accent-color: #059669; cursor: pointer; margin: 0; }
+        .sah-toggle.is-on { background: #ecfdf5; border-color: #10b981; color: #047857; }
+        .sah-toggle.is-busy { opacity: .6; cursor: wait; }
+        .sah-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 9999px; font-size: 10px; font-weight: 700; white-space: nowrap; background: #f1f5f9; color: #64748b; }
+        .sah-badge.is-on { background: #d1fae5; color: #047857; }
+        .sah-info { font-size: 10px; color: #64748b; margin-top: 4px; line-height: 1.3; white-space: nowrap; }
         .gal-next { right: 10px; }
     </style>
 </head>
@@ -1896,7 +1905,7 @@
                 <div>
                     <h1 class="text-sm sm:text-base font-extrabold text-white flex items-center gap-2">
                         Laporan Harian Kerja Lapangan
-                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-jm-gold">FIELD v3.6</span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-jm-gold">FIELD v3.7</span>
                     </h1>
                     <p class="text-xs text-blue-200">Borang laporan harian &amp; pantau kemajuan kerja ukur tapak</p>
                 </div>
@@ -1940,7 +1949,7 @@
       <div id="viewLaporan" class="space-y-6">
 
         <!-- KPI Cards -->
-        <section id="kpiSection" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <section id="kpiSection" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
 
             <!-- Card 1: Jumlah Laporan -->
             <div class="bg-gradient-to-br from-jm-navy to-jm-blue text-white rounded-2xl p-5 shadow-md border border-blue-900 relative overflow-hidden group">
@@ -1977,25 +1986,7 @@
                 </div>
             </div>
 
-            <!-- Card 3: Purata Kemajuan -->
-            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 border-t-4 border-t-jm-gold hover:shadow-md transition-shadow">
-                <div class="flex justify-between items-start">
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Purata Kemajuan Tapak</p>
-                        <h2 id="kpiAvgProgress" class="text-2xl sm:text-3xl font-extrabold text-jm-navy mt-2 tracking-tight">0%</h2>
-                    </div>
-                    <div class="p-3 bg-yellow-50 text-jm-goldDark rounded-xl">
-                        <i class="fa-solid fa-chart-line text-lg"></i>
-                    </div>
-                </div>
-                <div class="mt-4 pt-3 border-t border-slate-100">
-                    <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                        <div id="kpiAvgBar" class="h-full bg-jm-gold rounded-full transition-all" style="width:0%"></div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Card 4: Isu / Halangan -->
+            <!-- Card 3: Isu / Halangan -->
             <div class="bg-white rounded-2xl p-5 shadow-sm border border-red-200 border-t-4 border-t-red-600 hover:shadow-md transition-shadow">
                 <div class="flex justify-between items-start">
                     <div>
@@ -2205,10 +2196,18 @@
                         </h3>
                         <p class="text-xs text-slate-500 mt-0.5">Cari mengikut nama, no file, kawasan atau tugas</p>
                     </div>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                    <select id="sahFilter" onchange="filterReports()" title="Tapis ikut pengesahan HOD"
+                        class="py-2 px-3 text-xs sm:text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-jm-blue focus:border-jm-blue text-slate-700">
+                        <option value="">Semua pengesahan</option>
+                        <option value="belum">Belum disahkan</option>
+                        <option value="sah">Disahkan HOD</option>
+                    </select>
                     <div class="relative">
                         <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
                         <input type="text" id="searchInput" oninput="filterReports()" placeholder="Cari Nama, No File, Kawasan, Tugas..."
                             class="w-full sm:w-64 pl-9 pr-4 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-jm-blue focus:border-jm-blue transition-all">
+                    </div>
                     </div>
                 </div>
 
@@ -2217,6 +2216,7 @@
                         <thead>
                             <tr class="bg-jm-navy text-white text-[11px] uppercase tracking-wider">
                                 <th class="py-3.5 px-3 font-semibold text-center">Tindakan</th>
+                                <th class="py-3.5 px-3 font-semibold text-center">Sah HOD</th>
                                 <th class="py-3.5 px-3 font-semibold">Tarikh</th>
                                 <th class="py-3.5 px-3 font-semibold">No File</th>
                                 <th class="py-3.5 px-3 font-semibold">Kawasan</th>
@@ -2460,7 +2460,7 @@
                         <i class="fa-solid fa-file-code"></i>
                     </div>
                     <div>
-                        <h3 class="text-sm font-bold text-white">Full Code Google Apps Script v3.6 (Auto-Tab, Edit &amp; Google Drive)</h3>
+                        <h3 class="text-sm font-bold text-white">Full Code Google Apps Script v3.7 (Auto-Tab, Edit &amp; Google Drive)</h3>
                         <p class="text-[11px] text-blue-200">Guna Active Spreadsheet • Tetapkan MACRO_URL dalam index.html sebelum push ke GitHub</p>
                     </div>
                 </div>
@@ -2502,6 +2502,9 @@
  * v2.8: Gambar disimpan sebagai fail dalam Google Drive. Sheet hanya simpan link.
  *       Jalankan migrateImagesToDrive() sekali untuk pindah gambar lama (Base64) ke Drive.
  * v2.9: Lajur 'Edit Token' supaya dashboard boleh sahkan simpanan SENDIRI yang masuk.
+ * v3.7: Pengesahan HOD. Lajur 'Pengesahan HOD', 'Disahkan Oleh', 'Tarikh Pengesahan'.
+ *       action 'sahkan' hanya untuk HOD Site (HOD_PENGESAH). Laporan yang diedit selepas
+ *       disahkan akan batal pengesahan (HOD perlu sahkan semula).
  * v3.6: Berbilang gambar setiap laporan. Sel Gambar simpan satu link Drive setiap baris.
  *       Payload: images = [Base64 / URL, ...] (payload.image lama masih diterima).
  * v3.5: Lajur 'Teks Asal' tidak digunakan lagi (tidak ditulis / dibaca). Data lama dalam
@@ -2562,6 +2565,10 @@ const COLUMNS = [
   { key: 'totalSiap',       header: 'Total Dah Siap' },
   { key: 'status',          header: 'Status' },
   { key: 'maklumat',        header: 'Maklumat Tambahan' },
+  // --- Pengesahan HOD (v3.7). optional: tak diberi amaran "header tiada" semasa Sync ---
+  { key: 'sahHod',          header: 'Pengesahan HOD', optional: true },
+  { key: 'sahOleh',         header: 'Disahkan Oleh', optional: true },
+  { key: 'sahMasa',         header: 'Tarikh Pengesahan', optional: true },
   // --- Sistem ---
   { key: 'timestamp',       header: 'Timestamp' },
   { key: 'id',              header: 'ID' },
@@ -2570,7 +2577,17 @@ const COLUMNS = [
   { key: 'editToken',       header: 'Edit Token' }
 ];
 const HEADERS = COLUMNS.map(c =&gt; c.header);
-const SERVER_VERSION = '3.6';
+const SERVER_VERSION = '3.7';
+
+// Siapa boleh sahkan laporan. Padanan (tak kira huruf besar/kecil):
+// - emails: emel log masuk tepat
+// - names : perkataan dalam nama profil / bahagian depan emel (contoh 'badrul')
+// - roles + depts: profil Firebase dengan peranan DAN jabatan ini (contoh HOD + site)
+// Tukar HOD: ubah senarai ini, Deploy versi baru, dan ubah HOD_PENGESAH dalam index.html.
+const HOD_PENGESAH = { emails: [], names: ['badrul'], roles: ['hod'], depts: ['site'] };
+// true = pengesahan WAJIB login Firebase yang sah (perlukan JMCAuth.gs dalam projek ini).
+// false = masa peralihan: jika JMCAuth.gs belum dipasang, nama pengesah dari dashboard diterima.
+const PENGESAHAN_WAJIB_LOGIN = false;
 const LOG_HEADERS = ['Masa Edit', 'ID', 'Versi Lama', 'Data Lama (JSON)'];
 
 // Medan teks laporan yang ditulis dari payload dashboard
@@ -2606,7 +2623,7 @@ function getColumnMap(sheet, readOnly) {
     else missing.push(c);
   });
 
-  map._missing = missing.map(c =&gt; c.header);
+  map._missing = missing.filter(c =&gt; !c.optional).map(c =&gt; c.header);
   if (missing.length &amp;&amp; !readOnly) {
     map._missing = [];
     const width = header.some(h =&gt; String(h).trim() !== '') ? lastCol : 0;
@@ -2976,6 +2993,8 @@ function updateReport(sheet, payload, imageCell) {
     if (payload[k] !== undefined) set(k, asText(payload[k] || FIELD_DEFAULTS[k] || '-'));
   });
   if (payload.imageChanged) set('gambar', asText(imageCell || ''));
+  // v3.7: isi laporan berubah -&gt; pengesahan HOD lama tak sah lagi
+  if (String(get('sahHod') || '').trim()) { set('sahHod', ''); set('sahOleh', ''); set('sahMasa', ''); }
   set('versi', currentVersi + 1);
   set('kemaskini', new Date());
   set('editToken', asText(payload.editToken || ''));
@@ -2984,8 +3003,82 @@ function updateReport(sheet, payload, imageCell) {
   return { status: 'success', message: 'Laporan dikemaskini', id: id, versi: currentVersi + 1 };
 }
 
+// ============================================================================
+// PENGESAHAN HOD (v3.7)
+// ============================================================================
+function isPengesah_(u) {
+  if (!u) return false;
+  const email = String(u.email || '').trim().toLowerCase();
+  const words = (' ' + normHeader(u.name) + ' ' + normHeader(email.split('@')[0]) + ' ');
+  if (email &amp;&amp; HOD_PENGESAH.emails.map(function (x) { return x.toLowerCase(); }).indexOf(email) !== -1) return true;
+  if (u.role &amp;&amp; HOD_PENGESAH.roles.indexOf(u.role) !== -1 &amp;&amp; HOD_PENGESAH.depts.indexOf(u.dept) !== -1) return true;
+  return HOD_PENGESAH.names.some(function (n) { return words.indexOf(' ' + normHeader(n) + ' ') !== -1; });
+}
+
 /**
- * POST: action = 'create' (default) atau 'update'
+ * Kenal pasti pengesah. Utamakan login Firebase yang disahkan (JMCAuth.gs) kerana nama dari
+ * dashboard boleh dipalsukan. Pulangkan { name } atau { error }.
+ */
+function getPengesah_(e, payload) {
+  if (typeof jmcRequireUser_ === 'function') {
+    const who = jmcRequireUser_(e);
+    if (who.user) {
+      return isPengesah_(who.user)
+        ? { name: who.user.name || who.user.email }
+        : { error: 'Hanya HOD Site boleh sahkan laporan.' };
+    }
+  }
+  if (PENGESAHAN_WAJIB_LOGIN) {
+    return { error: 'Pengesahan perlukan log masuk yang sah. Muat semula dashboard dan log masuk semula.' };
+  }
+  const u = { name: payload.pengesahNama, email: payload.pengesahEmail, role: payload.pengesahRole, dept: payload.pengesahDept };
+  if (!isPengesah_(u)) return { error: 'Hanya HOD Site boleh sahkan laporan.' };
+  console.warn('[Pengesahan] diterima tanpa semakan login: ' + (u.name || u.email));
+  return { name: u.name || u.email };
+}
+
+/**
+ * Tanda / batal pengesahan HOD. Tidak naikkan Versi (tak ganggu edit surveyor),
+ * TETAPI baseVersi mesti sama supaya HOD sahkan versi laporan yang dia nampak.
+ */
+function sahkanReport(e, payload) {
+  const who = getPengesah_(e, payload);
+  if (who.error) return jsonOutput({ status: 'error', message: who.error });
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return jsonOutput({ status: 'error', message: 'Server sibuk, cuba lagi sebentar.' });
+  try {
+    const sheet = getOrCreateSheet();
+    const map = getColumnMap(sheet);   // tambah lajur pengesahan jika belum ada
+    const id = String(payload.id || '').trim();
+    const rowNum = findRowById(sheet, map, id);
+    if (rowNum === -1) throw new Error('Rekod dengan ID ' + id + ' tidak dijumpai.');
+
+    const versi = Number(sheet.getRange(rowNum, map.versi).getValue()) || 1;
+    if (payload.baseVersi !== undefined &amp;&amp; Number(payload.baseVersi) !== versi) {
+      throw new Error('Laporan ini baru diedit. Sync semula, semak versi terkini, kemudian sahkan.');
+    }
+
+    const sah = payload.sah === true || payload.sah === 'true';
+    const masa = Utilities.formatDate(new Date(), 'Asia/Kuala_Lumpur', 'dd/MM/yyyy HH:mm');
+    const vals = sah ? ['DISAHKAN', who.name, masa] : ['', '', ''];
+    sheet.getRange(rowNum, map.sahHod).setValue(asText(vals[0]));
+    sheet.getRange(rowNum, map.sahOleh).setValue(asText(vals[1]));
+    sheet.getRange(rowNum, map.sahMasa).setValue(asText(vals[2]));
+
+    getOrCreateLogSheet().appendRow([new Date(), id, versi,
+      JSON.stringify({ Pengesahan: sah ? 'DISAHKAN' : 'DIBATALKAN', Oleh: who.name, Masa: masa })]);
+
+    return jsonOutput({ status: 'success', id: id, sahHod: vals[0], sahOleh: vals[1], sahMasa: vals[2] });
+  } catch (error) {
+    return jsonOutput({ status: 'error', message: error.message || error.toString() });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * POST: action = 'create' (default), 'update' atau 'sahkan'
  * Gambar disimpan ke Drive DAHULU (di luar lock) supaya pengguna lain tidak tersekat
  * menunggu upload. Jika simpan ke Sheet gagal, fail Drive yang baru dibuang ke Trash.
  */
@@ -3000,6 +3093,8 @@ function doPost(e) {
   } catch (err) {
     return jsonOutput({ status: 'error', message: 'Payload tidak sah: ' + err });
   }
+
+  if (payload.action === 'sahkan') return sahkanReport(e, payload);
 
   const isUpdate = payload.action === 'update';
   if (!isUpdate) payload.id = String(payload.id || '').trim() || Utilities.getUuid();
@@ -3070,7 +3165,10 @@ function doGet(e) {
         id: get('id'),
         versi: Number(get('versi')) || 1,
         updatedAt: get('kemaskini'),
-        editToken: get('editToken')
+        editToken: get('editToken'),
+        sahHod: get('sahHod'),
+        sahOleh: get('sahOleh'),
+        sahMasa: get('sahMasa')
       };
       FIELD_KEYS.forEach(k =&gt; { rec[k] = get(k) || FIELD_DEFAULTS[k] || '-'; });
       return rec;
@@ -3400,7 +3498,7 @@ function checkSetup() {
         // ============================================================================
         // Versi Code.gs yang dashboard ni perlukan. Jika web app pulangkan versi lain,
         // dashboard beri amaran (biasanya: kod dah ditampal tapi belum Deploy > New version).
-        const EXPECTED_SERVER_VERSION = '3.6';
+        const EXPECTED_SERVER_VERSION = '3.7';
         const MACRO_URL = "https://script.google.com/macros/s/AKfycbzu234tM0u-2HvyWmrFoNQsjv7clAORvnP5ssRD4Zbw6MRghG66PozhVI9pyV4_QQjL/exec";
 
         // URL CSV Fallback (bacaan sandaran)
@@ -3473,6 +3571,101 @@ function checkSetup() {
             return !!(item && item.id);
         }
 
+        // ============================================================================
+        // PENGESAHAN HOD
+        // Siapa boleh tick: sama dengan HOD_PENGESAH dalam Code.gs (server semak semula).
+        // nama = dipapar sebagai "Menunggu Badrul".
+        // ============================================================================
+        const HOD_PENGESAH = { nama: 'Badrul', emails: [], names: ['badrul'], roles: ['hod'], depts: ['site'] };
+        const sahBusy = new Set();
+
+        const normWords = v => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        function currentProfile() {
+            try { return (window.JMC && window.JMC.profile) || null; } catch (e) { return null; }
+        }
+        function canVerify(profile = currentProfile()) {
+            if (!profile) return false;
+            const email = String(profile.email || '').trim().toLowerCase();
+            const words = ` ${normWords(profile.name)} ${normWords(email.split('@')[0])} `;
+            if (email && HOD_PENGESAH.emails.map(x => x.toLowerCase()).includes(email)) return true;
+            if (HOD_PENGESAH.roles.includes(profile.role) && HOD_PENGESAH.depts.includes(profile.dept)) return true;
+            return HOD_PENGESAH.names.some(n => words.includes(` ${normWords(n)} `));
+        }
+        const isSah = item => /disah/i.test(String((item && item.sahHod) || ''));
+
+        function sahCell(item) {
+            if (!item || !item.id || isPendingLocal(item)) return '<span class="text-slate-300 text-[11px]" title="Laporan belum masuk Sheet">-</span>';
+            const sah = isSah(item);
+            const info = sah ? `<div class="sah-info">${escapeHtml(item.sahOleh || '-')}${item.sahMasa ? `<br>${escapeHtml(item.sahMasa)}` : ''}</div>` : '';
+            if (canVerify()) {
+                const busy = sahBusy.has(item.id);
+                return `<label class="sah-toggle${sah ? ' is-on' : ''}${busy ? ' is-busy' : ''}" title="${sah ? 'Klik untuk batal pengesahan' : 'Tick untuk sahkan laporan ini'}">
+                            <input type="checkbox" data-sah-id="${escapeHtml(item.id)}" ${sah ? 'checked' : ''} ${busy ? 'disabled' : ''} />
+                            <span>${busy ? 'Menyimpan...' : sah ? 'Disahkan' : 'Sahkan'}</span>
+                        </label>${info}`;
+            }
+            return sah
+                ? `<span class="sah-badge is-on"><i class="fa-solid fa-circle-check"></i> Disahkan</span>${info}`
+                : `<span class="sah-badge"><i class="fa-regular fa-clock"></i> Menunggu ${escapeHtml(HOD_PENGESAH.nama)}</span>`;
+        }
+
+        async function toggleSah(id) {
+            const item = reportsData.find(r => r.id === id);
+            if (!item || sahBusy.has(id)) return;
+            if (!canVerify()) {
+                showToast('warning', 'Tiada Akses', `Hanya HOD Site (${HOD_PENGESAH.nama}) boleh sahkan laporan.`);
+                return;
+            }
+            if (isPendingLocal(item)) {
+                showToast('info', 'Belum Masuk Sheet', 'Laporan ni belum masuk Google Sheet, belum boleh disahkan.');
+                return;
+            }
+            if (!isMacroConfigured()) {
+                showToast('info', 'Mod Tempatan', 'Masukkan MACRO_URL dalam index.html dahulu.');
+                return;
+            }
+            const sah = !isSah(item);
+            if (!sah && !confirm(`Batalkan pengesahan laporan ${item.nama || '-'} (${item.noFile || '-'})?`)) return;
+
+            const p = currentProfile() || {};
+            const payload = {
+                action: 'sahkan', id, sah, baseVersi: Number(item.versi) || 1,
+                pengesahNama: p.name || '', pengesahEmail: p.email || '', pengesahRole: p.role || '', pengesahDept: p.dept || ''
+            };
+            const label = `${item.nama || '-'} (${item.noFile || '-'})`;
+            sahBusy.add(id);
+            filterReports();
+            try {
+                const { json } = await postToMacro(payload);
+                if (json) {
+                    if (json.status === 'success') {
+                        const rec = reportsData.find(r => r.id === id);
+                        if (rec) Object.assign(rec, { sahHod: json.sahHod || '', sahOleh: json.sahOleh || '', sahMasa: json.sahMasa || '' });
+                        saveStoredData();
+                        showToast('success', sah ? 'Laporan Disahkan' : 'Pengesahan Dibatalkan', `Laporan ${label}.`);
+                    } else {
+                        showToast('warning', 'Pengesahan Ditolak', json.message || 'Server tolak pengesahan.');
+                        try { await pullFromSheet(); } catch (e) {}
+                    }
+                } else {
+                    // Respons tak dapat dibaca: semak dalam Sheet
+                    const v = await verifyRecord(id);
+                    if (!v.reachable) showToast('error', 'Tiada Sambungan', 'Pengesahan belum dapat disahkan. Semak internet dan cuba lagi.');
+                    else if (v.match && isSah(v.match) === sah) showToast('success', sah ? 'Laporan Disahkan' : 'Pengesahan Dibatalkan', `Laporan ${label}.`);
+                    else showToast('warning', 'Pengesahan Tidak Masuk', 'Pengesahan tak jumpa dalam Sheet. Pastikan Apps Script v3.7 dah di-deploy, kemudian cuba lagi.');
+                }
+            } catch (err) {
+                console.error('Ralat pengesahan:', err);
+                showToast('error', 'Gagal Hubungi Server', 'Pengesahan belum disimpan. Cuba lagi.');
+            } finally {
+                sahBusy.delete(id);
+                filterReports();
+            }
+        }
+
+        // Profil login siap selepas jadual dipapar: lukis semula supaya checkbox HOD keluar
+        try { if (window.JMC && window.JMC.ready) window.JMC.ready.then(() => filterReports()).catch(() => {}); } catch (e) {}
+
         document.getElementById('currentYear').textContent = new Date().getFullYear();
 
         function isMacroConfigured() {
@@ -3532,6 +3725,13 @@ function checkSetup() {
             const editBtn = e.target.closest('[data-edit-id]');
             if (editBtn) {
                 openEditModal(editBtn.dataset.editId);
+                return;
+            }
+
+            const sahBox = e.target.closest('[data-sah-id]');
+            if (sahBox) {
+                e.preventDefault();   // status checkbox ikut data Sheet, bukan klik
+                toggleSah(sahBox.dataset.sahId);
                 return;
             }
 
@@ -5308,6 +5508,9 @@ function checkSetup() {
             } else if (!isMacroConfigured()) {
                 noticeText.textContent = 'MACRO_URL belum ditetapkan. Perubahan hanya disimpan dalam pelayar ini.';
                 notice.classList.remove('hidden');
+            } else if (isSah(item)) {
+                noticeText.textContent = `Laporan ni dah disahkan oleh ${item.sahOleh || 'HOD'}. Kalau simpan perubahan, pengesahan akan batal dan HOD perlu sahkan semula.`;
+                notice.classList.remove('hidden');
             } else {
                 notice.classList.add('hidden');
             }
@@ -5523,7 +5726,7 @@ function checkSetup() {
                     serverMsg = json.message || '';
                     if (state === 'saved') {
                         // Kemaskini paparan terus, kemudian tarik data rasmi Sheet di belakang
-                        reportsData[idx] = { ...updated, versi: Number(json.versi) || baseVersi + 1, editToken };
+                        reportsData[idx] = { ...updated, versi: Number(json.versi) || baseVersi + 1, editToken, sahHod: '', sahOleh: '', sahMasa: '' };
                         saveStoredData();
                         filterReports();
                         updateKPIs(reportsData);
@@ -5630,6 +5833,7 @@ function checkSetup() {
                 return `
                     <tr class="${isPending ? 'bg-red-50/40 ' : ''}hover:bg-blue-50/50 transition-colors align-top">
                         <td class="py-3.5 px-3 text-center whitespace-nowrap">${editCell}${editedBadge}${pendingCell}</td>
+                        <td class="py-3.5 px-3 text-center">${sahCell(item)}</td>
                         <td class="py-3.5 px-3 font-mono whitespace-nowrap text-slate-600">${escapeHtml(item.tarikh || '-')}</td>
                         <td class="py-3.5 px-3 font-mono font-semibold text-jm-royal whitespace-nowrap">${escapeHtml(item.noFile || '-')}</td>
                         <td class="py-3.5 px-3 text-slate-700 min-w-[110px]">${escapeHtml(item.kawasan || '-')}</td>
@@ -5651,22 +5855,15 @@ function checkSetup() {
         function updateKPIs(data) {
             const total = data.length;
             let completed = 0;
-            let sumProgress = 0;
             let issues = 0;
 
             data.forEach(d => {
-                const prog = parseFloat(String(d.totalSiap).replace('%', '')) || 0;
-                sumProgress += prog;
                 if (isRecordDone(d)) completed++;
                 if (hasIssue(d)) issues++;
             });
 
-            const avg = total > 0 ? Math.round(sumProgress / total) : 0;
-
             document.getElementById('kpiTotalReports').textContent = total;
             document.getElementById('kpiCompleted').textContent = completed;
-            document.getElementById('kpiAvgProgress').textContent = `${avg}%`;
-            document.getElementById('kpiAvgBar').style.width = `${Math.min(100, avg)}%`;
             document.getElementById('kpiIssues').textContent = issues;
 
             refreshTemplateOptions();
@@ -6313,9 +6510,17 @@ function checkSetup() {
             const q = (document.getElementById('searchInput').value || '').toLowerCase().trim();
             // Mod lihat semua laporan surveyor: tapis ikut NAMA dahulu (semua variasi nama),
             // kotak carian kemudian cari dalam laporan dia sahaja
-            const base = surveyorFilter
+            const bySurveyor = surveyorFilter
                 ? reportsData.filter(item => templateKey(item.nama) === templateKey(surveyorFilter))
                 : reportsData;
+            // Tapis pengesahan HOD (rekod belum masuk Sheet tak dikira "belum disahkan")
+            const sahSel = document.getElementById('sahFilter');
+            const sahMode = sahSel ? sahSel.value : '';
+            const belumCount = bySurveyor.filter(r => r.id && !isPendingLocal(r) && !isSah(r)).length;
+            if (sahSel) sahSel.options[1].textContent = `Belum disahkan (${belumCount})`;
+            const base = sahMode === 'sah' ? bySurveyor.filter(isSah)
+                : sahMode === 'belum' ? bySurveyor.filter(r => r.id && !isPendingLocal(r) && !isSah(r))
+                : bySurveyor;
             if (surveyorFilter) document.getElementById('surveyorFilterCount').textContent = `${base.length} laporan`;
             if (!q) { renderTable(base); return; }
             const filtered = base.filter(item =>
@@ -6473,6 +6678,9 @@ function checkSetup() {
                                 id: String(row['ID'] || '').trim(),
                                 versi: Number(row['Versi']) || 1,
                                 editToken: String(row['Edit Token'] || '').trim(),
+                                sahHod: String(row['Pengesahan HOD'] || '').trim(),
+                                sahOleh: String(row['Disahkan Oleh'] || '').trim(),
+                                sahMasa: String(row['Tarikh Pengesahan'] || '').trim(),
                                 kawasan: String(row['Kawasan'] || '').trim() || '-',
                                 kuantiti: String(row['Kuantiti'] || '').trim() || '-',
                                 unit: String(row['Unit'] || '').trim() || '-'
