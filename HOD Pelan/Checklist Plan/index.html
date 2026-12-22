@@ -301,6 +301,7 @@
     .img-attach-btn:hover { background: var(--ind-50); border-style: solid; }
     .img-thumb-wrap { display: inline-flex; align-items: center; gap: 5px; background: #fff; border: 1px solid var(--line); border-radius: 7px; padding: 2px 6px 2px 2px; }
     .img-thumb-wrap img { width: 32px; height: 32px; object-fit: cover; border-radius: 5px; cursor: pointer; }
+    #drafter-tbody > tr.paste-target > td,
     #hod-rev-tbody > tr.paste-target > td { box-shadow: inset 0 2px 0 var(--ind-600), inset 0 -2px 0 var(--ind-600); }
     .paste-hint { display: none; font-size: 10.5px; color: var(--muted); font-weight: 600; }
     @media (hover: hover) and (pointer: fine) { .paste-hint { display: inline; } }
@@ -311,6 +312,10 @@
       font-size: 11.5px; font-weight: 650; padding: 4px 6px 4px 9px; border-radius: 7px;
       background: #fff; border: 1px solid var(--line); color: var(--ink);
     }
+    .lamp-mini { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700; padding: 3px 7px; border-radius: 6px;
+      background: #fff; color: var(--ind-800); border: 1px dashed var(--ind-600); cursor: pointer; touch-action: manipulation; }
+    .lamp-mini:hover { background: var(--ind-50); border-style: solid; }
+    .lamp-chip img { width: 28px; height: 28px; object-fit: cover; border-radius: 4px; cursor: pointer; margin-left: -5px; }
     .lamp-chip .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .lamp-chip a { color: var(--ind-600); text-decoration: none; }
     .pct-group { display: flex; gap: 4px; justify-content: center; margin-top: 6px; flex-wrap: wrap; }
@@ -1864,6 +1869,8 @@
           r.return_reason = '';
           r.hod_ref_note = '';
           r.gambar_url = '';
+          r.drafter_lampiran_url = '';
+          r.drafter_lampiran_baru = [];
         }
       });
       renderDrafterTable();
@@ -1881,6 +1888,8 @@
           r.return_reason = '';
           r.hod_ref_note = '';
           r.gambar_url = '';
+          r.drafter_lampiran_url = '';
+          r.drafter_lampiran_baru = [];
         }
       });
       renderDrafterTable();
@@ -1938,6 +1947,8 @@
             catatan: isFailedG ? '' : (prev.catatan || ''),
             hod_ref_note: prev.catatan || '',
             gambar_url: prev.gambar_url || '',
+            drafter_lampiran_url: prev.drafter_lampiran_url || '',
+            drafter_lampiran_baru: [],
             return_reason: returnReason
           };
         });
@@ -2244,6 +2255,7 @@
       const inCorrectionForSameType = correctionRecordId && drafterSchema && drafterSchema.tabName === schema.tabName;
       if (sameAsShown || inCorrectionForSameType) return;
       lastAppliedSchemaSig = sig;
+      drafterPasteIdx = null;
       drafterSchema = Object.assign({}, schema, { rows: cleanSchemaRows });
       const draft = getDrafterDraftObj();
       const savedMap = (draft.byJenis && draft.byJenis[schema.tabName]) ? draft.byJenis[schema.tabName] : {};
@@ -2263,6 +2275,8 @@
           catatan: savedItem.catatan || '',
           hod_ref_note: '',
           gambar_url: '',
+          drafter_lampiran_url: '',
+          drafter_lampiran_baru: [],
           return_reason: ''
         };
       });
@@ -2417,8 +2431,10 @@
                 oninput="drafterItemsState[${idx}].catatan = this.value; scheduleDrafterDraftSave();"
                 onblur="flushDrafterDraftSave()"
                 placeholder="${hasReturnFlag ? 'Catatan pembetulan Drafter...' : 'Catatan (jika ada)'}" />
+              ${buildDrafterLampHtml(row, idx)}
             </td>
           `;
+          if (idx === drafterPasteIdx) tr.classList.add('paste-target');
         }
         return tr;
     }
@@ -2458,7 +2474,16 @@
       if (!noSheet) { alert('Sila isi No. Sheet / Helai terlebih dahulu.'); return; }
       if (!nama) { alert('Sila pilih Nama Pelukis / Pemproses.'); return; }
 
-      const itemsOnly = drafterItemsState.filter(r => r.type === 'item');
+      const itemsOnly = drafterItemsState.filter(r => r.type === 'item').map(r => Object.assign({}, r, {
+        drafter_lampiran_baru: (r.drafter_lampiran_baru || []).map(f => ({ name: f.name, data: f.data }))
+      }));
+      const lampBytes = itemsOnly.concat([{ drafter_lampiran_baru: drafterLamp.lampiran_baru }])
+        .reduce((sum, r) => sum + (r.drafter_lampiran_baru || []).reduce((s2, f) => s2 + Math.round(String(f.data || '').length * 0.75), 0), 0);
+      if (lampBytes > 30 * 1024 * 1024) {
+        alert('Jumlah lampiran terlalu besar (' + fmtBytes(lampBytes) + '). Had sekali hantar ialah 30MB — sila kurangkan atau kecilkan fail.');
+        return;
+      }
+      const hasItemLamp = itemsOnly.some(r => r.drafter_lampiran_baru.length);
 
       const bukti = [];
       if (jenis === 'GPS' && document.getElementById('ev-gps-stn')) {
@@ -2525,7 +2550,7 @@
           btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Hantar Checklist ke HOD';
           alert('Ralat Penghantaran: ' + err.message);
         },
-        (payload.lampiran_drafter_baru.length ? 180000 : 30000)
+        ((payload.lampiran_drafter_baru.length || hasItemLamp) ? 180000 : 30000)
       );
     }
 
@@ -2569,6 +2594,8 @@
           r.return_reason = '';
           r.hod_ref_note = '';
           r.gambar_url = '';
+          r.drafter_lampiran_url = '';
+          r.drafter_lampiran_baru = [];
         }
       });
       renderDrafterTable();
@@ -2884,6 +2911,20 @@
         addLampiran('drafter', dFiles);
         return;
       }
+      if (currentView === 'drafter') {
+        let di = drafterRowIdxFromEvent(e);
+        const tgt = e.target;
+        const isOtherField = tgt && tgt.closest && !tgt.closest('#drafter-tbody') && (tgt.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tgt.tagName));
+        if (di === null && !isOtherField) di = drafterPasteIdx;
+        if (di !== null && drafterItemsState[di]) {
+          const iFiles = Array.from((e.clipboardData && e.clipboardData.files) || []);
+          if (!iFiles.length) return; // teks biasa
+          e.preventDefault();
+          setDrafterPasteTarget(di);
+          addLampiran('item:' + di, iFiles);
+          return;
+        }
+      }
       const panel = document.getElementById('hod-review-panel');
       if (!activeHodRecord || !panel || panel.classList.contains('hidden')) return;
       if (e.target.closest && e.target.closest('#hod-ulasan-field')) {
@@ -2925,6 +2966,7 @@
     const LAMP_MAX_FILES = 5;
     const LAMP_MAX_BYTES = 10 * 1024 * 1024;
     const LAMP_EXT = ['pdf','png','jpg','jpeg','gif','webp','heic','doc','docx','xls','xlsx','ppt','pptx','csv','txt','dwg','dxf','kml','kmz'];
+    const LAMP_ACCEPT = LAMP_EXT.map(x => '.' + x).join(',');
 
     function escHtml(v) {
       return String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -2946,14 +2988,34 @@
       hod: { list: 'hod-lamp-list', count: 'hod-lamp-count', btn: 'hod-lamp-btn', zone: 'hod-ulasan-field', label: 'Ulasan HOD' },
       drafter: { list: 'drf-lamp-list', count: 'drf-lamp-count', btn: 'drf-lamp-btn', zone: 'drf-ulasan-field', label: 'Nota Drafter' }
     };
+    // Adapter simpanan lampiran: 'hod', 'drafter' (nota keseluruhan) atau 'item:N' (item checklist drafter)
     function lampStore(key) {
+      if (String(key).indexOf('item:') === 0) {
+        const idx = Number(key.slice(5));
+        const it = drafterItemsState[idx];
+        if (!it || it.type !== 'item') return null;
+        if (!Array.isArray(it.drafter_lampiran_baru)) it.drafter_lampiran_baru = [];
+        return {
+          get url() { return it.drafter_lampiran_url || ''; },
+          set url(v) { it.drafter_lampiran_url = v; },
+          baru: it.drafter_lampiran_baru,
+          label: 'item ' + it.bil,
+          render: () => refreshDrafterRow(idx)
+        };
+      }
       const st = key === 'hod' ? activeHodRecord : drafterLamp;
       if (!st) return null;
       if (!Array.isArray(st.lampiran_baru)) st.lampiran_baru = [];
-      return st;
+      return {
+        get url() { return st.lampiran_url || ''; },
+        set url(v) { st.lampiran_url = v; },
+        baru: st.lampiran_baru,
+        label: LAMP_UI[key].label,
+        render: () => renderLampiran(key)
+      };
     }
     function lampUrls(st) {
-      return String((st && st.lampiran_url) || '').split(/\s+/).filter(u => /^https?:\/\//i.test(u));
+      return String((st && st.url) || '').split(/\s+/).filter(u => /^https?:\/\//i.test(u));
     }
 
     function readFileAsDataUrl(file) {
@@ -2968,7 +3030,7 @@
     async function addLampiran(key, files) {
       const st = lampStore(key);
       if (!st || !files.length) return;
-      const pending = st.lampiran_baru;
+      const pending = st.baru;
       const errors = [];
       let added = 0;
       for (const f of files) {
@@ -2995,8 +3057,8 @@
           added++;
         } catch (e) { errors.push('"' + name + '": ' + e.message); }
       }
-      renderLampiran(key);
-      if (added) showToast(added + ' fail dilampirkan pada ' + LAMP_UI[key].label);
+      st.render();
+      if (added) showToast(added + ' fail dilampirkan pada ' + st.label);
       if (errors.length) alert('Sebahagian fail tidak dilampirkan:\n- ' + errors.join('\n- '));
     }
 
@@ -3012,13 +3074,79 @@
       if (kind === 'url') {
         const urls = lampUrls(st);
         urls.splice(i, 1);
-        st.lampiran_url = urls.join('\n');
+        st.url = urls.join('\n');
         if (key === 'hod') saveHodDraftToLocal();
       } else {
-        st.lampiran_baru.splice(i, 1);
+        st.baru.splice(i, 1);
       }
-      renderLampiran(key);
+      st.render();
     }
+
+    // Lampiran dalam sel Catatan item drafter (gambar DWG, PDF, dll)
+    let drafterPasteIdx = null;
+    function buildDrafterLampHtml(row, idx) {
+      const key = 'item:' + idx;
+      const urls = String(row.drafter_lampiran_url || '').split(/\s+/).filter(u => /^https?:\/\//i.test(u));
+      const baru = Array.isArray(row.drafter_lampiran_baru) ? row.drafter_lampiran_baru : [];
+      const total = urls.length + baru.length;
+      const x = (kind, i) => `<button type="button" onclick="removeLampiran('${key}', '${kind}', ${i})" style="border:0;background:none;color:var(--bad);font-weight:800;padding:0 3px;cursor:pointer;" title="Buang">×</button>`;
+      const chips =
+        baru.map((f, i) => /^data:image\//.test(f.data)
+          ? `<span class="lamp-chip" style="padding:2px 4px 2px 7px;"><img src="${f.data}" alt="" onclick="openImagePreview(this.src, 'Lampiran Item ${escHtml(row.bil)}')" />${x('new', i)}</span>`
+          : `<span class="lamp-chip"><i class="fa-solid ${lampIcon(f.name)}"></i><span class="nm" style="max-width:140px;" title="${escHtml(f.name)}">${escHtml(f.name)}</span>${x('new', i)}</span>`).join('') +
+        urls.map((u, i) => `<span class="lamp-chip"><i class="fa-solid fa-cloud"></i><a class="nm" href="${escHtml(u)}" target="_blank" rel="noopener">Lampiran ${i + 1}</a>${x('url', i)}</span>`).join('');
+      const btns = total < LAMP_MAX_FILES ? `
+        <label class="lamp-mini" title="Snap gambar DWG guna kamera phone">
+          <i class="fa-solid fa-camera"></i> Snap
+          <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleLampiranInput('${key}', event)" />
+        </label>
+        <label class="lamp-mini" title="Lampir gambar / PDF / fail lain (maks ${LAMP_MAX_FILES})">
+          <i class="fa-solid fa-paperclip"></i> Lampir
+          <input type="file" multiple class="hidden" accept="${LAMP_ACCEPT}" onchange="handleLampiranInput('${key}', event)" />
+        </label>` : '';
+      const hint = (idx === drafterPasteIdx && total < LAMP_MAX_FILES) ? '<span class="paste-hint">atau Ctrl+V</span>' : '';
+      return `<div class="img-attach-bar" style="margin-top:5px;gap:5px;">${btns}${hint}${total ? `<span style="font-size:10.5px;color:var(--muted);font-weight:700;">${total}/${LAMP_MAX_FILES}</span>` : ''}${chips}</div>`;
+    }
+
+    function setDrafterPasteTarget(idx) {
+      if (drafterPasteIdx === idx) return;
+      const prevIdx = drafterPasteIdx;
+      drafterPasteIdx = idx;
+      if (prevIdx !== null && drafterItemsState[prevIdx]) {
+        const prevRow = document.querySelector(`#drafter-tbody > tr[data-idx="${prevIdx}"]`);
+        if (prevRow) { prevRow.classList.remove('paste-target'); const h = prevRow.querySelector('.paste-hint'); if (h) h.remove(); }
+      }
+      const row = document.querySelector(`#drafter-tbody > tr[data-idx="${idx}"]`);
+      if (row) {
+        row.classList.add('paste-target');
+        const bar = row.querySelector('.m-note .img-attach-bar');
+        if (bar && !bar.querySelector('.paste-hint') && bar.querySelector('.lamp-mini')) {
+          const lastBtn = bar.querySelectorAll('.lamp-mini');
+          lastBtn[lastBtn.length - 1].insertAdjacentHTML('afterend', '<span class="paste-hint">atau Ctrl+V</span>');
+        }
+      }
+    }
+    function drafterRowIdxFromEvent(e) {
+      const tr = e.target.closest && e.target.closest('#drafter-tbody > tr[data-idx]');
+      if (!tr) return null;
+      const idx = Number(tr.dataset.idx);
+      return (drafterItemsState[idx] && drafterItemsState[idx].type === 'item') ? idx : null;
+    }
+    document.addEventListener('pointerdown', e => { const i = drafterRowIdxFromEvent(e); if (i !== null) setDrafterPasteTarget(i); }, true);
+    document.addEventListener('focusin', e => { const i = drafterRowIdxFromEvent(e); if (i !== null) setDrafterPasteTarget(i); });
+    // Seret fail terus ke baris item
+    document.addEventListener('dragover', e => {
+      if (drafterRowIdxFromEvent(e) === null) return;
+      if (!e.dataTransfer || Array.from(e.dataTransfer.types || []).indexOf('Files') === -1) return;
+      e.preventDefault();
+    });
+    document.addEventListener('drop', e => {
+      const i = drafterRowIdxFromEvent(e);
+      if (i === null || !e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+      e.preventDefault();
+      setDrafterPasteTarget(i);
+      addLampiran('item:' + i, Array.from(e.dataTransfer.files));
+    });
 
     function resetDrafterLampiran(urlStr) {
       drafterLamp.lampiran_url = urlStr || '';
@@ -3032,7 +3160,7 @@
       const st = lampStore(key);
       if (!list || !st) return;
       const urls = lampUrls(st);
-      const baru = st.lampiran_baru;
+      const baru = st.baru;
       const total = urls.length + baru.length;
       const x = (kind, i) => `<button type="button" onclick="removeLampiran('${key}', '${kind}', ${i})" style="border:0;background:none;color:var(--bad);font-weight:800;padding:0 4px;cursor:pointer;" title="Buang">×</button>`;
       list.innerHTML =
@@ -3271,6 +3399,7 @@
           <td class="m-perkara">
             <div style="font-weight:600;color:var(--ink);">${it.perkara}</div>
             ${descHtml}
+            ${it.drafter_lampiran_url ? `<div>${renderLampiranLinks(it.drafter_lampiran_url, 'Lampiran Drafter')}</div>` : ''}
             ${correctedBadgeHtml}
             ${minorBadgeHtml}
           </td>
