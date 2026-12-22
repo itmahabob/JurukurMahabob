@@ -2194,7 +2194,7 @@
                             <span>Senarai Laporan Harian</span>
                             <span id="recordCountBadge" class="text-xs font-bold bg-jm-navy text-jm-gold px-2.5 py-0.5 rounded-full">0 Rekod</span>
                         </h3>
-                        <p class="text-xs text-slate-500 mt-0.5">Cari mengikut nama, no file, kawasan atau tugas</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Cari mengikut nama, no file, client, kawasan atau tugas</p>
                     </div>
                     <div class="flex flex-col sm:flex-row gap-2">
                     <select id="sahFilter" onchange="filterReports()" title="Tapis ikut pengesahan HOD"
@@ -2205,7 +2205,7 @@
                     </select>
                     <div class="relative">
                         <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                        <input type="text" id="searchInput" oninput="filterReports()" placeholder="Cari Nama, No File, Kawasan, Tugas..."
+                        <input type="text" id="searchInput" oninput="filterReports()" placeholder="Cari Nama, No File, Client, Kawasan, Tugas..."
                             class="w-full sm:w-64 pl-9 pr-4 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-jm-blue focus:border-jm-blue transition-all">
                     </div>
                     </div>
@@ -2219,6 +2219,7 @@
                                 <th class="py-3.5 px-3 font-semibold text-center">Sah HOD</th>
                                 <th class="py-3.5 px-3 font-semibold">Tarikh</th>
                                 <th class="py-3.5 px-3 font-semibold">No File</th>
+                                <th class="py-3.5 px-3 font-semibold">Nama Client</th>
                                 <th class="py-3.5 px-3 font-semibold">Kawasan</th>
                                 <th class="py-3.5 px-3 font-semibold">Nama</th>
                                 <th class="py-3.5 px-3 font-semibold">Masa</th>
@@ -3541,9 +3542,24 @@ function checkSetup() {
 
         // Senarai No File & Kawasan (sheet master, published CSV)
         const MASTER_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTiPquW-mu4szQ_bobiFeASM9MFhtx55roSl8QcZj2H7JrKO1s-GBeTID_7zvjokCkIVYjQaMMM92Aq/pub?gid=0&single=true&output=csv";
-        const MASTER_CACHE_KEY = 'drafter_master_files_v6';
+        const MASTER_CACHE_KEY = 'drafter_master_files_v7';
         const NAMA_PREF_KEY = 'drafter_last_nama';
-        let masterRows = [];      // [{ noFile, kawasan, tugas, kuantiti, unit, status }]
+        let masterRows = [];      // [{ noFile, kawasan, tugas, kuantiti, unit, client, status }]
+
+        // Nama Client ikut No File (dari header "Nama Client" sheet master Status Site)
+        let clientIndex = null;
+        function clientOf(noFile) {
+            const key = String(noFile || '').replace(/\s+/g, '').toUpperCase();
+            if (!key || key === '-') return '';
+            if (!clientIndex) {
+                clientIndex = new Map();
+                masterRows.forEach(r => {
+                    const k = String(r.noFile || '').replace(/\s+/g, '').toUpperCase();
+                    if (k && r.client && !clientIndex.has(k)) clientIndex.set(k, r.client);
+                });
+            }
+            return clientIndex.get(key) || '';
+        }
 
         // Pilihan Unit dalam dropdown tugas
         const UNITS = ['m', 'km', 'm²', 'ekar', 'stesen', 'point'];
@@ -3824,6 +3840,7 @@ function checkSetup() {
             tugas:    ['tugasan', 'tugas', 'tugasan output', 'skop kerja', 'skop'],
             kuantiti: ['kuantiti', 'kuantiti kerja', 'kuantiti skop', 'target', 'sasaran', 'qty', 'quantity'],
             unit:     ['unit'],
+            client:   ['nama client', 'client', 'nama klien', 'klien', 'nama pelanggan', 'pelanggan'],
             status:   ['status tugas', 'tugas siap', 'status']
         };
 
@@ -3858,7 +3875,7 @@ function checkSetup() {
             const seen = new Set();
             // Sel bergabung (merge) / dibiar kosong di bawah: CSV cuma bagi nilai pada baris pertama.
             // Isi ke bawah supaya setiap baris tahu No File & Lokasi Site induknya.
-            let lastNoFile = '', lastKawasan = '';
+            let lastNoFile = '', lastKawasan = '', lastClient = '';
             rows.slice(1).forEach(r => {
                 const row = {
                     noFile: cell(r, 'noFile'),
@@ -3866,11 +3883,14 @@ function checkSetup() {
                     tugas: cell(r, 'tugas'),
                     kuantiti: cell(r, 'kuantiti'),
                     unit: cell(r, 'unit'),
+                    client: cell(r, 'client'),
                     status: cell(r, 'status')
                 };
                 if (!row.noFile && !row.kawasan && !row.tugas) return;
-                if (row.noFile && !sameText(row.noFile, lastNoFile)) lastKawasan = '';
+                if (row.noFile && !sameText(row.noFile, lastNoFile)) { lastKawasan = ''; lastClient = ''; }
                 if (!row.noFile) row.noFile = lastNoFile;
+                // Nama Client biasanya diisi sekali (sel bergabung) pada baris pertama fail
+                if (row.client) lastClient = row.client; else row.client = lastClient;
                 if (!row.kawasan && row.tugas) row.kawasan = lastKawasan;
                 lastNoFile = row.noFile;
                 if (row.kawasan) lastKawasan = row.kawasan;
@@ -3922,7 +3942,9 @@ function checkSetup() {
             const cache = loadMasterCache();
             if (!manual && cache && masterRows.length === 0) {
                 masterRows = cache.rows;
+                clientIndex = null;
                 renderNoFileOptions();
+                filterReports();
                 setMasterStatus(masterSummary(cache.at));
             }
 
@@ -3944,6 +3966,8 @@ function checkSetup() {
                         return;
                     }
                     masterRows = rows;
+                    clientIndex = null;
+                    filterReports();
                     const at = Date.now();
                     try { localStorage.setItem(MASTER_CACHE_KEY, JSON.stringify({ at, rows })); } catch (e) {}
                     renderNoFileOptions();
@@ -5836,6 +5860,7 @@ function checkSetup() {
                         <td class="py-3.5 px-3 text-center">${sahCell(item)}</td>
                         <td class="py-3.5 px-3 font-mono whitespace-nowrap text-slate-600">${escapeHtml(item.tarikh || '-')}</td>
                         <td class="py-3.5 px-3 font-mono font-semibold text-jm-royal whitespace-nowrap">${escapeHtml(item.noFile || '-')}</td>
+                        <td class="py-3.5 px-3 text-slate-700 min-w-[140px]">${escapeHtml(clientOf(item.noFile) || '-')}</td>
                         <td class="py-3.5 px-3 text-slate-700 min-w-[110px]">${escapeHtml(item.kawasan || '-')}</td>
                         <td class="py-3.5 px-3 font-bold text-jm-navy whitespace-nowrap">${escapeHtml(item.nama || '-')}</td>
                         <td class="py-3.5 px-3 font-mono text-[11px] whitespace-nowrap text-slate-600">${escapeHtml(item.waktuMula || '-')} - ${escapeHtml(item.waktuTamat || '-')}</td>
@@ -6526,6 +6551,7 @@ function checkSetup() {
             const filtered = base.filter(item =>
                 ['tarikh', 'nama', 'noFile', 'kawasan', 'tugasan', 'status', 'isu', 'maklumat', 'perancangan']
                     .some(k => String(item[k] || '').toLowerCase().includes(q)) ||
+                clientOf(item.noFile).toLowerCase().includes(q) ||
                 surveyorKey(item.nama) === surveyorKey(q)
             );
             renderTable(filtered);
