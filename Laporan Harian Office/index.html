@@ -89,6 +89,8 @@
   .tabs button { background: none; border: 0; color: #cbd5e1; padding: 7px 16px; border-radius: 7px; }
   .tabs button:hover { color: #fff; background: rgba(255,255,255,.08); }
   .tabs button[aria-pressed="true"] { background: var(--yel); color: var(--ind-950); font-weight: 700; }
+  .rangka { min-height: 88px; background: linear-gradient(90deg, #fff 25%, var(--line2) 50%, #fff 75%); background-size: 200% 100%; animation: kilau 1.2s linear infinite; } .rangka.tinggi { min-height: 260px; }
+  @keyframes kilau { to { background-position: -200% 0; } }
   [hidden] { display: none !important; }
 
   /* Dashboard HOD */
@@ -146,7 +148,7 @@
   .senarai li:last-child { border-bottom: 0; }
   .senarai small { color: var(--muted); font-weight: 500; }
   .link.sah { background: var(--bad); color: #fff; }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
@@ -275,14 +277,17 @@
     let j;
     try {
       // text/plain supaya browser tak buat CORS preflight (Apps Script tak sokong OPTIONS)
-      const r = await fetch(API_URL, { method: 'POST', redirect: 'follow', cache: 'no-store', signal: ctl.signal,
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) });
+      const body = JSON.stringify({ fn, args });
+      // keepalive: penghantaran laporan tetap siap walaupun page ditutup (had browser 64KB)
+      const r = await fetch(API_URL, { method: 'POST', keepalive: fn === 'simpanLaporan' && body.length < 20000, redirect: 'follow', cache: 'no-store', signal: ctl.signal,
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       j = await r.json();
     } finally { clearTimeout(tm); }
     if (!j || j.ok !== true) {
       const e = new Error((j && j.error) || 'Ralat server');
-      e.tolak = !/sibuk/i.test(e.message); // server jawab dan menolak: jangan cuba hantar semula
+      // Server menolak data = jangan cuba semula. Gangguan sementara Google = simpan dan cuba lagi.
+      e.tolak = !/sibuk|service|exception|timed? ?out|internal|server error/i.test(e.message);
       throw e;
     }
     return j.result;
@@ -305,12 +310,13 @@
       b.setAttribute('aria-pressed', String(j === aktifJab));
       b.onclick = () => {
         if (view === 'dash') { dashJab = j; renderTab(); muatDash(); }
-        else if (j !== state.jabatan) { setJabatan(j); setNamaUI(); ubahNama(); }
+        else if (j !== state.jabatan) { setJabatan(j); setNamaUI(namaJab[j]); ubahNama(); }
       };
       t.append(b);
     });
   }
-  function setNamaUI() {
+  const namaJab = ls.get('lh.namaJab', {}); // nama terakhir dipilih dalam setiap jabatan
+  function setNamaUI(pilih) {
     renderTab();
     if (staffList.length) {
       // Staff yang belum ada jabatan dalam Sheet dipaparkan dalam semua jabatan
@@ -319,7 +325,8 @@
       sel.textContent = '';
       sel.append(new Option('Pilih nama…', ''));
       nama.forEach(n => sel.append(new Option(n, n)));
-      sel.value = nama.includes(state.nama) ? state.nama : '';
+      const mahu = pilih || state.nama;
+      sel.value = nama.includes(mahu) ? mahu : '';
       sel.hidden = false; $('namaTxt').hidden = true;
     } else {
       $('namaTxt').value = state.nama;
@@ -349,17 +356,20 @@
     return !!d;
   }
   // Tiada draf dalam peranti ni? Cuba tarik dari Sheet (contoh: isi di PC, sambung di phone)
+  const dahSemak = new Set();
   function tarikDariSheet() {
     const nama = getNama();
     if (!nama) return;
     const kunci = draftKey();
+    if (dahSemak.has(kunci)) return; // tak perlu tanya Sheet dua kali
+    dahSemak.add(kunci);
     api('getLaporan', nama, state.tarikh).then(d => {
       if (!d || saveT || kunci !== draftKey() || ls.get(draftKey(), null)) return;
       Object.assign(state, { tasks: d.tasks && d.tasks.length ? d.tasks.map(t => Object.assign(blankTask(), t, { id: uid() })) : [blankTask()], statusNota: d.statusNota || '', isu: d.isu || '', plan: d.plan || '' });
       ['statusNota', 'isu', 'plan'].forEach(k => { $(k).value = state[k]; });
       renderTasks(); save();
       msg('Laporan yang dah dihantar sebelum ni dimuatkan.', 'ok');
-    }).catch(() => {});
+    }).catch(() => { dahSemak.delete(kunci); });
   }
 
   // ---------- RENDER TUGASAN (tiada innerHTML untuk data pengguna) ----------
@@ -466,16 +476,31 @@
   const hantar = p => api('simpanLaporan', p);
   const isRangkaian = e => !(e && e.tolak); // bukan ditolak server = masalah sambungan, simpan dan cuba lagi
   function queue() { return ls.get(K_QUEUE, {}); }
-  function setQueue(q) { ls.set(K_QUEUE, q); const n = Object.keys(q).length; $('sync').textContent = n ? n + ' laporan menunggu untuk dihantar.' : ''; }
+  function setQueue(q) { ls.set(K_QUEUE, q); const n = Object.keys(q).length; $('sync').textContent = n ? n + ' laporan sedang dihantar ke Sheet.' : ''; }
 
-  let flushing = false;
+  // Laporan masuk queue dulu, kemudian dihantar di belakang. Queue hanya dibuang bila Sheet dah sahkan.
+  let flushing = false, cubaLagi = null;
+  const semasa = () => state.tarikh + '|' + state.nama;
   async function flush() {
-    if (flushing) return; flushing = true;
+    if (flushing) return; flushing = true; clearTimeout(cubaLagi);
     try {
-      const q = queue();
-      for (const k of Object.keys(q)) {
-        try { await hantar(q[k]); delete q[k]; setQueue(q); }
-        catch (e) { if (isRangkaian(e)) break; delete q[k]; setQueue(q); msg('Laporan ' + k + ' ditolak: ' + (e.message || e), 'err'); }
+      let k;
+      while ((k = Object.keys(queue())[0])) {
+        const p = queue()[k];
+        let ok = null, err = null;
+        try { ok = await hantar(p); } catch (e) { err = e; }
+        if (err && isRangkaian(err)) {
+          if (k === semasa()) msg((navigator.onLine ? 'Sheet lambat menjawab.' : 'Tiada internet.') + ' Laporan selamat dalam peranti ini, akan dicuba semula automatik.', 'wait');
+          cubaLagi = setTimeout(flush, 20000);
+          break;
+        }
+        const q = queue(); // baca semula: staff mungkin dah hantar versi lebih baru sementara menunggu
+        if (q[k] && q[k].v === p.v) {
+          delete q[k]; setQueue(q);
+          if (err) msg('Laporan ' + k.slice(11) + ' ' + fmt(p.tarikh) + ' ditolak: ' + err.message, 'err');
+          else if (k === semasa()) msg('Disimpan dalam Sheet (' + ok.masa + ').', 'ok');
+        }
+        dCache.clear(); // dashboard ambil data baru bila dibuka
       }
     } finally { flushing = false; }
   }
@@ -492,17 +517,16 @@
 
     const teks = janaTeks(nama);
     $('out').textContent = teks;
-    const p = payload(nama, teks);
-    const btn = $('jana'); btn.disabled = true; msg('Menghantar ke Sheet…', 'wait');
-    try {
-      const r = await hantar(p);
-      msg('Disimpan dalam Sheet (' + r.masa + ').', 'ok');
-    } catch (e) {
-      if (isRangkaian(e)) {
-        const q = queue(); q[p.tarikh + '|' + nama] = p; setQueue(q); // satu staff satu hari = satu entri, yang terbaru menang
-        msg((navigator.onLine ? 'Sheet tak dapat dihubungi.' : 'Tiada internet.') + ' Laporan disimpan dalam peranti ini dan akan dihantar bila borang dibuka semula.', 'wait');
-      } else msg('Gagal: ' + (e.message || e), 'err');
-    } finally { btn.disabled = false; }
+    const p = payload(nama, teks); p.v = uid();
+    const q = queue(); q[p.tarikh + '|' + nama] = p; setQueue(q); // satu staff satu hari = satu entri, yang terbaru menang
+    const simpan = queue()[p.tarikh + '|' + nama];
+    if (!apiSedia || !simpan || simpan.v !== p.v) { // storage browser disekat: hantar terus dan tunggu
+      msg('Menghantar ke Sheet…', 'wait');
+      try { const r = await hantar(p); msg('Disimpan dalam Sheet (' + r.masa + ').', 'ok'); } catch (e) { msg('Gagal: ' + e.message, 'err'); }
+      return;
+    }
+    msg('Laporan siap. Menghantar ke Sheet di belakang, boleh terus buat kerja lain.', 'wait');
+    flush();
   };
 
   // ---------- SALIN & WHATSAPP ----------
@@ -525,7 +549,7 @@
   let dlgSibuk = false;
   function dlgMsg(t, cls) { $('dlgMsg').textContent = t; $('dlgMsg').className = 'msg ' + (cls || ''); }
   function terimaStaff(senarai) {
-    staffList = senarai || []; ls.set('lh.senarai', staffList);
+    staffList = senarai || []; ls.set('lh.senarai', staffList); dCache.clear();
     setNamaUI(); ubahNama();
   }
   function renderUrus() {
@@ -652,28 +676,60 @@
     return semua;
   }
 
-  let dData = null, dNo = 0;
-  async function muatDash() {
+  // Satu panggilan bawa data kedua-dua jabatan. Tukar tab guna data ini terus, tanpa tunggu.
+  const dCache = new Map();  // tarikh -> { masa, data: { UKUR, BIM } }
+  const dJalan = new Map();  // tarikh -> panggilan yang sedang berjalan
+  const SEGAR = 60000;       // data kurang seminit dianggap terkini
+  let dData = null, dMasa = 0, dTanda = '';
+  function ambilDash(tarikh) {
+    if (dJalan.has(tarikh)) return dJalan.get(tarikh);
+    const p = api('getDashboard', pinHod, tarikh, HARI_AMBIL)
+      .then(data => { dCache.set(tarikh, { masa: Date.now(), data }); if (dCache.size > 8) dCache.delete(dCache.keys().next().value); })
+      .finally(() => dJalan.delete(tarikh));
+    dJalan.set(tarikh, p);
+    return p;
+  }
+  function tunjukDash(tarikh) {
+    const c = dCache.get(tarikh);
+    if (!c || !c.data[dashJab]) return false;
+    dData = c.data[dashJab]; dMasa = c.masa;
+    const tanda = JSON.stringify(dData) + $('dHari').value;
+    if (tanda !== dTanda) { dTanda = tanda; renderDash(); } // data sama: jangan lukis semula, kedudukan skrol kekal
+    tulisSub('');
+    return true;
+  }
+  function tulisSub(t) {
+    $('dSub').textContent = dData ? 'Setakat ' + fmt(dData.akhir) + '. Dikemas kini ' + new Date(dMasa).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (t ? '. ' + t : '') : t;
+  }
+  function lupaDash() { dCache.clear(); dData = null; dTanda = ''; $('dBadan').textContent = ''; }
+  function rangka() { // bentuk panel semasa muatan pertama
+    $('dBadan').replaceChildren(el('div', { className: 'kpis' }, Array.from({ length: 6 }, () => el('div', { className: 'kpi rangka' }))),
+      el('div', { className: 'dgrid' }, [el('div', { className: 'card rangka tinggi' }), el('div', { className: 'card rangka tinggi' })]));
+  }
+  async function muatDash(paksa) {
     const ada = !!pinHod;
     $('dPin').hidden = ada; $('dIsi').hidden = !ada;
     if (!ada) { $('dPinIn').focus(); return; }
-    const jab = dashJab, tarikh = $('dTarikh').value || todayISO(), no = ++dNo;
-    $('dTajuk').textContent = 'Dashboard ' + jab;
-    if (dData && (dData.jabatan !== jab || dData.akhir !== tarikh)) { dData = null; $('dBadan').textContent = ''; }
-    $('dSub').textContent = 'Memuatkan…';
+    const tarikh = $('dTarikh').value || todayISO();
+    $('dTajuk').textContent = 'Dashboard ' + dashJab;
+    const dahAda = tunjukDash(tarikh);
+    if (dahAda && paksa !== true && Date.now() - dMasa < SEGAR) return;
+    if (!dahAda) { dData = null; dTanda = ''; rangka(); }
+    tulisSub(dahAda ? 'Mengemas kini…' : 'Memuatkan…');
+    const kekal = () => view === 'dash' && ($('dTarikh').value || todayISO()) === tarikh;
     try {
-      const d = await api('getDashboard', pinHod, jab, tarikh, HARI_AMBIL);
-      if (no !== dNo) return; // pengguna dah tukar jabatan / tarikh
-      dData = d; $('dPinMsg').textContent = ''; renderDash();
+      await ambilDash(tarikh);
+      if (kekal() && pinHod) { $('dPinMsg').textContent = ''; tunjukDash(tarikh); }
     } catch (e) {
-      if (no !== dNo) return;
+      if (!kekal()) return;
       if (e.tolak && /PIN/i.test(e.message)) {
-        setPin(''); dData = null; $('dBadan').textContent = '';
+        setPin(''); lupaDash();
         $('dPin').hidden = false; $('dIsi').hidden = true;
         $('dPinMsg').textContent = e.message; $('dPinMsg').className = 'msg err'; $('dPinIn').focus();
       } else {
-        $('dSub').textContent = !e.tolak ? 'Sheet tak dapat dihubungi. Tekan Muat semula untuk cuba lagi.'
-          : /tidak dibenarkan/i.test(e.message) ? 'Code.gs dalam Apps Script masih versi lama. Ganti kod dan deploy New version.' : e.message;
+        if (!dData) $('dBadan').textContent = '';
+        tulisSub(!e.tolak ? 'Sheet tak dapat dihubungi. Tekan Muat semula untuk cuba lagi.'
+          : /tidak dibenarkan|tak sah/i.test(e.message) ? 'Code.gs dalam Apps Script masih versi lama. Ganti kod dan deploy New version.' : e.message);
       }
     }
   }
@@ -716,7 +772,6 @@
     const patut = hariKerja.length * d.staff.length;
     const kadar = patut ? Math.round(d.staff.reduce((a, n) => a + hantarKerja(n), 0) / patut * 100) : null;
 
-    $('dSub').textContent = 'Setakat ' + fmt(d.akhir) + '. Dimuat ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
     const kpi = (l, v, kecil, nota) => el('div', { className: 'kpi' }, [teks('span', l), el('b', null, [String(v), teks('small', kecil || '')]), teks('em', nota)]);
     const out = $('dBadan'); out.textContent = '';
     out.append(el('div', { className: 'kpis' }, [
@@ -824,11 +879,11 @@
   const bukaDash = () => { const p = $('dPinIn').value.trim(); if (!p) return; setPin(p); $('dPinIn').value = ''; muatDash(); };
   $('dBuka').onclick = bukaDash;
   $('dPinIn').addEventListener('keydown', e => { if (e.key === 'Enter') bukaDash(); });
-  $('dKunci').onclick = () => { dNo++; setPin(''); dData = null; $('dBadan').textContent = ''; $('dPinMsg').textContent = ''; muatDash(); };
-  $('dMuat').onclick = muatDash;
-  $('dTarikh').addEventListener('change', muatDash);
-  $('dHari').addEventListener('change', renderDash);
-  setInterval(() => { if (view === 'dash' && pinHod && !document.hidden && !$('dlgLap').open) muatDash(); }, 5 * 60 * 1000);
+  $('dKunci').onclick = () => { setPin(''); lupaDash(); $('dPinMsg').textContent = ''; muatDash(); };
+  $('dMuat').onclick = () => muatDash(true);
+  $('dTarikh').addEventListener('change', () => muatDash());
+  $('dHari').addEventListener('change', () => tunjukDash($('dTarikh').value || todayISO()));
+  setInterval(() => { if (view === 'dash' && pinHod && !document.hidden && !$('dlgLap').open) muatDash(true); }, 5 * 60 * 1000);
 
   // ---------- EVENTS ----------
   $('addTask').onclick = () => { state.tasks.push(blankTask()); save(); renderTasks(); };
@@ -839,6 +894,7 @@
     const baru = getNama(), lama = state.nama;
     if (baru === lama) return;
     state.nama = baru; ls.set(K_NAMA, baru);
+    if (baru) { namaJab[state.jabatan] = baru; ls.set('lh.namaJab', namaJab); }
     const s = staffList.find(x => x.nama === baru);
     if (s && s.jabatan && s.jabatan !== state.jabatan) { setJabatan(s.jabatan); setNamaUI(); }
     errIds.clear(); msg('');
@@ -863,6 +919,7 @@
   setNamaUI();
   loadDraft();
   setQueue(queue());
+  flush();
   api('getSenarai').then(s => {
     staffList = s.staff || []; ls.set('lh.senarai', staffList);
     jabatanList = s.jabatan || jabatanList;
@@ -873,7 +930,7 @@
     const dl = $('jobList'); dl.textContent = '';
     (s.job || []).forEach(j => dl.append(el('option', { value: j })));
     if (!ls.get(draftKey(), null)) tarikDariSheet();
-    flush();
+    if (pinHod) ambilDash(todayISO()).catch(() => {});
   }).catch(e => { if (e.tolak) msg(e.message, 'err'); });
 })();
 </script>
