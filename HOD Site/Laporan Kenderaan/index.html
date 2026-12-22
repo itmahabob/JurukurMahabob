@@ -242,6 +242,10 @@
                             <button type="button" id="btnAllOk" class="text-xs font-semibold text-jm-blue hover:text-jm-navy"><i class="fa-solid fa-check-double mr-1"></i>Tanda semua OK</button>
                         </div>
                         <div id="chkList" class="border border-slate-200 rounded-xl px-4"></div>
+                        <div class="mt-4">
+                            <label class="lbl" for="f_lain">Lain-lain (jika ada)</label>
+                            <input id="f_lain" type="text" class="form-input" maxlength="200" placeholder="cth: Wiper koyak, aircond tak sejuk" autocomplete="off">
+                        </div>
                     </div>
 
                     <!-- Roadtax, odometer, servis, tujuan -->
@@ -311,7 +315,7 @@
 /**
  * ============================================================================
  * LAPORAN KENDERAAN — Jurukur Mahabob (HOD Site)
- * Backend Google Apps Script Web App  (v2.3 — baca/tulis tab gid=0, sama dengan link CSV)
+ * Backend Google Apps Script Web App  (v2.4 — medan Lain-lain; baca/tulis tab gid=0, sama dengan link CSV)
  * ============================================================================
  * - Guna ACTIVE SPREADSHEET (skrip terikat pada Google Sheet: Extensions → Apps Script).
  * - Data dibaca & ditulis ke tab gid=0 — tab yang sama dengan link CSV "Publish to web".
@@ -334,12 +338,12 @@
  * ============================================================================
  */
 
-const SERVER_VERSION = '2.3';
+const SERVER_VERSION = '2.4';
 const TARGET_GID = 0;                     // gid dalam link CSV (…pub?gid=0…)
 const SHEET_NAME = 'Laporan Kenderaan';   // sandaran jika tab gid=0 tiada
 const LOG_SHEET_NAME = 'Log Edit';
 const HEADERS = ['Tarikh', 'Nama', 'No Pendaftaran', 'Air', 'Minyak hitam', 'Tayar', 'Angin', 'Roadtax',
-                 'Lampu depan', 'Lampu Belakang', 'Lampu brake', 'Signal', 'Odometer', 'Tarikh servis', 'Tujuan'];
+                 'Lampu depan', 'Lampu Belakang', 'Lampu brake', 'Signal', 'Odometer', 'Tarikh servis', 'Tujuan', 'Lain-lain'];
 const META_HEADERS = ['ID', 'Kemaskini'];
 const ALL_HEADERS = HEADERS.concat(META_HEADERS);
 const LOG_HEADERS = ['Masa', 'ID', 'Baris', 'Medan', 'Nilai Lama', 'Nilai Baru'];
@@ -489,6 +493,8 @@ function validateReport(p) {
   v['Roadtax'] = toDmy(p.roadtax);
   v['Tarikh servis'] = p.servis ? toDmy(p.servis) : '';
   v['Tujuan'] = safeText(p.tujuan, 150);
+  // Pilihan. Borang versi lama tak hantar medan ini — jangan padam nilai sedia ada semasa edit.
+  if ('lain' in p) v['Lain-lain'] = safeText(p.lain, 200);
   const odo = Number(p.odometer);
 
   if (!v['Tarikh']) throw new Error('Tarikh tidak sah');
@@ -615,7 +621,7 @@ function doPost(e) {
     // Log perubahan (medan yang berubah sahaja)
     const changes = [];
     HEADERS.forEach(h => {
-      if (!map[h]) return;
+      if (!map[h] || !(h in v)) return;
       const before = cellText(old[map[h] - 1], tz).trim();
       const after = String(v[h]).replace(/^'/, '');
       if (before !== after) changes.push([new Date(), id, rowNo, h, before, after]);
@@ -732,7 +738,8 @@ function setup() {
         { key: 'signal',   h: 'Signal',         chk: true, opts: ['OK','Rosak'] },
         { key: 'odometer', h: 'Odometer' },
         { key: 'servis',   h: 'Tarikh servis' },
-        { key: 'tujuan',   h: 'Tujuan' }
+        { key: 'tujuan',   h: 'Tujuan' },
+        { key: 'lain',     h: 'Lain-lain' }
     ];
     const CHECKS = COLS.filter(c => c.chk);
     const ROADTAX_WARN_DAYS = 30;
@@ -787,6 +794,7 @@ function setup() {
     const chip = j => `<span class="chip chip-${j.s}" title="${esc(j.t)}"><i class="fa-solid ${ICON[j.s]}"></i>${esc(j.t)}</span>`;
 
     let DATA = [];
+    let lainReady = true; // false jika Sheet / Apps Script belum ada kolum Lain-lain
     const canEdit = r => LIVE && r._id && !r._pending;
     const editBtn = (r, cls) => canEdit(r) ? `<button type="button" data-edit="${esc(r._id)}" class="${cls || ''} text-xs font-semibold text-jm-blue hover:text-jm-navy bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-lg inline-flex items-center gap-1.5"><i class="fa-solid fa-pen-to-square"></i>Edit</button>` : '';
 
@@ -874,6 +882,7 @@ function setup() {
                 const head = rows[0].map(norm);
                 const idx = {}, missing = [];
                 COLS.forEach(c => { const i = head.indexOf(norm(c.h)); idx[c.key] = i; if (i < 0) missing.push(c.h); });
+                lainReady = idx.lain >= 0;
                 if (missing.length) banner('Header tidak dijumpai dalam Sheet: ' + missing.join(', ') + '. Kolum ini akan dipapar kosong.', 'warn');
                 const iId = head.indexOf('id'), iVer = head.indexOf(norm('Kemaskini'));
                 DATA = rows.slice(1).map((r, n) => {
@@ -968,6 +977,7 @@ function setup() {
                     <div><p class="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Odometer</p><p class="font-bold text-slate-700">${r._odo != null ? r._odo.toLocaleString('en-MY') + ' km' : esc(r.odometer || '–')}</p></div>
                     <div><p class="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Tarikh Servis</p><p class="font-bold text-slate-700">${esc(sv ? dmy(sv) : r.servis || '–')}</p></div>
                     <div class="col-span-2 min-w-0"><p class="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Tujuan</p><p class="text-slate-700 break-words">${esc(r.tujuan || '–')}</p></div>
+                    ${r.lain ? `<div class="col-span-2 min-w-0"><p class="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Lain-lain</p><p class="text-slate-700 break-words">${esc(r.lain)}</p></div>` : ''}
                 </div>
                 ${canEdit(r) ? `<div class="mt-3 flex justify-end">${editBtn(r)}</div>` : ''}
             </div>`;
@@ -985,13 +995,14 @@ function setup() {
             if (c.key === 'plat') return `<b class="text-jm-navy">${esc(r.plat || '–')}</b>${r._pending ? ' <span class="chip chip-mute"><i class="fa-regular fa-clock"></i>Menunggu</span>' : ''}`;
             return esc(r[c.key] || '–');
         };
-        $('#tblBody').innerHTML = rows.length ? rows.map(r => `<tr class="border-b border-slate-100 align-top hover:bg-slate-50">${COLS.map(c => `<td class="py-2.5 pr-4${c.key === 'tujuan' ? ' wrap' : ''}">${cell(r, c)}</td>`).join('')}${showAct ? `<td class="py-2 pr-2">${editBtn(r)}</td>` : ''}</tr>`).join('')
+        $('#tblBody').innerHTML = rows.length ? rows.map(r => `<tr class="border-b border-slate-100 align-top hover:bg-slate-50">${COLS.map(c => `<td class="py-2.5 pr-4${c.key === 'tujuan' || c.key === 'lain' ? ' wrap' : ''}">${cell(r, c)}</td>`).join('')}${showAct ? `<td class="py-2 pr-2">${editBtn(r)}</td>` : ''}</tr>`).join('')
             : `<tr><td colspan="${COLS.length + (showAct ? 1 : 0)}" class="py-8 text-center text-slate-400">Tiada rekod.</td></tr>`;
         $('#cardList').innerHTML = rows.length ? rows.map(r => `
             <div class="border border-slate-200 rounded-xl p-3 space-y-2 min-w-0">
                 <div class="flex items-center justify-between gap-2"><b class="text-jm-navy">${esc(r.plat || '–')}</b><span class="text-xs text-slate-500">${esc(r._d ? dmy(r._d) : r.tarikh)}</span></div>
                 <p class="text-xs text-slate-500">${esc(r.nama || '–')}${r.tujuan ? ' · ' + esc(r.tujuan) : ''}</p>
                 <div class="grid grid-cols-2 gap-x-2 gap-y-1.5 text-xs">${CHECKS.map(c => `<div class="flex items-center justify-between gap-1 min-w-0"><span class="text-slate-500 truncate">${esc(c.h)}</span>${chip(r._j[c.key])}</div>`).join('')}</div>
+                ${r.lain ? `<p class="text-xs text-slate-700 break-words"><span class="text-slate-500">Lain-lain:</span> ${esc(r.lain)}</p>` : ''}
                 <div class="flex justify-between text-xs pt-1.5 border-t border-slate-100"><span>Odo: ${r._odo != null ? r._odo.toLocaleString('en-MY') + ' km' : esc(r.odometer || '–')}</span><span>Servis: ${esc((d => d ? dmy(d) : r.servis || '–')(parseDate(r.servis)))}</span></div>
                 ${canEdit(r) ? `<div class="flex justify-end">${editBtn(r)}</div>` : ''}
             </div>`).join('') : '<p class="text-sm text-slate-400 text-center py-8">Tiada rekod.</p>';
@@ -1061,6 +1072,7 @@ function setup() {
         F('servis').value = toIso(parseDate(r.servis));
         F('odometer').value = r._odo != null ? Math.round(r._odo) : '';
         F('tujuan').value = r.tujuan || '';
+        F('lain').value = r.lain || '';
         const unknown = [];
         FORM_CHECKS.forEach(c => {
             const v = r[c.key];
@@ -1109,6 +1121,7 @@ function setup() {
             odometer: F('odometer').value.trim(),
             servis: F('servis').value,
             tujuan: F('tujuan').value.trim(),
+            lain: F('lain').value.trim(),
             check,
             action: EDIT ? 'update' : 'create'
         };
@@ -1122,6 +1135,7 @@ function setup() {
             : !rec.roadtax ? 'Tarikh tamat roadtax wajib diisi.'
             : rec.odometer === '' || !isFinite(odo) || odo < 0 ? 'Odometer tidak sah.'
             : !rec.tujuan ? 'Tujuan wajib diisi.'
+            : rec.lain && !lainReady ? 'Lain-lain belum boleh disimpan: Apps Script perlu dikemas kini ke v2.4 dahulu.'
             : '';
         if (err) return fail(err);
         if (!EDIT && lastOdo != null && odo < lastOdo && !window.confirm(`Odometer ${odo.toLocaleString('en-MY')} km lebih rendah dari laporan terakhir (${lastOdo.toLocaleString('en-MY')} km). Teruskan hantar?`)) return;
@@ -1146,7 +1160,7 @@ function setup() {
 
             // Simpan sementara sehingga muncul dalam CSV
             const dm = iso => iso ? iso.split('-').reverse().join('/') : '';
-            const pend = { tarikh: dm(rec.tarikh), nama: rec.nama, plat: rec.plat, roadtax: dm(rec.roadtax), odometer: String(Math.round(odo)), servis: dm(rec.servis), tujuan: rec.tujuan, _at: Date.now() };
+            const pend = { tarikh: dm(rec.tarikh), nama: rec.nama, plat: rec.plat, roadtax: dm(rec.roadtax), odometer: String(Math.round(odo)), servis: dm(rec.servis), tujuan: rec.tujuan, lain: rec.lain, _at: Date.now() };
             FORM_CHECKS.forEach(c => { pend[c.key] = check[c.h]; });
             const all = pendingGet(); all.push(pend); pendingSet(all);
             DATA.push(makeRec(Object.assign({}, pend, { _row: 1e9 + pend._at, _pending: true })));
