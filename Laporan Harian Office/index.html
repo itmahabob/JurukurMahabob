@@ -99,13 +99,13 @@
   .dbar h2 { margin: 0; font-size: 19px; font-weight: 750; flex: 1 1 220px; }
   .dbar h2 small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
   .dbar label { width: 150px; } .dbar .lbl { margin-top: 0; }
-  .kpis { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 10px; margin-bottom: 16px; }
+  .kpis { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 10px; margin-bottom: 16px; }
   .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 13px 14px; box-shadow: var(--sh-sm); }
   .kpi span { display: block; font-size: 12px; color: var(--muted); font-weight: 600; }
   .kpi b { display: block; font-size: 25px; font-weight: 750; line-height: 1.25; }
   .kpi b small { font-size: 14px; color: var(--muted); font-weight: 600; }
   .kpi em { font-style: normal; font-size: 11.5px; color: var(--ink2); }
-  @media (max-width: 900px) { .kpis { grid-template-columns: repeat(3, minmax(0,1fr)); } }
+  @media (max-width: 960px) { .kpis { grid-template-columns: repeat(4, minmax(0,1fr)); } }
   @media (max-width: 480px) { .kpis { grid-template-columns: repeat(2, minmax(0,1fr)); } }
   .dgrid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; margin-bottom: 16px; align-items: start; }
   @media (max-width: 820px) { .dgrid { grid-template-columns: minmax(0,1fr); } }
@@ -134,8 +134,17 @@
   .hg thead th { font-size: 10.5px; line-height: 1.25; }
   .sel { vertical-align: middle; width: 26px; height: 24px; border-radius: 5px; padding: 0; display: inline-grid; place-items: center; font-size: 11px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
   button.sel { background: var(--ind-600); border-color: var(--ind-600); color: #fff; } button.sel:hover { background: var(--ind-800); }
+  button.sel.tunggu { background: var(--ind-50); border-color: var(--ind-500); color: var(--ind-600); } button.sel.tunggu:hover { background: var(--ind-100); }
+  button.sel.pulang { background: var(--bad-50); border-color: var(--bad); color: #B91C1C; } button.sel.pulang:hover { background: #FEE2E2; }
   .sel.cuti { background: var(--line2); border-color: var(--line2); } .sel.tiada { border-color: #CBD5E1; } .sel.na { border-style: dotted; }
   .lgd { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; font-size: 11.5px; color: var(--ink2); align-items: center; } .lgd .sel { width: 18px; height: 17px; margin-right: 5px; font-size: 9px; }
+  .row .aksi { display: flex; gap: 6px; flex: none; flex-wrap: wrap; justify-content: flex-end; }
+  .btn.mini { padding: 3px 10px; }
+  .ghost.merah { color: var(--bad); } .ghost.merah:hover { border-color: var(--bad); color: var(--bad); }
+  #dlgLap { width: min(620px, calc(100vw - 32px)); } #lapSemak { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 10px; }
+  #lapSemak .aksi { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .notis { border: 1px solid var(--line); border-left: 4px solid var(--ind-600); border-radius: var(--r-md); background: var(--surface); padding: 11px 14px; margin-bottom: 12px; font-size: 13px; display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+  .notis p { margin: 2px 0 0; color: var(--ink2); white-space: pre-line; overflow-wrap: anywhere; } .notis.ok { border-left-color: var(--ok); } .notis.bad { border-left-color: var(--bad); background: var(--bad-50); }
   #lapIsi h4 { margin: 14px 0 2px; font-size: 12px; color: var(--muted); } #lapIsi p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; font-size: 13px; }
 
   .urus { background: none; border: 0; padding: 5px 0 0; color: var(--yel); font-size: 12px; font-weight: 600; }
@@ -192,9 +201,12 @@
         <button class="ghost" id="dMuat" type="button">Muat semula</button>
         <button class="ghost" id="dKunci" type="button">Kunci</button>
       </div>
+      <div id="dRalat" role="alert"></div>
       <div id="dBadan"></div>
     </div>
   </main>
+
+  <div id="statusHod" role="status"></div>
 
   <div class="grid" id="borang">
     <section class="card">
@@ -230,6 +242,16 @@
 <dialog id="dlgLap" aria-labelledby="lapTajuk">
   <div class="title"><b id="lapTajuk"></b><button class="ghost" id="lapTutup" type="button">Tutup</button></div>
   <div id="lapIsi"></div>
+  <div id="lapSemak">
+    <div id="lapStatus"></div>
+    <label><span class="lbl">Ulasan HOD (wajib kalau pulangkan)</span><textarea id="lapUlasan" maxlength="1000"></textarea></label>
+    <div class="aksi">
+      <button class="btn" id="lapSah" type="button">✓ Sahkan</button>
+      <button class="ghost merah" id="lapPulang" type="button">Pulangkan untuk dibetulkan</button>
+      <button class="ghost" id="lapBatal" type="button">Batalkan semakan</button>
+    </div>
+    <div class="msg" id="lapMsg" role="status"></div>
+  </div>
 </dialog>
 
 <dialog id="dlg" aria-labelledby="dlgTajuk">
@@ -498,7 +520,10 @@
         if (q[k] && q[k].v === p.v) {
           delete q[k]; setQueue(q);
           if (err) msg('Laporan ' + k.slice(11) + ' ' + fmt(p.tarikh) + ' ditolak: ' + err.message, 'err');
-          else if (k === semasa()) msg('Disimpan dalam Sheet (' + ok.masa + ').', 'ok');
+          else {
+            if (ok.semakan) catatStatus(p.nama.toUpperCase(), p.tarikh, ok.semakan);
+            if (k === semasa()) msg('Disimpan dalam Sheet (' + ok.masa + ').', 'ok');
+          }
         }
         dCache.clear(); // dashboard ambil data baru bila dibuka
       }
@@ -544,6 +569,43 @@
     const t = teksOut(); if (!t) { msg('Jana laporan dulu.', 'err'); return; }
     window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
   };
+
+  // ---------- STATUS SEMAKAN HOD (untuk staff) ----------
+  const statusStaf = new Map(); // nama -> { masa, senarai }
+  async function muatStatus(paksa) {
+    const nama = state.nama;
+    renderStatus();
+    if (!nama || !apiSedia) return;
+    const ada = statusStaf.get(nama);
+    if (ada && !paksa && Date.now() - ada.masa < 60000) return;
+    try { statusStaf.set(nama, { masa: Date.now(), senarai: await api('getStatus', nama) }); if (state.nama === nama) renderStatus(); } catch (e) {}
+  }
+  function catatStatus(nama, tarikh, s) {
+    const c = statusStaf.get(nama) || { masa: 0, senarai: [] };
+    c.senarai = c.senarai.filter(x => x.tarikh !== tarikh).concat([Object.assign({ tarikh }, s)]);
+    statusStaf.set(nama, c);
+    if (state.nama === nama) renderStatus();
+  }
+  function renderStatus() {
+    const box = $('statusHod'); box.textContent = '';
+    const c = statusStaf.get(state.nama);
+    if (!state.nama || !c) return;
+    const notis = (cls, tajuk, isi, butang) => box.append(el('div', { className: 'notis ' + cls }, [el('div', null, [el('b', { textContent: tajuk }), el('p', { textContent: isi || '' })])].concat(butang || [])));
+    const kini = c.senarai.find(x => x.tarikh === state.tarikh);
+    if (kini) {
+      const oleh = kini.oleh ? ' oleh ' + kini.oleh + (kini.masa ? ' (' + kini.masa + ')' : '') : '';
+      if (kini.status === 'Disemak') notis('ok', '✓ Laporan ' + fmt(kini.tarikh) + ' disahkan' + oleh, (kini.ulasan ? 'Ulasan: ' + kini.ulasan + '\n' : '') + 'Kalau diubah dan dihantar semula, HOD perlu semak semula.');
+      else if (kini.status === 'Dipulangkan') notis('bad', 'Laporan ' + fmt(kini.tarikh) + ' dipulangkan' + oleh, kini.ulasan + '\nBetulkan dan tekan Jana & Hantar semula.');
+      else notis('', 'Laporan ' + fmt(kini.tarikh) + ' menunggu semakan HOD');
+    }
+    c.senarai.filter(x => x.status === 'Dipulangkan' && x.tarikh !== state.tarikh).sort((a, b) => a.tarikh < b.tarikh ? 1 : -1).forEach(x => {
+      const b = el('button', { className: 'ghost', type: 'button', textContent: 'Buka' });
+      b.onclick = () => { $('tarikh').value = x.tarikh; $('tarikh').dispatchEvent(new Event('change')); };
+      notis('bad', 'Laporan ' + fmt(x.tarikh) + ' dipulangkan' + (x.oleh ? ' oleh ' + x.oleh : ''), x.ulasan, b);
+    });
+  }
+  setInterval(() => { if (view === 'borang' && !document.hidden) muatStatus(true); }, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && view === 'borang') muatStatus(); });
 
   // ---------- URUS NAMA ----------
   let dlgSibuk = false;
@@ -680,7 +742,7 @@
   const dCache = new Map();  // tarikh -> { masa, data: { UKUR, BIM } }
   const dJalan = new Map();  // tarikh -> panggilan yang sedang berjalan
   const SEGAR = 60000;       // data kurang seminit dianggap terkini
-  let dData = null, dMasa = 0, dTanda = '';
+  let dData = null, dMasa = 0, dTanda = '', baruBuka = true;
   function ambilDash(tarikh) {
     if (dJalan.has(tarikh)) return dJalan.get(tarikh);
     const p = api('getDashboard', pinHod, tarikh, HARI_AMBIL)
@@ -691,7 +753,14 @@
   }
   function tunjukDash(tarikh) {
     const c = dCache.get(tarikh);
-    if (!c || !c.data[dashJab]) return false;
+    if (!c) return false;
+    if (!c.data[dashJab]) { // PIN ini tiada akses ke jabatan yang dipilih
+      const boleh = Object.keys(c.data);
+      dData = null; dTanda = '';
+      $('dBadan').replaceChildren(kosong('PIN yang dimasukkan hanya untuk ' + boleh.join(' / ') + '. Tekan Kunci untuk guna PIN lain.'));
+      dMasa = c.masa; tulisSub('');
+      return true;
+    }
     dData = c.data[dashJab]; dMasa = c.masa;
     const tanda = JSON.stringify(dData) + $('dHari').value;
     if (tanda !== dTanda) { dTanda = tanda; renderDash(); } // data sama: jangan lukis semula, kedudukan skrol kekal
@@ -703,7 +772,7 @@
   }
   function lupaDash() { dCache.clear(); dData = null; dTanda = ''; $('dBadan').textContent = ''; }
   function rangka() { // bentuk panel semasa muatan pertama
-    $('dBadan').replaceChildren(el('div', { className: 'kpis' }, Array.from({ length: 6 }, () => el('div', { className: 'kpi rangka' }))),
+    $('dBadan').replaceChildren(el('div', { className: 'kpis' }, Array.from({ length: 7 }, () => el('div', { className: 'kpi rangka' }))),
       el('div', { className: 'dgrid' }, [el('div', { className: 'card rangka tinggi' }), el('div', { className: 'card rangka tinggi' })]));
   }
   async function muatDash(paksa) {
@@ -719,7 +788,13 @@
     const kekal = () => view === 'dash' && ($('dTarikh').value || todayISO()) === tarikh;
     try {
       await ambilDash(tarikh);
-      if (kekal() && pinHod) { $('dPinMsg').textContent = ''; tunjukDash(tarikh); }
+      if (kekal() && pinHod) {
+        $('dPinMsg').textContent = '';
+        const boleh = Object.keys(dCache.get(tarikh).data);
+        if (baruBuka && !boleh.includes(dashJab)) { dashJab = boleh[0]; renderTab(); $('dTajuk').textContent = 'Dashboard ' + dashJab; }
+        baruBuka = false;
+        tunjukDash(tarikh);
+      }
     } catch (e) {
       if (!kekal()) return;
       if (e.tolak && /PIN/i.test(e.message)) {
@@ -772,16 +847,31 @@
     const patut = hariKerja.length * d.staff.length;
     const kadar = patut ? Math.round(d.staff.reduce((a, n) => a + hantarKerja(n), 0) / patut * 100) : null;
 
+    const tunggu = belumSemak(d);
     const kpi = (l, v, kecil, nota) => el('div', { className: 'kpi' }, [teks('span', l), el('b', null, [String(v), teks('small', kecil || '')]), teks('em', nota)]);
-    const out = $('dBadan'); out.textContent = '';
+    const out = $('dBadan');
+    const skrol = [...out.querySelectorAll('.rows')].map(x => x.scrollTop); // kekalkan kedudukan senarai selepas tick
+    out.textContent = '';
     out.append(el('div', { className: 'kpis' }, [
       kpi('Dah hantar', dahStaff, '/' + d.staff.length, belum.length ? belum.length + ' belum hantar' : 'Semua dah hantar'),
+      kpi('Belum disemak', tunggu.length, '', tunggu.length ? 'Menunggu HOD' : 'Semua dah disemak'),
       kpi('Kadar hantar', kadar == null ? '–' : kadar + '%', '', hariKerja.length + ' hari bekerja'),
       kpi('Job aktif', aktifJ.length, '', new Set(aktifJ.map(j => j.staff)).size + ' staff'),
       kpi('Lewat deadline', lewat.length, '', lewat.length ? 'Perlu tindakan' : 'Tiada'),
       kpi('Rework', rework.length, '', rework.length ? 'Belum selesai' : 'Tiada'),
       kpi('Job siap', siapJ.length, '', hari + ' hari terakhir'),
     ]));
+
+    // Semakan HOD
+    out.append(panel('Semakan laporan', tunggu.length ? tunggu.length + ' menunggu' : '', [tunggu.length ? el('div', { className: 'rows' }, tunggu.map(l => {
+      const lihat = el('button', { className: 'ghost mini', type: 'button', textContent: 'Baca' }), sah = el('button', { className: 'btn mini', type: 'button', textContent: '✓ Sahkan' });
+      lihat.setAttribute('aria-label', 'Baca laporan ' + l.nama + ' ' + fmt(l.tarikh)); sah.setAttribute('aria-label', 'Sahkan laporan ' + l.nama + ' ' + fmt(l.tarikh));
+      lihat.onclick = () => bukaLaporan(l); sah.onclick = () => semak(l, 'sah', '');
+      const job = l.tasks.map(t => (t.nama || '').trim()).filter(Boolean);
+      return el('div', { className: 'row' }, [
+        el('div', null, [teks('b', l.nama + ', ' + fmt(l.tarikh)), teks('p', job.slice(0, 3).join(', ') + (job.length > 3 ? ' +' + (job.length - 3) + ' lagi' : '') || 'Tiada tugasan'), l.semakan.status === 'Dihantar semula' ? chip('warn', 'Dihantar semula') : '']),
+        el('div', { className: 'aksi' }, [lihat, sah])]);
+    })) : kosong(d.laporan.length ? 'Semua laporan dah disemak.' : 'Belum ada laporan untuk disemak.')], 'full'));
 
     // Penghantaran hari ini
     const isiH = [];
@@ -797,7 +887,7 @@
     }
     if (hariIni.length) isiH.push(teks('b', 'Dah hantar (' + hariIni.length + ')', 'lbl'), el('div', { className: 'rows' }, hariIni.map(l => {
       const b = el('button', { className: 'ghost mini', type: 'button', textContent: 'Lihat' }); b.setAttribute('aria-label', 'Lihat laporan ' + l.nama); b.onclick = () => bukaLaporan(l);
-      return el('div', { className: 'row' }, [el('div', null, [teks('b', l.nama), teks('p', l.tasks.length + ' tugasan, ' + jam1(jamSehari(l.tasks)) + ' jam. Dihantar ' + l.masa)]), b]);
+      return el('div', { className: 'row' }, [el('div', null, [teks('b', l.nama), teks('p', l.tasks.length + ' tugasan, ' + jam1(jamSehari(l.tasks)) + ' jam. Dihantar ' + l.masa), chipSemak(l)]), b]);
     })));
 
     // Perlu perhatian
@@ -832,16 +922,17 @@
       el('thead', null, [el('tr', null, [el('th')].concat(lajur.map(t => el('th', null, [HARI[keD(t).getDay()], el('br'), String(keD(t).getDate())]))))]),
       el('tbody', null, d.staff.map(n => el('tr', null, [teks('th', n)].concat(lajur.map(t => {
         const l = seLap.get(t + '|' + n); let c;
-        if (l) { c = el('button', { className: 'sel', type: 'button', textContent: '✓', title: n + ', ' + fmt(t) + ': ' + l.tasks.length + ' tugasan' }); c.setAttribute('aria-label', 'Lihat laporan ' + n + ' ' + fmt(t)); c.onclick = () => bukaLaporan(l); }
+        if (l) { const s = rupaSemak(l); c = el('button', { className: 'sel ' + s[0], type: 'button', textContent: s[1], title: n + ', ' + fmt(t) + ': ' + s[2] }); c.setAttribute('aria-label', 'Lihat laporan ' + n + ' ' + fmt(t) + ', ' + s[2]); c.onclick = () => bukaLaporan(l); }
         else if (!d.mula || t < d.mula) c = sel('na', '', 'Sebelum laporan pertama');
         else if (hujung(t)) c = sel('cuti', '', 'Hujung minggu');
         else c = sel('tiada', '–', n + ', ' + fmt(t) + ': tiada laporan');
         return el('td', null, [c]);
       }))))),
     ]);
-    const dah = sel('', '✓'); dah.style.cssText = 'background:var(--ind-600);color:#fff;border-color:var(--ind-600)';
-    out.append(panel('Rekod penghantaran', 'Tekan ✓ untuk baca laporan', d.staff.length ? [el('div', { className: 'tw' }, [tb]), el('div', { className: 'lgd' }, [
-      el('span', null, [dah, 'Dah hantar']), el('span', null, [sel('tiada', '–'), 'Tiada laporan']), el('span', null, [sel('cuti', ''), 'Sabtu / Ahad']), el('span', null, [sel('na', ''), 'Sebelum sistem mula']),
+    const contoh = (css, t) => { const s = sel('', t); s.style.cssText = css; return s; };
+    out.append(panel('Rekod penghantaran', 'Tekan kotak untuk baca laporan', d.staff.length ? [el('div', { className: 'tw' }, [tb]), el('div', { className: 'lgd' }, [
+      el('span', null, [contoh('background:var(--ind-600);color:#fff;border-color:var(--ind-600)', '✓'), 'Disahkan HOD']), el('span', null, [contoh('background:var(--ind-50);color:var(--ind-600);border-color:var(--ind-500)', '•'), 'Belum disemak']),
+      el('span', null, [contoh('background:var(--bad-50);color:#B91C1C;border-color:var(--bad)', '!'), 'Dipulangkan']), el('span', null, [sel('tiada', '–'), 'Tiada laporan']), el('span', null, [sel('cuti', ''), 'Sabtu / Ahad']), el('span', null, [sel('na', ''), 'Sebelum sistem mula']),
     ])] : [kosong('Tiada data.')], 'full'));
 
     // Isu & perancangan
@@ -852,9 +943,60 @@
       panel('Isu dilapor', hari + ' hari terakhir', [isu.length ? senarai(isu, 'isu', true) : kosong('Tiada isu dilapor.')]),
       panel('Perancangan seterusnya', fmt(d.akhir), [plan.length ? senarai(plan, 'plan') : kosong('Belum ada perancangan untuk tarikh ini.')]),
     ]));
+    out.querySelectorAll('.rows').forEach((x, i) => { x.scrollTop = skrol[i] || 0; });
   }
 
+  // ---------- SEMAKAN HOD ----------
+  const belumSemak = d => d.laporan.filter(l => !l.semakan.status || l.semakan.status === 'Dihantar semula').sort((a, b) => a.tarikh === b.tarikh ? (a.nama < b.nama ? -1 : 1) : a.tarikh < b.tarikh ? 1 : -1);
+  const rupaSemak = l => l.semakan.status === 'Disemak' ? ['', '✓', 'disahkan'] : l.semakan.status === 'Dipulangkan' ? ['pulang', '!', 'dipulangkan'] : ['tunggu', '•', 'belum disemak'];
+  const chipSemak = l => l.semakan.status === 'Disemak' ? chip('ok', '✓ Disahkan') : l.semakan.status === 'Dipulangkan' ? chip('bad', 'Dipulangkan') : chip('info', l.semakan.status || 'Belum disemak');
+  let lapKini = null;
+  // Cari laporan dalam semua simpanan: data mungkin dimuat semula sementara menunggu jawapan
+  function tulisSemakan(jab, l, s) {
+    dCache.forEach(c => { const d = c.data[jab]; if (d) d.laporan.forEach(x => { if (x.nama === l.nama && x.tarikh === l.tarikh && x.versi === l.versi) x.semakan = s; }); });
+    tunjukDash($('dTarikh').value || todayISO());
+  }
+  // Tick terus nampak, Sheet dikemas kini di belakang. Kalau gagal, tick ditarik balik dan HOD diberitahu.
+  async function semak(l, tindakan, ulasan) {
+    const jab = dashJab, asal = l.semakan;
+    tulisSemakan(jab, l, tindakan === 'batal' ? { status: '', oleh: '', masa: '', ulasan: '' } : { status: tindakan === 'sah' ? 'Disemak' : 'Dipulangkan', oleh: '', masa: '', ulasan });
+    try {
+      tulisSemakan(jab, l, await api('semakLaporan', pinHod, l.nama, l.tarikh, tindakan, ulasan, l.versi));
+      statusStaf.delete(l.nama);
+    } catch (e) {
+      tulisSemakan(jab, l, asal);
+      const sebab = !e.tolak ? 'Sheet tak dapat dihubungi.' : /tidak dibenarkan/i.test(e.message) ? 'Code.gs masih versi lama, deploy New version.' : e.message;
+      ralatSemak.unshift('Semakan ' + l.nama + ' ' + fmt(l.tarikh) + ' tak disimpan. ' + sebab); ralatSemak.length = Math.min(3, ralatSemak.length);
+      tunjukRalat();
+      if (/dikemas kini oleh staff/i.test(e.message)) muatDash(true);
+    }
+  }
+  const ralatSemak = [];
+  function tunjukRalat() {
+    const box = $('dRalat'); box.textContent = '';
+    ralatSemak.forEach((t, i) => {
+      const b = el('button', { className: 'ghost', type: 'button', textContent: 'Tutup' }); b.onclick = () => { ralatSemak.splice(i, 1); tunjukRalat(); };
+      box.append(el('div', { className: 'notis bad' }, [el('b', { textContent: t }), b]));
+    });
+  }
+  function dariLap(tindakan) {
+    const l = lapKini, nota = $('lapUlasan').value.trim();
+    if (tindakan === 'pulang' && !nota) { $('lapMsg').textContent = 'Tulis ulasan supaya staff tahu apa yang perlu dibetulkan.'; $('lapMsg').className = 'msg err'; $('lapUlasan').focus(); return; }
+    semak(l, tindakan, tindakan === 'batal' ? '' : nota);
+    // Terus buka laporan seterusnya yang belum disemak
+    const next = tindakan === 'batal' || !dData ? null : belumSemak(dData).find(x => x !== l);
+    if (next) bukaLaporan(next); else $('dlgLap').close();
+  }
+  $('lapSah').onclick = () => dariLap('sah');
+  $('lapPulang').onclick = () => dariLap('pulang');
+  $('lapBatal').onclick = () => dariLap('batal');
+
   function bukaLaporan(l) {
+    lapKini = l;
+    const s = l.semakan, dah = s.status === 'Disemak' || s.status === 'Dipulangkan';
+    $('lapStatus').replaceChildren(chipSemak(l), ' ', teks('small', dah && s.oleh ? s.oleh + (s.masa ? ', ' + s.masa : '') : ''));
+    $('lapUlasan').value = dah ? s.ulasan : ''; $('lapMsg').textContent = s.status === 'Dihantar semula' && s.ulasan ? 'Ulasan sebelum ni: ' + s.ulasan : ''; $('lapMsg').className = 'msg wait';
+    $('lapSah').hidden = s.status === 'Disemak'; $('lapPulang').hidden = s.status === 'Dipulangkan'; $('lapBatal').hidden = !dah;
     $('lapTajuk').textContent = l.nama + ', ' + fmt(l.tarikh);
     const b = $('lapIsi'); b.textContent = '';
     l.tasks.forEach((t, i) => {
@@ -863,20 +1005,21 @@
     });
     if (!l.tasks.length) b.append(kosong('Tiada tugasan.'));
     [['Status', l.statusNota], ['Isu', l.isu], ['Perancangan seterusnya', l.plan]].forEach(([k, v]) => { if (v.trim()) b.append(teks('h4', k), teks('p', v.trim())); });
-    $('dlgLap').showModal();
+    if (!$('dlgLap').open) $('dlgLap').showModal();
+    $('dlgLap').scrollTop = 0;
   }
   $('lapTutup').onclick = () => $('dlgLap').close();
 
   function tukarView(v) {
     view = v;
     $('tabView').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
-    $('metaBorang').hidden = v === 'dash'; $('borang').hidden = v === 'dash'; $('dash').hidden = v !== 'dash';
+    $('metaBorang').hidden = v === 'dash'; $('borang').hidden = v === 'dash'; $('statusHod').hidden = v === 'dash'; $('dash').hidden = v !== 'dash';
     if (v === 'dash') { dashJab = state.jabatan; if (!$('dTarikh').value) $('dTarikh').value = todayISO(); }
     renderTab();
-    if (v === 'dash') muatDash();
+    if (v === 'dash') muatDash(); else muatStatus();
   }
   $('tabView').addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.v !== view) tukarView(b.dataset.v); });
-  const bukaDash = () => { const p = $('dPinIn').value.trim(); if (!p) return; setPin(p); $('dPinIn').value = ''; muatDash(); };
+  const bukaDash = () => { const p = $('dPinIn').value.trim(); if (!p) return; setPin(p); $('dPinIn').value = ''; baruBuka = true; muatDash(); };
   $('dBuka').onclick = bukaDash;
   $('dPinIn').addEventListener('keydown', e => { if (e.key === 'Enter') bukaDash(); });
   $('dKunci').onclick = () => { setPin(''); lupaDash(); $('dPinMsg').textContent = ''; muatDash(); };
@@ -899,6 +1042,7 @@
     if (s && s.jabatan && s.jabatan !== state.jabatan) { setJabatan(s.jabatan); setNamaUI(); }
     errIds.clear(); msg('');
     $('out').textContent = 'Tekan "Jana & Hantar ke Sheet"';
+    muatStatus();
     // Dah mula menaip sebelum pilih nama: bawa isi tu ke nama yang dipilih
     if (!lama && aktif().length && !ls.get(draftKey(), null)) { simpanDraf(); ls.del(K_DRAFT + state.tarikh + '|'); return; }
     if (!loadDraft()) tarikDariSheet();
@@ -911,6 +1055,7 @@
     state.tarikh = $('tarikh').value; errIds.clear(); msg('');
     $('out').textContent = 'Tekan "Jana & Hantar ke Sheet"';
     if (!loadDraft()) tarikDariSheet();
+    renderStatus();
   });
   window.addEventListener('online', flush);
 
@@ -930,6 +1075,7 @@
     const dl = $('jobList'); dl.textContent = '';
     (s.job || []).forEach(j => dl.append(el('option', { value: j })));
     if (!ls.get(draftKey(), null)) tarikDariSheet();
+    muatStatus();
     if (pinHod) ambilDash(todayISO()).catch(() => {});
   }).catch(e => { if (e.tolak) msg(e.message, 'err'); });
 })();
