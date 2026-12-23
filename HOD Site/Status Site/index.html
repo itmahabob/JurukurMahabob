@@ -716,10 +716,10 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
         const NAV_ACTIVE = "tab on";
         const NAV_INACTIVE = "tab";
 
-        // Digital Client Brief: doGet Apps Script sedia ada (JSON { status, data: [{ "No File": ..., ... }] }).
-        // Status Site hanya MEMBACA; Apps Script Client Brief tak diubah.
-        const CLIENT_BRIEF_URL = "https://script.google.com/macros/s/AKfycbzJSupTLP_WEcqIJMfO7kTy48qTNXw6boU3CTE4eYRVfAW8q5VSo2ftgi0rFvyOe4gnrw/exec";
-        let clientBriefs = [];          // [{ noFile, key, namaClient, namaProject, ... }]
+        // Digital Client Brief: CSV "Publish to web" (baca sahaja; Apps Script Client Brief tak diubah).
+        // Lajur yang dibaca: No File, Lokasi Site, Bilangan Kawasan, Unit, Tugasan.
+        const CLIENT_BRIEF_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTiPquW-mu4szQ_bobiFeASM9MFhtx55roSl8QcZj2H7JrKO1s-GBeTID_7zvjokCkIVYjQaMMM92Aq/pub?gid=0&single=true&output=csv";
+        let clientBriefs = [];          // [{ noFile, key, lokasiSite, kuantiti, unit, tugasan }]
         let clientBriefByKey = new Map(); // normalizeFileId(noFile) → brief terbaru
         let rawRekodRows = [];
         let rawLaporanRows = [];
@@ -1020,8 +1020,11 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
                     else failed.push('Target' + sebab(resTarget));
                 }
 
-                if (resBrief.status === 'fulfilled') setClientBriefs(resBrief.value);
-                else failed.push('Client Brief' + sebab(resBrief));
+                if (resBrief.status === 'fulfilled') {
+                    // Ralat format Client Brief tak boleh hentikan paparan data utama
+                    try { setClientBriefs(resBrief.value); }
+                    catch (err) { failed.push(`Client Brief (${err.message})`); }
+                } else failed.push('Client Brief' + sebab(resBrief));
 
                 syncDynamicOptionsAndRender();
                 if (failed.length) {
@@ -3149,18 +3152,13 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
 
         // =====================================================================
         // INTEGRASI DIGITAL CLIENT BRIEF (baca sahaja)
-        //   Sumber : doGet Apps Script Client Brief → { status:"success", data:[{ "No File", "Nama Client", ... }] }
-        //   Guna   : 1) nama projek & maklumat klien pada kad progres
-        //            2) borang Tambah kerja: isi automatik ikut No File
+        //   Sumber : CSV "Publish to web" sheet Client Brief (CLIENT_BRIEF_CSV_URL)
+        //   Lajur  : No File, Lokasi Site, Bilangan Kawasan (= kuantiti), Unit, Tugasan — lajur lain diabaikan
+        //   Guna   : 1) lokasi, kuantiti & tugasan pada kad progres
+        //            2) borang Tambah kerja: isi kawasan + tugasan ikut No File
         //            3) senarai Client Brief yang belum ada rekod kerja
         //   Padanan No File guna normalizeFileId(), sama seperti padanan rekod ↔ laporan.
         // =====================================================================
-        const BRIEF_JENIS_KE_KATEGORI = {
-            'ukur topografi': 'Topografi',
-            'umap / utiliti': 'Pemetaan Utiliti',
-            'ukur kadaster / sempadan': 'Kadaster'
-            // Engineering Survey, Setting Out, As-Built Survey, Lain-lain: tiada kategori setara → pilih sendiri
-        };
         // Unit Client Brief → unit Status Site (+ faktor tukar kuantiti)
         const BRIEF_UNIT = {
             lot: { unit: 'Lot', f: 1 },
@@ -3169,71 +3167,48 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
             km: { unit: 'Meter', f: 1000 },
             tapak: { unit: 'Kawasan', f: 1 }
         };
-        const BRIEF_STATUS_TUTUP = ['batal', 'dibatalkan', 'cancel', 'selesai', 'siap', 'tutup'];
 
         async function fetchClientBriefs() {
-            const ctl = new AbortController();
-            const timer = setTimeout(() => ctl.abort(), 20000);
-            try {
-                const res = await fetch(`${CLIENT_BRIEF_URL}?_t=${Date.now()}`, { signal: ctl.signal, cache: 'no-store' });
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                const text = await res.text();
-                let json;
-                try { json = JSON.parse(text); } catch (e) { throw new Error('respons bukan JSON (semak deployment "Anyone")'); }
-                if (json.status !== 'success' || !Array.isArray(json.data)) throw new Error(json.message || 'format tak dikenali');
-                return json.data;
-            } catch (err) {
-                if (err.name === 'AbortError') throw new Error('tamat masa');
-                throw err;
-            } finally {
-                clearTimeout(timer);
-            }
+            return parseCSV(await fetchCsvText(CLIENT_BRIEF_CSV_URL + `&_t=${Date.now()}`));
         }
 
-        // Nilai sel Client Brief: "-" dan kosong → ''
+        // Nilai sel: "-" dan kosong → ''
         function briefNilai(v) {
             const s = String(v == null ? '' : v).trim();
             return s === '-' ? '' : s;
         }
 
-        // Tarikh dari doGet: sel tarikh dihantar sebagai ISO UTC ("2026-12-23T16:00:00.000Z" = 24/12 waktu MY),
-        // sel teks kekal "2026-12-24" atau "24/12/2026".
-        function briefTarikh(v) {
-            const s = briefNilai(v);
-            if (!s) return '';
-            if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-            if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
-                const d = new Date(s);
-                return isNaN(d) ? '' : isoTarikh(d);
-            }
-            return tarikhToIso(s) || '';
-        }
+        // rows = hasil parseCSV ({ __headers, __rawValues } setiap baris data). Lajur dicari ikut nama header,
+        // bukan kedudukan, supaya tambah/ubah susun lajur dalam sheet Client Brief tak rosakkan integrasi.
+        function setClientBriefs(rows) {
+            clientBriefs = [];
+            clientBriefByKey = new Map();
+            if (!rows || !rows.length) return;
+            if (!rows[0].__hasExplicitHeaders) throw new Error('baris header tiada');
+            const head = rows[0].__headers.map(h => normText(h));
+            const cari = (...k) => head.findIndex(h => k.some(x => h === x));
+            const iFile = cari('no file', 'nofile', 'no fail');
+            const iLokasi = cari('lokasi site', 'lokasi');
+            const iBil = cari('bilangan kawasan', 'kuantiti');
+            const iUnit = cari('unit');
+            const iTugas = cari('tugasan', 'tugasan skop kerja', 'skop kerja');
+            if (iFile === -1) throw new Error('lajur "No File" tiada');
+            const sel = (r, i) => i === -1 ? '' : briefNilai(r.__rawValues[i]);
 
-        function setClientBriefs(data) {
-            const ambil = (o, ...k) => { for (const x of k) if (o[x] !== undefined) return o[x]; return ''; };
-            clientBriefs = (data || []).map(o => {
-                const noFile = briefNilai(ambil(o, 'No File', 'noFile'));
+            clientBriefs = rows.map((r, idx) => {
+                const noFile = sel(r, iFile);
                 return {
-                    rowNumber: Number(o.rowNumber) || 0,
+                    rowNumber: idx + 2,
                     noFile,
                     key: noFile ? normalizeFileId(splitFileAndKawasan(noFile).file || noFile) : '',
-                    namaClient: briefNilai(ambil(o, 'Nama Client')),
-                    namaProject: briefNilai(ambil(o, 'Nama Project')),
-                    lokasiSite: briefNilai(ambil(o, 'Lokasi Site')),
-                    jenisKerja: briefNilai(ambil(o, 'Jenis Kerja')),
-                    kuantiti: briefNilai(ambil(o, 'Bilangan Kawasan')), // dalam borang Client Brief ini KUANTITI
-                    unit: briefNilai(ambil(o, 'Unit')),
-                    tarikhKerja: briefTarikh(ambil(o, 'Tarikh Kerja')),
-                    tarikhJangkaSiap: briefTarikh(ambil(o, 'Tarikh Jangka Siap')),
-                    picSite: briefNilai(ambil(o, 'PIC Site')),
-                    tugasan: briefNilai(ambil(o, 'Tugasan')),
-                    catatan: briefNilai(ambil(o, 'Catatan')),
-                    status: briefNilai(ambil(o, 'Status'))
+                    lokasiSite: sel(r, iLokasi),
+                    kuantiti: sel(r, iBil), // dalam borang Client Brief medan ni ialah KUANTITI
+                    unit: sel(r, iUnit),
+                    tugasan: sel(r, iTugas)
                 };
             }).filter(b => b.key);
             // No File berulang: guna baris paling bawah (terbaru)
-            clientBriefByKey = new Map();
-            [...clientBriefs].sort((a, b) => a.rowNumber - b.rowNumber).forEach(b => clientBriefByKey.set(b.key, b));
+            clientBriefs.forEach(b => clientBriefByKey.set(b.key, b));
         }
 
         function briefUntuk(idFile) {
@@ -3243,46 +3218,45 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
 
         function briefTeksCarian(idFile) {
             const b = briefUntuk(idFile);
-            return b ? [b.namaClient, b.namaProject, b.lokasiSite, b.jenisKerja, b.picSite].join(' ').toLowerCase() : '';
+            return b ? [b.lokasiSite, b.tugasan].join(' ').toLowerCase() : '';
         }
 
         // Kuantiti + unit Client Brief dalam unit Status Site
         function briefKuantiti(b) {
             const n = Number(String(b.kuantiti).replace(/,/g, ''));
             const map = BRIEF_UNIT[String(b.unit).trim().toLowerCase()];
-            if (!(n > 0)) return { kuantiti: '', unit: map ? map.unit : '' };
+            if (!(n > 0)) return { kuantiti: '', unit: map ? map.unit : matchUnit(b.unit) };
             if (!map) return { kuantiti: String(n), unit: matchUnit(b.unit) };
             return { kuantiti: String(Math.round(n * map.f * 100) / 100), unit: map.unit };
         }
 
-        function briefKategori(b) {
-            const k = BRIEF_JENIS_KE_KATEGORI[b.jenisKerja.toLowerCase()] || canonicalKategori(b.jenisKerja);
-            return DEFAULT_KATEGORI.includes(k) ? k : '';
+        function briefTeksKuantiti(b) {
+            if (!b.kuantiti) return '';
+            const q = briefKuantiti(b);
+            return `${b.kuantiti} ${b.unit}`.trim() + (q.unit && q.unit !== b.unit && q.kuantiti ? ` (= ${q.kuantiti} ${q.unit})` : '');
         }
 
-        function briefSurveyor(b) {
-            return [...new Set(splitNames(b.picSite).map(canonicalSurveyorName).filter(isKnownSurveyor))];
+        // Senarai tugasan: satu baris = satu tugasan (maks 10)
+        function briefSenaraiTugas(b) {
+            return b.tugasan.split(/\r?\n|;/).map(x => x.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, '').trim()).filter(Boolean).slice(0, 10);
         }
 
-        // Baris nama projek di bawah No File pada kad (nampak walaupun kad tertutup)
+        // Baris lokasi di bawah No File pada kad (nampak walaupun kad tertutup)
         function briefTajukKad(idFile) {
             const b = briefUntuk(idFile);
-            const t = b && (b.namaProject || b.namaClient);
-            return t ? `<p class="fc-proj" title="${escapeHtml(t)}">${escapeHtml(t)}</p>` : '';
+            return b && b.lokasiSite ? `<p class="fc-proj" title="${escapeHtml(b.lokasiSite)}">${escapeHtml(b.lokasiSite)}</p>` : '';
         }
 
-        // Kotak maklumat klien dalam butiran kad
+        function briefInfoHtml(b) {
+            const baris = [['Lokasi site', b.lokasiSite], ['Kuantiti', briefTeksKuantiti(b)], ['Tugasan', b.tugasan]].filter(([, v]) => v);
+            return `<dl>${baris.map(([l, v]) => `<dt>${l}</dt><dd>${escapeHtml(v)}</dd>`).join('')}</dl>`;
+        }
+
+        // Kotak Client Brief dalam butiran kad
         function briefKotakKad(idFile) {
             const b = briefUntuk(idFile);
-            if (!b) return '';
-            const baris = [
-                ['Client', b.namaClient], ['Projek', b.namaProject], ['Lokasi', b.lokasiSite],
-                ['Jenis kerja', b.jenisKerja], ['PIC site', b.picSite], ['Catatan', b.catatan]
-            ].filter(([, v]) => v);
-            return `<div class="cb-box">
-                <div class="cb-h"><i data-lucide="clipboard-list" class="i14"></i>Client Brief${b.status ? ` <span class="chip mute">${escapeHtml(b.status)}</span>` : ''}</div>
-                <dl>${baris.map(([l, v]) => `<dt>${l}</dt><dd>${escapeHtml(v)}</dd>`).join('')}</dl>
-            </div>`;
+            if (!b || !(b.lokasiSite || b.kuantiti || b.tugasan)) return '';
+            return `<div class="cb-box"><div class="cb-h"><i data-lucide="clipboard-list" class="i14"></i>Client Brief</div>${briefInfoHtml(b)}</div>`;
         }
 
         // Kotak dalam borang Tambah kerja bila No File padan dengan Client Brief (mod tambah sahaja)
@@ -3291,46 +3265,22 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
             if (!box) return;
             const b = editingRecord ? null : briefUntuk(document.getElementById('idFile')?.value || '');
             if (!b) { box.classList.add('hidden'); box.innerHTML = ''; return; }
-            const q = briefKuantiti(b);
-            const kat = briefKategori(b);
-            const info = [
-                ['Client', b.namaClient], ['Projek', b.namaProject], ['Lokasi', b.lokasiSite],
-                ['Jenis kerja', b.jenisKerja + (b.jenisKerja && !kat ? ' (tiada kategori setara, pilih sendiri)' : '')],
-                ['Kuantiti', b.kuantiti ? `${b.kuantiti} ${b.unit}${q.unit && q.unit !== b.unit ? ` → ${q.kuantiti} ${q.unit}` : ''}` : ''],
-                ['Tarikh', [b.tarikhKerja, b.tarikhJangkaSiap].filter(Boolean).map(formatTarikh).join(' → ')],
-                ['PIC site', b.picSite], ['Tugasan', b.tugasan], ['Catatan', b.catatan]
-            ].filter(([, v]) => v);
             box.innerHTML = `
                 <div class="cb-h"><i data-lucide="clipboard-list" class="i16"></i>Client Brief dijumpai untuk ${escapeHtml(b.noFile)}
                     <div class="sp"></div>
                     <button type="button" class="btn sm p" onclick="isiDariBrief()"><i data-lucide="wand-2" class="i14"></i><span>Isi dari Client Brief</span></button>
                 </div>
-                <dl>${info.map(([l, v]) => `<dt>${l}</dt><dd>${escapeHtml(v)}</dd>`).join('')}</dl>
-                <p class="hint">Isi automatik: tarikh, jangka siap, kategori, surveyor (jika PIC dalam senarai) dan tugasan pertama kawasan 1. Medan yang dah diisi tak ditimpa.</p>`;
+                ${briefInfoHtml(b)}
+                <p class="hint">Isi automatik kawasan 1: nama kawasan (Lokasi site), tugasan (satu baris = satu tugasan), kuantiti &amp; unit pada tugasan pertama. Medan yang dah diisi tak ditimpa.</p>`;
             box.classList.remove('hidden');
             refreshIcons();
         }
 
-        // Isi borang dari Client Brief. Tak timpa apa yang pengguna dah isi.
+        // Isi kawasan 1 dari Client Brief. Tak timpa apa yang pengguna dah isi.
         function isiDariBrief() {
             const b = briefUntuk(document.getElementById('idFile')?.value || '');
             if (!b || editingRecord) return;
             const diisi = [];
-            const tarikhEl = document.getElementById('tarikh');
-            const jangkaEl = document.getElementById('jangkaSiap');
-            const hariIni = todayLocalIso();
-            // Tarikh borang lalai = hari ini; anggap belum diisi jika masih hari ini
-            if (b.tarikhKerja && (!tarikhEl.value || tarikhEl.value === hariIni)) { tarikhEl.value = b.tarikhKerja; diisi.push('tarikh kerja'); }
-            if (b.tarikhJangkaSiap && (!jangkaEl.value || jangkaEl.value === hariIni)) { jangkaEl.value = b.tarikhJangkaSiap; diisi.push('jangka siap'); }
-
-            const kat = briefKategori(b);
-            if (kat && !selectedKategoriList.includes(kat)) { selectedKategoriList.push(kat); diisi.push('kategori'); }
-            const surv = briefSurveyor(b).filter(s => !selectedSurveyorList.includes(s));
-            if (surv.length) { selectedSurveyorList.push(...surv); diisi.push('surveyor'); }
-            renderDropdownMenus(DEFAULT_KATEGORI, DEFAULT_SURVEYORS);
-            syncMultiSelectLabels();
-
-            // Kawasan 1 + tugasan pertama
             const bilEl = document.getElementById('bilanganKawasan');
             if (!kawasanRows.length) {
                 if (!bilEl.value) bilEl.value = '1';
@@ -3341,8 +3291,10 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
                 if (!r.kawasan && b.lokasiSite && b.lokasiSite.length <= 80) { r.kawasan = b.lokasiSite; diisi.push('nama kawasan'); }
                 if (!r.tugasan.length) {
                     const q = briefKuantiti(b);
-                    const nama = (b.tugasan.split(/\r?\n/).map(x => x.trim()).find(Boolean) || b.jenisKerja || '').slice(0, 200);
-                    if (nama) { r.tugasan.push({ nama, kuantiti: q.kuantiti, unit: q.unit }); diisi.push('tugasan'); }
+                    const tugas = briefSenaraiTugas(b);
+                    tugas.forEach((nama, j) => r.tugasan.push({ nama: nama.slice(0, 200), kuantiti: j === 0 ? q.kuantiti : '', unit: j === 0 ? q.unit : '' }));
+                    if (tugas.length) diisi.push(tugas.length > 1 ? `${tugas.length} tugasan` : 'tugasan');
+                    if (tugas.length > 1) diisi.push('isi kuantiti & unit tugasan lain');
                 }
                 renderKawasanRows();
             }
@@ -3360,27 +3312,22 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
             const box = document.getElementById('briefBelumAda');
             if (!panel || !box) return;
             const ada = new Set((window.__processedData?.combinedRecords || []).map(r => r.idFile ? normalizeFileId(r.idFile) : '').filter(Boolean));
-            const senarai = [...clientBriefByKey.values()]
-                .filter(b => !ada.has(b.key) && !BRIEF_STATUS_TUTUP.includes(b.status.toLowerCase()))
-                .sort((a, b) => b.rowNumber - a.rowNumber);
+            const senarai = [...clientBriefByKey.values()].filter(b => !ada.has(b.key)).sort((a, b) => b.rowNumber - a.rowNumber);
             if (!senarai.length) { panel.classList.add('hidden'); box.innerHTML = ''; return; }
             panel.classList.remove('hidden');
             const HAD = 20;
             const rows = senarai.slice(0, HAD).map(b => {
-                const q = b.kuantiti ? `${escapeHtml(b.kuantiti)} ${escapeHtml(b.unit)}` : '-';
                 const amaran = briefNoFileSah(b.noFile) ? '' : '<div><span class="chip warn">Format No File bukan "MCP 001/26"</span></div>';
                 return `<tr>
                     <td class="pk-num"><b>${escapeHtml(b.noFile)}</b>${amaran}</td>
-                    <td>${escapeHtml(b.namaProject || '-')}<div class="muted sm">${escapeHtml(b.namaClient)}</div></td>
-                    <td>${escapeHtml(b.jenisKerja || '-')}</td>
-                    <td class="pk-num">${q}</td>
-                    <td class="pk-num">${b.tarikhKerja ? formatTarikh(b.tarikhKerja) : '-'} → ${b.tarikhJangkaSiap ? formatTarikh(b.tarikhJangkaSiap) : '-'}</td>
-                    <td>${escapeHtml(b.picSite || '-')}</td>
+                    <td>${escapeHtml(b.lokasiSite || '-')}</td>
+                    <td class="pk-num">${escapeHtml(briefTeksKuantiti(b) || '-')}</td>
+                    <td style="white-space:pre-line">${escapeHtml(b.tugasan || '-')}</td>
                     <td><button type="button" class="btn sm p" onclick="tambahDariBrief('${escapeHtml(b.key)}')"><i data-lucide="plus" class="i14"></i><span>Tambah kerja</span></button></td>
                 </tr>`;
             }).join('');
             const lagi = senarai.length > HAD ? `<p class="hint" style="margin-top:8px">dan ${senarai.length - HAD} lagi.</p>` : '';
-            box.innerHTML = `<table><thead><tr><th>No File</th><th>Projek / Client</th><th>Jenis kerja</th><th>Kuantiti</th><th>Tarikh</th><th>PIC</th><th></th></tr></thead><tbody>${rows}</tbody></table>${lagi}`;
+            box.innerHTML = `<table><thead><tr><th>No File</th><th>Lokasi site</th><th>Kuantiti</th><th>Tugasan</th><th></th></tr></thead><tbody>${rows}</tbody></table>${lagi}`;
             refreshIcons();
         }
 
