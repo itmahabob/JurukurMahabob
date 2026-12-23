@@ -279,6 +279,9 @@
                 <h4 id="addFileTitle" class="text-base font-extrabold text-white">Tambah Fail QC</h4>
             </div>
             <div class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                <label class="grid gap-1 font-semibold sm:col-span-2">Pilih dari Daftar File
+                    <select id="addFileDaftar" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"></select>
+                </label>
                 <label class="grid gap-1 font-semibold">Bidang
                     <select name="category" id="addFileCategory" required class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"></select>
                 </label>
@@ -456,7 +459,7 @@
     /* ================= API (Apps Script) ================= */
     async function callQc(method, payload) {
         // Data akan berubah: salinan lama tak boleh dipapar lagi.
-        if (method !== 'getQcRecords') clearCache();
+        if (!['getQcRecords', 'getDaftarQc'].includes(method)) clearCache();
         let idToken;
         try {
             idToken = await window.JMC.token();
@@ -981,6 +984,38 @@
         if (addSurveyor.value === OTHER_SURVEYOR) newSurveyorName.focus();
     });
 
+    /* Fail aktif dari Daftar File yang belum ada dalam QC. Kalau gagal dibaca, borang diisi manual seperti biasa. */
+    const addDaftar = $('#addFileDaftar');
+    let daftarFail = [], daftarGiliran = 0;
+    async function loadDaftar() {
+        const giliran = ++daftarGiliran;
+        const papar = teks => addDaftar.replaceChildren(new Option(teks, ''));
+        daftarFail = [];
+        addDaftar.disabled = true;
+        papar('Memuatkan Daftar File…');
+        try {
+            const senarai = await callQc('getDaftarQc');
+            if (giliran !== daftarGiliran) return;
+            const ada = new Set(rawData.map(record => record['NO. FAIL'].trim().toUpperCase()));
+            daftarFail = senarai.filter(fail => !ada.has(fail.no.toUpperCase()));
+            papar(daftarFail.length ? 'Isi manual' : 'Tiada fail baru. Isi manual.');
+            daftarFail.forEach((fail, index) => addDaftar.add(new Option(`${fail.no} · ${fail.bidang} · ${fail.perkara.slice(0, 80)}`, index)));
+            addDaftar.disabled = !daftarFail.length;
+        } catch (error) {
+            if (giliran === daftarGiliran) papar('Daftar File tidak dapat dibaca. Isi manual.');
+        }
+    }
+    addDaftar.addEventListener('change', () => {
+        const fail = daftarFail[addDaftar.value];
+        addForm.elements.fileNumber.value = fail ? fail.no : '';
+        addForm.elements.project.value = fail ? fail.perkara.slice(0, 2000) : '';
+        addForm.elements.client.value = fail ? fail.tetuan.slice(0, 200) : '';
+        if (!fail) return;
+        addForm.elements.fileDate.value = fail.tarikh;
+        addCategory.value = fail.bidang;
+        populateQcStatuses(addStatus, fail.bidang, addStatus.value);
+    });
+
     $('#btnAddFile').addEventListener('click', () => {
         populateAddSurveyors();
         addForm.reset();
@@ -991,6 +1026,7 @@
         populateQcStatuses(addStatus, addCategory.value, 'DALAM PROSES QC');
         $('#addFileError').textContent = '';
         addDialog.showModal();
+        loadDaftar();
         addForm.elements.fileNumber.focus();
     });
     $('#btnCancelAdd').addEventListener('click', () => addDialog.close());

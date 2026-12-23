@@ -901,8 +901,8 @@
   function failBaruHtml(){
     const ada = new Set(ORDER.map(k => key(projInfo(k).fail))), baru = ((RAW && RAW.daftar) || []).filter(f => !ada.has(key(f.no)));
     return !baru.length ? '' : `<section class="card"><div class="sechd"><div><h2>Fail baru dari Daftar File (${baru.length})</h2><p>Beri Kod Site untuk mula. Contoh: Kampung Baru Tengah = KBT.</p></div></div>
-      <div class="tbl" style="max-height:none"><table class="ptable"><tbody>${baru.map(f => `<tr><td style="white-space:nowrap"><div class="pn">${esc(f.no)}</div><div class="sk">${esc(f.bidang)}</div></td>
-        <td style="white-space:normal;min-width:200px">${esc(f.perkara)}</td><td class="num" style="white-space:nowrap"><button class="btn sm primary" data-newproj="${esc(f.no)}">Beri Kod Site</button></td></tr>`).join('')}</tbody></table></div></section>`;
+      <div class="ptable" style="min-width:0;border:1px solid var(--line);border-radius:14px;background:#fff">${baru.map((f, i) => `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 16px${i ? ';border-top:1px solid var(--line)' : ''}"><div style="flex:0 0 130px"><div class="pn">${esc(f.no)}</div><div class="sk">${esc(f.bidang)}</div></div>
+        <div style="flex:1 1 180px;min-width:0;overflow-wrap:anywhere">${esc(f.perkara)}</div><button class="btn sm primary" style="margin-left:auto" data-newproj="${esc(f.no)}">Beri Kod Site</button></div>`).join('')}</div></section>`;
   }
   function portfolioHtml(){
     const P = activeOrder().map(projInfo), A = archOrder().map(projInfo), withIsu = P.filter(p => p.isu), al = alertsHtml();
