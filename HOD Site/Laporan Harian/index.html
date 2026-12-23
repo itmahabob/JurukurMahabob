@@ -1909,7 +1909,7 @@
                 <div>
                     <h1 class="text-sm sm:text-base font-extrabold text-white flex items-center gap-2">
                         Laporan Harian Kerja Lapangan
-                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-jm-gold">FIELD v3.7</span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-jm-gold">FIELD v3.8</span>
                     </h1>
                     <p class="text-xs text-blue-200">Borang laporan harian &amp; pantau kemajuan kerja ukur tapak</p>
                 </div>
@@ -2111,10 +2111,21 @@
                         <p id="hoursHint" class="hidden text-[11px] text-slate-500"></p>
                     </fieldset>
 
-                    <!-- 3. Jangka Siap -->
+                    <!-- 3. Maklumat Data -->
                     <fieldset class="space-y-3 pt-5 border-t border-slate-100">
                         <legend class="text-[11px] font-bold uppercase tracking-wider text-jm-royal flex items-center gap-2 mb-1">
-                            <span class="w-5 h-5 rounded-md bg-jm-navy text-jm-gold flex items-center justify-center text-[10px]">3</span> Jangka Siap
+                            <span class="w-5 h-5 rounded-md bg-jm-navy text-jm-gold flex items-center justify-center text-[10px]">3</span> Maklumat Data
+                        </legend>
+                        <div>
+                            <label for="f_maklumatData" class="form-label">Maklumat Data</label>
+                            <textarea id="f_maklumatData" rows="3" placeholder="Contoh: data yang diambil / diterima, format fail, lokasi simpanan..." class="form-input"></textarea>
+                        </div>
+                    </fieldset>
+
+                    <!-- 4. Jangka Siap -->
+                    <fieldset class="space-y-3 pt-5 border-t border-slate-100">
+                        <legend class="text-[11px] font-bold uppercase tracking-wider text-jm-royal flex items-center gap-2 mb-1">
+                            <span class="w-5 h-5 rounded-md bg-jm-navy text-jm-gold flex items-center justify-center text-[10px]">4</span> Jangka Siap
                         </legend>
                         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
                             <div>
@@ -2129,10 +2140,10 @@
                         </div>
                     </fieldset>
 
-                    <!-- 4. Gambar, Isu & Perancangan -->
+                    <!-- 5. Gambar, Isu & Perancangan -->
                     <fieldset class="space-y-3 pt-5 border-t border-slate-100">
                         <legend class="text-[11px] font-bold uppercase tracking-wider text-jm-royal flex items-center gap-2 mb-1">
-                            <span class="w-5 h-5 rounded-md bg-jm-navy text-jm-gold flex items-center justify-center text-[10px]">4</span> Gambar, Isu &amp; Perancangan
+                            <span class="w-5 h-5 rounded-md bg-jm-navy text-jm-gold flex items-center justify-center text-[10px]">5</span> Gambar, Isu &amp; Perancangan
                         </legend>
                         <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
                             <!-- Gambar -->
@@ -2228,6 +2239,7 @@
                                 <th class="py-3.5 px-3 font-semibold">Nama</th>
                                 <th class="py-3.5 px-3 font-semibold">Masa</th>
                                 <th class="py-3.5 px-3 font-semibold">Tugas</th>
+                                <th class="py-3.5 px-3 font-semibold">Maklumat Data</th>
                                 <th class="py-3.5 px-3 font-semibold">Jangka Siap</th>
                                 <th class="py-3.5 px-3 font-semibold">Isu</th>
                                 <th class="py-3.5 px-3 font-semibold">Perancangan</th>
@@ -2545,7 +2557,7 @@
                         <i class="fa-solid fa-file-code"></i>
                     </div>
                     <div>
-                        <h3 class="text-sm font-bold text-white">Full Code Google Apps Script v3.7 (Auto-Tab, Edit &amp; Google Drive)</h3>
+                        <h3 class="text-sm font-bold text-white">Full Code Google Apps Script v3.8 (Auto-Tab, Edit &amp; Google Drive)</h3>
                         <p class="text-[11px] text-blue-200">Guna Active Spreadsheet • Tetapkan MACRO_URL dalam index.html sebelum push ke GitHub</p>
                     </div>
                 </div>
@@ -2587,6 +2599,8 @@
  * v2.8: Gambar disimpan sebagai fail dalam Google Drive. Sheet hanya simpan link.
  *       Jalankan migrateImagesToDrive() sekali untuk pindah gambar lama (Base64) ke Drive.
  * v2.9: Lajur 'Edit Token' supaya dashboard boleh sahkan simpanan SENDIRI yang masuk.
+ * v3.8: Lajur 'Maklumat Data' (borang bahagian 3). Ditambah sendiri di hujung Sheet bila
+ *       laporan pertama dihantar selepas deploy.
  * v3.7: Pengesahan HOD. Lajur 'Pengesahan HOD', 'Disahkan Oleh', 'Tarikh Pengesahan'.
  *       action 'sahkan' hanya untuk HOD Site (HOD_PENGESAH). Laporan yang diedit selepas
  *       disahkan akan batal pengesahan (HOD perlu sahkan semula).
@@ -2640,6 +2654,7 @@ const COLUMNS = [
   { key: 'unit',            header: 'Unit' },
   { key: 'waktuMula',       header: 'Masa Mula', aliases: ['Waktu Mula', 'Mula Kerja'] },
   { key: 'waktuTamat',      header: 'Masa Tamat', aliases: ['Waktu Tamat', 'Tamat Kerja'] },
+  { key: 'maklumatData',    header: 'Maklumat Data', optional: true },
   { key: 'jangkaAsal',      header: 'Jangka Siap Asal', aliases: ['Jangka Asal'] },
   { key: 'jangkaSemasa',    header: 'Jangka Siap Semasa', aliases: ['Jangka Semasa'] },
   { key: 'gambar',          header: 'Gambar' },
@@ -2662,7 +2677,7 @@ const COLUMNS = [
   { key: 'editToken',       header: 'Edit Token' }
 ];
 const HEADERS = COLUMNS.map(c =&gt; c.header);
-const SERVER_VERSION = '3.7';
+const SERVER_VERSION = '3.8';
 
 // Siapa boleh sahkan laporan. Padanan (tak kira huruf besar/kecil):
 // - emails: emel log masuk tepat
@@ -2678,7 +2693,7 @@ const LOG_HEADERS = ['Masa Edit', 'ID', 'Versi Lama', 'Data Lama (JSON)'];
 // Medan teks laporan yang ditulis dari payload dashboard
 const FIELD_KEYS = [
   'tarikh', 'noFile', 'kawasan', 'nama', 'tugasan', 'kuantiti', 'unit',
-  'waktuMula', 'waktuTamat', 'jangkaAsal', 'jangkaSemasa', 'isu', 'perancangan',
+  'waktuMula', 'waktuTamat', 'maklumatData', 'jangkaAsal', 'jangkaSemasa', 'isu', 'perancangan',
   'progressHariIni', 'totalSiap', 'status', 'maklumat'
 ];
 const FIELD_DEFAULTS = { totalSiap: '0%', status: 'DALAM PROSES' };
@@ -3583,7 +3598,7 @@ function checkSetup() {
         // ============================================================================
         // Versi Code.gs yang dashboard ni perlukan. Jika web app pulangkan versi lain,
         // dashboard beri amaran (biasanya: kod dah ditampal tapi belum Deploy > New version).
-        const EXPECTED_SERVER_VERSION = '3.7';
+        const EXPECTED_SERVER_VERSION = '3.8';
         const MACRO_URL = "https://script.google.com/macros/s/AKfycbzu234tM0u-2HvyWmrFoNQsjv7clAORvnP5ssRD4Zbw6MRghG66PozhVI9pyV4_QQjL/exec";
 
         // URL CSV Fallback (bacaan sandaran)
@@ -3618,6 +3633,7 @@ function checkSetup() {
             { key: 'unit', label: 'Unit (satu baris setiap tugas)', multiline: true },
             { key: 'waktuMula', label: 'Masa Mula' },
             { key: 'waktuTamat', label: 'Masa Tamat' },
+            { key: 'maklumatData', label: 'Maklumat Data', wide: true, multiline: true },
             { key: 'jangkaAsal', label: 'Jangka Siap Asal' },
             { key: 'jangkaSemasa', label: 'Jangka Siap Semasa' },
             { key: 'isu', label: 'Isu', wide: true, multiline: true },
@@ -4531,7 +4547,7 @@ function checkSetup() {
         }
 
         function formHasContent() {
-            return ['f_noFile', 'f_isu', 'f_perancangan', 'f_waktuMula', 'f_waktuTamat'].some(id => getField(id))
+            return ['f_noFile', 'f_maklumatData', 'f_isu', 'f_perancangan', 'f_waktuMula', 'f_waktuTamat'].some(id => getField(id))
                 || taskRows().some(r => { const v = rowValue(r); return v.tugas || v.kuantiti; })
                 || attachedImages.length > 0;
         }
@@ -4557,6 +4573,7 @@ function checkSetup() {
                     .map(t => ({ ...t, kuantiti: '' }));
             }
             setTaskRows(tasks);
+            setField('f_maklumatData', clean(rec.maklumatData));
             setField('f_jangkaAsal', toInputDate(clean(rec.jangkaAsal)));
             setField('f_jangkaSemasa', toInputDate(clean(rec.jangkaSemasa)));
             setField('f_isu', clean(rec.isu));
@@ -4571,7 +4588,7 @@ function checkSetup() {
         // Kosongkan borang. Nama dikekalkan (orang sama biasanya hantar dari phone sama).
         function resetReportForm(askFirst) {
             if (askFirst && formHasContent() && !confirm('Kosongkan semua isi borang?')) return;
-            ['f_jangkaAsal', 'f_jangkaSemasa', 'f_isu', 'f_perancangan', 'f_waktuMula', 'f_waktuTamat']
+            ['f_maklumatData', 'f_jangkaAsal', 'f_jangkaSemasa', 'f_isu', 'f_perancangan', 'f_waktuMula', 'f_waktuTamat']
                 .forEach(id => setField(id, ''));
             setTaskRows([]);
             setField('f_tarikh', toInputDate(new Date()));
@@ -4608,6 +4625,7 @@ function checkSetup() {
                 waktuMula: v('f_waktuMula'),
                 waktuTamat: v('f_waktuTamat'),
                 ...tasksToFields(taskRows().map(rowValue).filter(t => t.tugas)),
+                maklumatData: v('f_maklumatData'),
                 jangkaAsal: fromInputDate(getField('f_jangkaAsal')) || '-',
                 jangkaSemasa: fromInputDate(getField('f_jangkaSemasa')) || '-',
                 isu: v('f_isu'),
@@ -4994,7 +5012,7 @@ function checkSetup() {
         const DRAFT_KEY = 'drafter_form_draft_v1';
         const DRAFT_MAX_AGE = 7 * 86400000;
         const DRAFT_FIELDS = ['f_tarikh', 'f_noFile', 'f_kawasan', 'f_nama', 'f_waktuMula', 'f_waktuTamat',
-            'f_jangkaAsal', 'f_jangkaSemasa', 'f_isu', 'f_perancangan'];
+            'f_maklumatData', 'f_jangkaAsal', 'f_jangkaSemasa', 'f_isu', 'f_perancangan'];
         let draftRestoring = false;
         let draftTimer = null;
 
@@ -5106,7 +5124,7 @@ function checkSetup() {
                 setSelectValue(document.getElementById('f_noFile'), f.f_noFile);
                 renderKawasanOptions(f.f_kawasan);
                 if (f.f_nama) { setNama(f.f_nama); syncTemplateWithNama(); }
-                ['f_waktuMula', 'f_waktuTamat', 'f_jangkaAsal', 'f_jangkaSemasa', 'f_isu', 'f_perancangan']
+                ['f_waktuMula', 'f_waktuTamat', 'f_maklumatData', 'f_jangkaAsal', 'f_jangkaSemasa', 'f_isu', 'f_perancangan']
                     .forEach(id => setField(id, f[id] || ''));
                 const tasks = (d.tasks || []).filter(t => t.tugas);
                 setTaskRows(tasks);
@@ -6277,6 +6295,7 @@ function checkSetup() {
                         <td class="py-3.5 px-3 font-bold text-jm-navy whitespace-nowrap">${escapeHtml(item.nama || '-')}</td>
                         <td class="py-3.5 px-3 font-mono text-[11px] whitespace-nowrap text-slate-600">${escapeHtml(item.waktuMula || '-')} - ${escapeHtml(item.waktuTamat || '-')}</td>
                         <td class="py-3.5 px-3 min-w-[220px] text-slate-800">${tugasCell(item)}</td>
+                        <td class="py-3.5 px-3 min-w-[140px] text-slate-700 whitespace-pre-line">${escapeHtml(item.maklumatData && item.maklumatData !== '-' ? item.maklumatData : '-')}</td>
                         <td class="py-3.5 px-3 text-[11px] whitespace-nowrap">
                             <div class="text-slate-500">Asal: <span class="font-mono">${escapeHtml(item.jangkaAsal || '-')}</span></div>
                             <div class="text-jm-navy font-semibold">Kini: <span class="font-mono">${escapeHtml(item.jangkaSemasa || '-')}</span></div>
@@ -6961,7 +6980,7 @@ function checkSetup() {
             if (surveyorFilter) document.getElementById('surveyorFilterCount').textContent = `${base.length} laporan`;
             if (!q) { renderTable(base); return; }
             const filtered = base.filter(item =>
-                ['tarikh', 'nama', 'noFile', 'kawasan', 'tugasan', 'status', 'isu', 'maklumat', 'perancangan']
+                ['tarikh', 'nama', 'noFile', 'kawasan', 'tugasan', 'maklumatData', 'status', 'isu', 'maklumat', 'perancangan']
                     .some(k => String(item[k] || '').toLowerCase().includes(q)) ||
                 clientOf(item.noFile).toLowerCase().includes(q) ||
                 surveyorKey(item.nama) === surveyorKey(q)
@@ -7109,7 +7128,8 @@ function checkSetup() {
                                 waktuMula: getVal('mula') || '-',
                                 waktuTamat: getVal('tamat') || '-',
                                 isu: getVal('isu') || getVal('halangan') || '-',
-                                maklumat: getVal('maklumat') || getVal('tambahan') || '-',
+                                maklumat: getVal('tambahan') || '-',
+                                maklumatData: String(row['Maklumat Data'] || '').trim() || '-',
                                 perancangan: getVal('perancangan') || '-',
                                 image: getVal('gambar') || getVal('image') || '',
                                 // Padanan TEPAT (bukan includes) supaya 'ID' tak tersalah padan lajur lain
