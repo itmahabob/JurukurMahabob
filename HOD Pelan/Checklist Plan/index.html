@@ -1965,6 +1965,8 @@
       if (STAFF_NAMES.indexOf(prevNama) !== -1) selNama.value = prevNama;
 
       if (currentView === 'dashboard') populateDashboardFilterDropdowns();
+      // Draf nama dipulihkan selepas fungsi ini, jadi salin ke "Hantaran Saya" satu pusingan kemudian
+      setTimeout(syncMyName, 0);
     }
 
     function openStaffModal() {
@@ -1975,8 +1977,6 @@
 
     function closeStaffModal() {
       document.getElementById('staff-modal').classList.remove('on');
-      // draf dipulihkan selepas ini, jadi tunggu satu pusingan
-      setTimeout(syncMyName, 0);
     }
 
     function renderStaffModalList() {
