@@ -41,6 +41,7 @@
   .tabnav span{font-size:12px;color:#BFDBFE;padding:0 4px;white-space:nowrap}
   .sync{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#D1FAE5;background:rgba(5,150,105,.18);border:1px solid rgba(52,211,153,.35);padding:6px 10px;border-radius:999px;white-space:nowrap}
   .sync::before{content:"";width:8px;height:8px;border-radius:50%;background:#34D399}
+  .sync.busy{color:#FEF9C3;background:rgba(250,204,21,.18);border-color:rgba(250,204,21,.4)}.sync.busy::before{background:var(--gold)}
   .sync.err{color:#FECACA;background:rgba(220,38,38,.18);border-color:rgba(248,113,113,.4)}.sync.err::before{background:#F87171}
   .btn{border:1px solid var(--line3);background:#fff;color:var(--navy);padding:8px 14px;border-radius:12px;cursor:pointer;font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
   .btn:hover{border-color:var(--royal);background:var(--light)}
@@ -150,7 +151,6 @@
   th{position:sticky;top:0;background:var(--navy);color:#fff;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;z-index:1}
   tbody tr:hover{background:#F8FBFF}
   tr.mine td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
-  tr.saving{opacity:.55;pointer-events:none}
   td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
   td.wrap{white-space:normal;min-width:180px;max-width:280px}
   .no{display:inline-grid;place-items:center;min-width:30px;height:30px;padding:0 6px;border-radius:8px;background:var(--panel2);font-weight:700;color:var(--navy)}
@@ -245,6 +245,7 @@
     .wrap{padding:14px 12px 30px}
     .top{position:static}.top .in{padding:10px 12px}
     .brand .t{font-size:16px}.badge,.sync{display:none}
+    .sync.busy,.sync.err{display:inline-flex}
     .acts{width:100%}.acts .btn{flex:1;justify-content:center}
     .brand .s{max-width:220px}
     .kpi .v{font-size:23px}
@@ -330,13 +331,16 @@
     if (IS_GAS) return new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...args));
     if (!HAS_API) return Promise.reject(new Error('API_URL belum diisi. Cari GANTI_DENGAN_ID_DEPLOYMENT dalam fail HTML dan masukkan URL Web App (/exec).'));
     // text/plain = tiada CORS preflight (Apps Script tak sokong OPTIONS)
-    return fetch(CFG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }), cache: 'no-store' })
+    // Had masa 60s supaya simpanan tak tergantung selama-lamanya bila talian teruk
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 60000);
+    return fetch(CFG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }), cache: 'no-store', signal: ctl.signal })
       .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
       .then(t => {
         let j; try { j = JSON.parse(t); } catch (e) { throw new Error('Respons pelayan tidak sah. Semak deploy Web App (access: Anyone) & doPost.'); }
-        if (!j || !j.ok) throw new Error((j && j.error) || 'Ralat pelayan.');
+        if (!j || !j.ok) { const e = new Error((j && j.error) || 'Ralat pelayan.'); e.server = true; throw e; }   // server = ditolak pelayan, bukan masalah talian
         return j.data;
-      });
+      })
+      .finally(() => clearTimeout(timer));
   };
 
   function toDate(s){
@@ -371,6 +375,7 @@
   const avColor = n => AV[[...String(n)].reduce((a, c) => a + c.charCodeAt(0), 0) % AV.length];
 
   /* ===================== STATE ===================== */
+  let RAW = null;      // salinan data Sheet dalam browser; setiap edit diubah di sini dahulu
   let REC = [], PRJ = new Map(), ORDER = [], OPT = {}, OPTP = {};
   let fetchedAt = null, loading = false;
   // Nama pengguna (pilihan): tanda "Tugasan Saya" & rekod siapa buat perubahan. Wajib hanya untuk padam.
@@ -410,7 +415,7 @@
       const age = mula ? Math.floor((today() - mula) / DAY) : null;
       const p = PRJ.get(kod);
       REC.push({
-        row: i + 2, kod: kod || '(Tiada kod)', nama: t.get(r,'nama') || (p && p.nama) || '', sheet: t.get(r,'sheet'), dwg, tajuk: t.get(r,'tajuk'),
+        row: i + 2, kodRaw: kod, kod: kod || '(Tiada kod)', nama: t.get(r,'nama') || (p && p.nama) || '', sheet: t.get(r,'sheet'), dwg, tajuk: t.get(r,'tajuk'),
         drafter, assigned: !!drafter, status: status || 'Belum Mula', sk, prog: progEff, progRaw: prog,
         mula, siap, tempoh: toNum(t.get(r,'tempoh')), tempohRaw: t.get(r,'tempoh'),
         semak: t.get(r,'semak'), catatan: t.get(r,'catatan'),
@@ -435,27 +440,133 @@
     if (view !== '__P' && (!ORDER.includes(view) || !inFail(view))) view = '__P';
   }
 
+  /* Muat semula dari Sheet. Tak dimuat semasa masih ada simpanan menunggu, dan hasil yang diambil
+     sebelum edit terbaru dibuang — supaya data lama tak menimpa apa yang pengguna baru ubah. */
   function load(silent){
-    if (loading) return; loading = true;
+    if (QUEUE.length) { needReload = true; pump(); return; }
+    if (loading) { needReload = true; return; }
+    loading = true; needReload = false;
+    const at = mutation;
     $('btnRefresh').disabled = true;
-    const done = raw => {
-      try { build(raw); fetchedAt = new Date(); render(); setSync(); }
-      catch (e) { fail(e); }
-      loading = false; $('btnRefresh').disabled = false;
-    };
-    const fail = e => {
-      loading = false; $('btnRefresh').disabled = false;
+    const finish = () => { loading = false; $('btnRefresh').disabled = false; };
+    run('getDashboardData').then(raw => {
+      finish();
+      if (at !== mutation) { needReload = true; if (!QUEUE.length) load(true); return; }
+      const first = !RAW;
+      RAW = raw; build(RAW); fetchedAt = new Date();
+      if (first) render(); else softRender();
+      setSync();
+      if (needReload) load(true);
+    }).catch(e => {
+      finish();
       const s = $('sync'); s.className = 'sync err'; s.textContent = 'Gagal segerak';
       if (!silent) toast('Gagal baca data: ' + (e.message || e), true);
       if (!REC.length) $('main').innerHTML = `<div class="card empty">Data tak dapat dibaca: ${esc(e.message || e)}</div>`;
-    };
-    run('getDashboardData').then(done, fail);
+    });
   }
   function setSync(){
-    const s = $('sync');
+    const s = $('sync'), n = QUEUE.reduce((a, o) => a + (o.items ? o.items.length : 1), 0);
+    if (n) { s.className = 'sync ' + (retry ? 'err' : 'busy'); s.textContent = retry ? `Talian bermasalah — ${n} belum disimpan, cuba semula…` : `Menyimpan ${n} perubahan…`; return; }
     s.className = 'sync';
-    s.textContent = `Disegerak dengan Google Sheets · ${fetchedAt.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })}`;
+    s.textContent = fetchedAt ? `Disegerak dengan Google Sheets · ${fetchedAt.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })}` : 'Memuatkan…';
   }
+
+  /* ===================== SIMPAN DI BELAKANG =====================
+     Skrin berubah serta-merta; perubahan masuk barisan dan dihantar satu demi satu ikut turutan.
+     Edit yang dibuat semasa menunggu digabung dalam satu penghantaran. */
+  const QKEY = 'jm_pelan_queue', MAX_ITEMS = 50;
+  let QUEUE = [], sending = false, retry = 0, pumpTimer = null, mutation = 0, needReload = false;
+  const saveQueue = () => { try { QUEUE.length ? sessionStorage.setItem(QKEY, JSON.stringify(QUEUE)) : sessionStorage.removeItem(QKEY); } catch (e) {} };
+  const reqId = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8);
+  function canSave(){
+    if (RAW && RAW.api >= 2) return true;
+    toast(RAW ? 'Code.gs dalam Apps Script belum dikemas kini. Deploy versi baru dahulu.' : 'Data belum siap dimuatkan.', true);
+    return false;
+  }
+  function pumpSoon(ms){ clearTimeout(pumpTimer); pumpTimer = setTimeout(pump, ms); }
+  function enqueueCall(fn, payload){
+    QUEUE.push({ fn, payload: Object.assign({ as: ME, req_id: reqId() }, payload) });
+    mutation++; saveQueue(); setSync(); if (!retry) pumpSoon(0);
+  }
+  function enqueueUpdate(r, changes, auto){
+    let op = QUEUE[QUEUE.length - 1];
+    const inFlight = sending && QUEUE.length === 1;
+    let it = op && op.items && !inFlight ? op.items.find(x => x.row === r.row && x.dwg === r.dwg) : null;
+    if (!it) {
+      if (!op || !op.items || inFlight || op.items.length >= MAX_ITEMS) { op = { fn: 'updateDrawings', items: [] }; QUEUE.push(op); }
+      it = { row: r.row, dwg: r.dwg, kod: r.kodRaw, changes: {}, auto: [] }; op.items.push(it);
+    }
+    Object.assign(it.changes, changes);
+    it.auto = it.auto.filter(k => !(k in changes)).concat(auto);
+    mutation++; saveQueue(); setSync(); if (!retry) pumpSoon(250);
+  }
+  function pump(){
+    clearTimeout(pumpTimer);
+    if (sending || !QUEUE.length) return;
+    sending = true;
+    const op = QUEUE[0];
+    run(op.fn, op.items ? { items: op.items, as: ME } : op.payload).then(res => {
+      QUEUE.shift(); retry = 0;
+      if (op.items) applyResults(op.items, res.results); else needReload = true;
+    }, e => {
+      const msg = e.message || String(e);
+      if ((!e.server && !IS_GAS) || /sistem sibuk/i.test(msg)) { retry++; return; }        // talian / sibuk: simpan dalam barisan, cuba lagi
+      QUEUE.shift(); retry = 0;
+      if (op.items && op.items.length > 1) QUEUE.unshift(...op.items.map(it => ({ fn: op.fn, items: [it] })));   // asingkan supaya satu ralat tak gagalkan semua
+      else { toast('Tidak disimpan: ' + msg, true); needReload = true; }
+    }).catch(e => { needReload = true; console.error(e); }).then(() => {
+      sending = false; saveQueue(); setSync();
+      if (QUEUE.length) pumpSoon(retry ? Math.min(30000, 2000 * retry) : 0);
+      else if (needReload) load(true);
+      else fetchedAt = new Date(), setSync();
+    });
+  }
+  // Ganti baris dengan nilai sebenar dari Sheet (termasuk formula Tempoh), kemudian letak semula edit yang masih menunggu
+  function applyResults(items, results){
+    const { idx } = table(RAW ? RAW.drawing : [], MAP_D);
+    items.forEach((it, i) => {
+      const res = results[i];
+      if (!res || !res.ok) { toast(`${it.dwg} tidak disimpan: ${(res && res.error) || 'ralat pelayan'}`, true); needReload = true; return; }
+      if (!RAW) return;
+      const hit = RAW.drawing.filter((g, n) => n && norm(g[idx.dwg]) === it.dwg && norm(g[idx.kod]) === it.kod);
+      if (hit.length !== 1) { needReload = true; return; }
+      res.disp.forEach((v, c) => { hit[0][c] = v; });
+      QUEUE.forEach(o => (o.items || []).forEach(x => { if (x.dwg === it.dwg && x.kod === it.kod) setCells(hit[0], idx, x.changes); }));
+    });
+    if (!RAW) return;
+    build(RAW); softRender(true);
+    const saved = new Set(items.map(it => it.dwg));
+    document.querySelectorAll('#listBody [data-rowbox]').forEach(b => { if (saved.has(b.dataset.dwg)) patchRow(b); });
+  }
+  const dmy = s => s ? s.split('-').reverse().join('/') : '';
+  function setCells(gridRow, idx, ch){
+    Object.keys(ch).forEach(k => { if (idx[k] >= 0) gridRow[idx[k]] = k === 'mula' || k === 'siap' ? dmy(ch[k]) : k === 'prog' ? ch[k] + '%' : String(ch[k]); });
+  }
+  // Letak baris baru selepas baris terakhir yang berisi (sama macam pelayan)
+  function putRows(grid, idx, keys, list){
+    let last = 0;
+    grid.forEach((g, i) => { if (i && keys.some(k => idx[k] >= 0 && norm(g[idx[k]]))) last = i; });
+    list.forEach((ch, i) => {
+      const row = grid[0].map(() => ''); setCells(row, idx, ch); grid[last + 1 + i] = row;
+    });
+  }
+  function localAddDrawings(p){
+    const { idx } = table(RAW.drawing, MAP_D);
+    const max = Math.max(0, ...REC.filter(r => r.kod === p.kod).map(r => parseInt(r.sheet, 10) || 0));
+    const pick = (list, d) => list.find(x => /belum/i.test(x)) || d;
+    putRows(RAW.drawing, idx, ['kod','dwg'], Array.from({ length: p.count }, (_, i) => ({ kod: p.kod, nama: p.nama || (PRJ.get(p.kod) || {}).nama || '', sheet: max + i + 1,
+      dwg: `${p.kod}-${max + i + 1}`, tajuk: p.tajuk, drafter: p.drafter, status: pick(OPT.status, 'Belum Mula'), prog: 0, semak: pick(OPT.semak, 'Belum Dihantar') })));
+    return max + 1;
+  }
+  const keepScroll = fn => {
+    const t = document.querySelector('#listBody .tbl'), y = window.scrollY, a = t ? t.scrollTop : 0, b = t ? t.scrollLeft : 0;
+    fn();
+    const n = document.querySelector('#listBody .tbl'); if (n) { n.scrollTop = a; n.scrollLeft = b; }
+    window.scrollTo(0, y);
+  };
+  window.addEventListener('beforeunload', e => { if (QUEUE.length) { e.preventDefault(); e.returnValue = ''; } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && QUEUE.length && !retry) pump(); });
+  window.addEventListener('online', () => { if (QUEUE.length) pump(); });
 
   /* ===================== METRIK ===================== */
   function sum(rs){
@@ -506,10 +617,56 @@
 
   /* ===================== RENDER UTAMA ===================== */
   const tabs = () => ['__P', ...activeOrder(), ...(view !== '__P' && projInfo(view).archived ? [view] : [])];
+  const mainHtml = () => view === '__P' ? portfolioHtml() : projectHtml(view);
   function render(){
     renderHeader(); renderTabbar();
-    if (view === '__P') renderPortfolio(); else renderProject(view);
+    $('main').innerHTML = mainHtml();
+    renderList(); softPending = false;
   }
+  /* Kemas kini paparan tanpa ganggu pengguna: medan yang sedang ditaip, scroll & fokus kekal.
+     Hanya bahagian yang berubah diganti. */
+  let softPending = false, softTimer = null;
+  const editing = () => { const a = document.activeElement; return !!(a && a.dataset && a.dataset.f && a.closest('#listBody')); };
+  function softRender(keepRows){
+    clearTimeout(softTimer);
+    if (!document.activeElement || !document.activeElement.closest('header')) renderHeader();
+    renderTabbar(true);
+    const tpl = document.createElement('template'); tpl.innerHTML = mainHtml();
+    const now = [...main.children], next = [...tpl.content.children], list = $('listBody');
+    const at = now.findIndex(x => list && x.contains(list)), nextAt = next.findIndex(x => x.querySelector('#listBody'));
+    if (now.length !== next.length || at < 0 || at !== nextAt) {
+      if (editing()) softPending = true; else keepScroll(render);
+      return;
+    }
+    now.forEach((x, i) => { if (i !== at && !x.isEqualNode(next[i])) x.replaceWith(next[i]); });
+    const { rs, scope } = listRows();
+    if (keepRows || listKey(rs) === shownKey) {
+      if (!keepRows) list.querySelectorAll('[data-rowbox]').forEach(patchRow);
+      const f = list.querySelector('.tfoot'); if (f) f.outerHTML = footHtml(rs, scope);
+      if (!keepRows) softPending = false;
+    } else if (editing()) softPending = true;
+    else { keepScroll(renderList); softPending = false; }
+  }
+  function patchRow(box){
+    const r = recOf(box); if (!r) return;
+    box.classList.toggle('mine', !!ME && key(r.drafter) === key(ME));
+    box.querySelectorAll('[data-cell]').forEach(c => {
+      if (c.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;   // sedang ditaip
+      const html = cellHtml(r, c.dataset.cell), t = document.createElement('div'); t.innerHTML = html;
+      const oldS = c.querySelector('select'), newS = t.querySelector('select');
+      const same = c.innerHTML === t.innerHTML && (!oldS || oldS.value === newS.value);
+      if (same) return;
+      const focus = c.contains(document.activeElement);
+      c.innerHTML = html;
+      if (focus) { const el = c.querySelector('[data-f]'); if (el) el.focus({ preventScroll: true }); }
+    });
+  }
+  // Cari rekod ikut No. Drawing pada baris — nombor baris boleh beralih bila lukisan lain dipadam
+  function findRec(row, dwg, kod){
+    const same = REC.filter(r => r.dwg === dwg && r.kodRaw === kod);
+    return same.find(r => r.row === row) || (same.length === 1 ? same[0] : null);
+  }
+  const recOf = box => box ? findRec(Number(box.dataset.rowbox), box.dataset.dwg, box.dataset.kod) : null;
   function renderHeader(){
     const T = tabs(), i = T.indexOf(view);
     $('tabPos').textContent = `Tab ${i + 1} / ${T.length}`;
@@ -520,7 +677,8 @@
     $('meBox').classList.toggle('set', !!ME);
     $('meSel').innerHTML = '<option value="">— Pilih nama —</option>' + OPT.drafter.map(d => `<option ${key(d) === key(ME) ? 'selected' : ''}>${esc(d)}</option>`).join('');
   }
-  function renderTabbar(){
+  function renderTabbar(soft){
+    const sl = $('tabbar').scrollLeft;
     const all = sum(portRec());
     const chip = (id, label, done, n, extra) => {
       const p = pctOf(done, n), cls = n && done === n ? 'full' : p ? 'mid' : '';
@@ -530,6 +688,7 @@
       chip('__P', `Ringkasan Portfolio (${activeOrder().length} Projek)`, all.done, all.n, '▦') +
       tabs().slice(1).map(k => { const p = projInfo(k); return chip(k, p.nama || k, p.s.done, p.s.n, (p.archived ? '📁 ' : '') + (p.isu ? '<span class="rdot" title="Ada isu"></span>' : '')); }).join('');
     const ar = $('tabbar').querySelector(`.chip[data-tab="${CSS.escape(view)}"]`); if (ar && view !== '__P' && projInfo(view).archived) ar.classList.add('ar');
+    if (soft) { $('tabbar').scrollLeft = sl; return; }
     const on = $('tabbar').querySelector('.chip.on'); if (on) on.scrollIntoView({ block:'nearest', inline:'nearest' });
   }
 
@@ -601,7 +760,8 @@
       ${!cur ? '<option value="">— Pilih —</option>' : ''}${vals.map(v => `<option ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
   }
   // Semua medan boleh diedit terus oleh semua pengguna
-  function cell(r, f){
+  const cell = (r, f) => `<div data-cell="${f}">${cellHtml(r, f)}</div>`;
+  function cellHtml(r, f){
     switch (f) {
       case 'drafter':
         return selectHtml(r, 'drafter', OPT.drafter, r.drafter, r.assigned ? 'var(--navy)' : 'var(--bad)');
@@ -627,19 +787,24 @@
     }
     return '';
   }
-  function renderList(){
-    const host = $('listBody'); if (!host) return;
-    const withProject = host.dataset.proj === '1';
-    const scope = view === '__P' ? portRec() : REC.filter(r => r.kod === view);
-    const rs = filteredList(scope), s = sum(rs);
-    const foot = `<div class="tfoot"><span style="margin:0"><b>${rs.length}</b> / ${scope.length} lukisan</span><span>
+  let shownKey = '';
+  const listKey = rs => rs.map(r => [r.row, r.kodRaw, r.sheet, r.dwg, r.tajuk].join('|')).join('\n');
+  const listRows = () => { const scope = view === '__P' ? portRec() : REC.filter(r => r.kod === view); return { scope, rs: filteredList(scope) }; };
+  function footHtml(rs, scope){
+    const s = sum(rs);
+    return `<div class="tfoot"><span style="margin:0"><b>${rs.length}</b> / ${scope.length} lukisan</span><span>
       <span><i class="dot" style="background:var(--ok)"></i>${s.done} Selesai</span><span><i class="dot" style="background:var(--prog)"></i>${s.prog} Sedang Berjalan</span>
       <span><i class="dot" style="background:var(--warn)"></i>${s.wait} Belum Mula</span>${s.hold ? `<span><i class="dot" style="background:var(--hold)"></i>${s.hold} Ditangguh</span>` : ''}</span></div>`;
+  }
+  function renderList(){
+    const host = $('listBody'); if (!host) return;
+    const withProject = host.dataset.proj === '1', { rs, scope } = listRows(), foot = footHtml(rs, scope);
+    shownKey = listKey(rs);
     if (!rs.length) { host.innerHTML = `<div class="tbl"><div class="empty">Tiada lukisan sepadan dengan tapisan.</div></div>` + foot; return; }
     const mineCls = r => ME && key(r.drafter) === key(ME) ? 'mine' : '';
     const delBtn = r => `<button class="del" data-del="${r.row}" title="Padam ${esc(r.dwg)}" aria-label="Padam ${esc(r.dwg)}">🗑</button>`;
     if (UI.mode === 'card') {
-      host.innerHTML = `<div class="dcards">${rs.map(r => { return `<div class="dc ${mineCls(r)}" data-rowbox="${r.row}">
+      host.innerHTML = `<div class="dcards">${rs.map(r => { return `<div class="dc ${mineCls(r)}" data-rowbox="${r.row}" data-dwg="${esc(r.dwg)}" data-kod="${esc(r.kodRaw)}">
         <div class="hd"><div><span class="no">${esc(r.sheet || '—')}</span> <b>${esc(r.dwg)}</b><div class="muted" style="font-size:12px">${withProject ? esc(r.kod) + ' · ' : ''}${esc(r.tajuk)}</div></div>${delBtn(r)}</div>
         <div class="row"><span>Pelukis</span><span>${cell(r, 'drafter')}</span></div>
         <div class="row"><span>Status</span><span>${cell(r, 'status')}</span></div>
@@ -652,7 +817,7 @@
       return;
     }
     host.innerHTML = `<div class="tbl"><table><thead><tr>${withProject ? '<th>Projek</th>' : ''}<th># Pelan</th><th>No. Drawing</th><th>Tajuk</th><th>Pelukis Pelan</th><th>Status Kemajuan</th><th>Peratus Siap (%)</th><th>Tempoh Masa</th><th>Tarikh Mula</th><th>Tarikh Siap</th><th>Status Semakan</th><th>Catatan</th><th class="act"></th></tr></thead>
-      <tbody>${rs.map(r => { return `<tr class="${mineCls(r)}" data-rowbox="${r.row}">
+      <tbody>${rs.map(r => { return `<tr class="${mineCls(r)}" data-rowbox="${r.row}" data-dwg="${esc(r.dwg)}" data-kod="${esc(r.kodRaw)}">
         ${withProject ? `<td><b>${esc(r.kod)}</b></td>` : ''}<td><span class="no">${esc(r.sheet || '—')}</span></td><td>${esc(r.dwg)}</td><td>${esc(r.tajuk)}</td>
         <td>${cell(r, 'drafter')}</td><td>${cell(r, 'status')}</td><td>${cell(r, 'prog')}</td><td>${cell(r, 'tempoh')}</td>
         <td>${cell(r, 'mula')}</td><td>${cell(r, 'siap')}</td><td>${cell(r, 'semak')}</td><td>${cell(r, 'catatan')}</td><td class="act">${delBtn(r)}</td></tr>`; }).join('')}</tbody></table></div>` + foot;
@@ -719,7 +884,7 @@
   }
 
   /* ---------- PORTFOLIO ---------- */
-  function renderPortfolio(){
+  function portfolioHtml(){
     const P = activeOrder().map(projInfo), A = archOrder().map(projInfo), withIsu = P.filter(p => p.isu), al = alertsHtml();
     const row = (p, i) => { const [pl, pc] = PHASE[p.phase] || PHASE.active;
       return `<tr><td class="muted">${i + 1}</td>
@@ -741,7 +906,7 @@
     const archive = A.length ? `<section class="card arch"><div class="sechd"><div><h2>📁 Arkib Projek Selesai (${A.length})</h2><p>Projek dengan Status Projek "Selesai" / "Dibatalkan". Disembunyikan dari tab bar — data dalam Sheet tidak diubah.</p></div>
         <button class="btn sm" id="btnArch">${UI.showArchive ? 'Sembunyi ▲' : 'Tunjuk ▼'}</button></div>
         ${UI.showArchive ? `<div class="tbl" style="max-height:none"><table class="ptable"><thead><tr><th>#</th><th>Nama Projek / Tapak</th><th>Status & Kemajuan</th><th>Semakan</th><th class="num">Tindakan</th></tr></thead><tbody>${A.map(archRow).join('')}</tbody></table></div>` : ''}</section>` : '';
-    $('main').innerHTML = scopebar + fileCards + kpiBlock(portRec()) + `
+    return scopebar + fileCards + kpiBlock(portRec()) + `
       <section class="card">
         <div class="stathd"><div style="display:flex;gap:12px"><div class="iconbox">▣</div><div><h2 style="margin:0;font-size:16px;color:var(--navy)">Ringkasan Status Projek Aktif & Isu Tapak (${P.length} Lokasi)</h2>
           <p class="muted" style="margin:2px 0 0;font-size:12px">${withIsu.length} daripada ${P.length} projek mempunyai isu yang memerlukan perhatian.</p></div></div>
@@ -753,14 +918,13 @@
       <section class="grid2">${semakBlock(portRec()).replace('class="card"', 'class="card" style="margin:0"')}
         <section class="card" style="margin:0"><div class="sechd"><div><h2>⚑ Perlu Tindakan</h2><p>${al.n} item dikesan secara automatik</p></div></div><div class="alerts">${al.html}</div></section></section>
       <div style="height:18px"></div>` + listBlock(true) + perfBlock() + archive;
-    renderList();
   }
   const editIsuBtn = (kod, label, solid) => `<button class="btn ${solid ? 'sm primary' : 'link'}" data-isu="${esc(kod)}">${label}</button>`;
 
   /* ---------- PROJEK (TAB) ---------- */
-  function renderProject(kod){
+  function projectHtml(kod){
     const p = projInfo(kod), n = tabs().indexOf(kod), [pl, pc] = PHASE[p.phase] || PHASE.active;
-    $('main').innerHTML = `
+    return `
       <section class="card"><div class="projhd">
         <div><span class="tagsec">${p.archived ? '📁 Arkib' : 'Tab #' + n}</span> <span class="tagsec alt">${esc(p.fail)}</span>${p.isNew ? ' <span class="pct" style="background:var(--gold);color:var(--navy)">BARU</span>' : ''}
           <h1>${esc(p.nama || kod)}</h1>
@@ -772,21 +936,38 @@
         <div class="pick"><label for="pickProj">Pilih Projek:</label><select id="pickProj">${(() => { const o = (k, i) => { const q = projInfo(k); return `<option value="${esc(k)}" ${k === kod ? 'selected' : ''}>${i + 1}. ${esc(q.nama || k)} (${q.s.done}/${q.s.n} Siap)</option>`; };
           const ar = archOrder(); return `<optgroup label="Projek Aktif">${activeOrder().map(o).join('')}</optgroup>${ar.length ? `<optgroup label="Arkib (Selesai)">${ar.map(o).join('')}</optgroup>` : ''}`; })()}</select></div></div>
       </div></section>` + kpiBlock(p.rs) + semakBlock(p.rs) + listBlock(false) + perfBlock();
-    renderList();
   }
 
   /* ===================== SIMPAN ===================== */
-  function saveField(rowNo, f, value){
-    const r = REC.find(x => x.row === rowNo);
-    if (!r) return;
-    const box = document.querySelector(`[data-rowbox="${rowNo}"]`); if (box) box.classList.add('saving');
-    run('updateDrawing', { row: r.row, dwg: r.dwg, as: ME, changes: { [f]: value } })
-      .then(res => {
-        const auto = Object.keys(res.applied || {}).filter(k => k !== f);
-        toast(`Disimpan: ${r.dwg}${auto.length ? ' (auto: ' + auto.map(k => ({ prog:'progres', mula:'tarikh mula', siap:'tarikh siap' }[k] || k)).join(', ') + ')' : ''}`);
-        load(true);
-      })
-      .catch(e => { toast(e.message || String(e), true); renderList(); });
+  // Automasi status — sama macam pelayan, supaya skrin terus betul tanpa menunggu
+  function withAuto(r, f, value){
+    const ch = { [f]: value }, auto = [], t = iso(today());
+    const set = (k, v) => { ch[k] = v; auto.push(k); };
+    if (f === 'status') {
+      if (/siap|selesai/i.test(value)) { set('prog', '100'); if (!r.mula) set('mula', t); if (!r.siap) set('siap', t); }
+      else if (/proses/i.test(value)) { if (!r.mula) set('mula', t); if (r.siap) set('siap', ''); }
+      else if (/belum/i.test(value)) set('prog', '0');
+    }
+    return { ch, auto };
+  }
+  function saveField(el){
+    const box = el.closest('[data-rowbox]'), r = recOf(box), f = el.dataset.f, value = el.value.trim();
+    if (!r) { toast('Senarai dah berubah. Data dimuat semula, sila cuba lagi.', true); el.blur(); keepScroll(renderList); load(true); return; }
+    const old = f === 'mula' || f === 'siap' ? iso(r[f]) : String(r[f] == null ? '' : r[f]);
+    const revert = () => { el.value = old; };
+    if (value === old) return;
+    if (!canSave()) return revert();
+    if (f === 'mula' || f === 'siap') {
+      if (el.validity.badInput || (value && !/^20\d{2}-/.test(value))) { revert(); return toast('Tarikh tidak lengkap atau tahun tidak betul.', true); }
+    }
+    const { ch, auto } = withAuto(r, f, value);
+    const mula = 'mula' in ch ? ch.mula : iso(r.mula), siap = 'siap' in ch ? ch.siap : iso(r.siap);
+    if (mula && siap && siap < mula) { revert(); return toast('Tarikh Siap tidak boleh lebih awal dari Tarikh Mula.', true); }
+    const { idx } = table(RAW.drawing, MAP_D);
+    setCells(RAW.drawing[r.row - 1], idx, ch);
+    enqueueUpdate(r, ch, auto);
+    build(RAW); patchRow(box);
+    clearTimeout(softTimer); softTimer = setTimeout(() => softRender(true), 200);      // KPI & ringkasan
   }
 
   /* ===================== LOG MASUK & MODAL ===================== */
@@ -814,9 +995,14 @@
     $('mFoot').dataset.kod = kod;
   }
   function saveIsu(text){
+    if (!canSave()) return;
     const kod = $('mFoot').dataset.kod;
-    run('saveIsu', { kod, isu: text, as: ME }).then(() => { closeModal(); toast(text ? 'Isu disimpan.' : 'Isu dikosongkan.'); load(true); })
-      .catch(e => toast(e.message || String(e), true));
+    if (!PRJ.has(kod)) return toast('Kod projek tiada dalam tab PROJEK.', true);
+    let { idx } = table(RAW.projek, MAP_P);
+    if (idx.isu < 0) { RAW.projek.forEach((g, i) => g.push(i ? '' : 'Isu Projek')); idx = table(RAW.projek, MAP_P).idx; }
+    RAW.projek.find((g, i) => i && norm(g[idx.kod]) === kod)[idx.isu] = text;
+    enqueueCall('saveIsu', { kod, isu: text });
+    closeModal(); build(RAW); softRender(); toast(text ? 'Isu dicatat.' : 'Isu dikosongkan.');
   }
   function openAdd(){
     const kods = [...activeOrder(), ...archOrder()].filter(k => PRJ.has(k));
@@ -841,9 +1027,11 @@
   function doAdd(){
     const payload = { kod: $('adKod').value, count: Math.floor(Number($('adCount').value)), drafter: $('adDrafter').value, tajuk: $('adTajuk').value.trim(), as: ME };
     if (!(payload.count >= 1 && payload.count <= 50)) { toast('Bilangan lukisan mesti 1–50.', true); return; }
-    const b = $('mFoot').querySelector('[data-m="add"]'); b.disabled = true;
-    run('addDrawings', payload).then(res => { closeModal(); toast(`${res.count} lukisan ditambah (${payload.kod}-${res.from}${res.count > 1 ? ' hingga -' + res.to : ''}).`); view = payload.kod; load(true); })
-      .catch(e => { b.disabled = false; toast(e.message || String(e), true); });
+    if (!canSave()) return;
+    const from = localAddDrawings(payload), to = from + payload.count - 1;
+    enqueueCall('addDrawings', Object.assign(payload, { expectFrom: from }));
+    closeModal(); view = payload.kod; UI.mine = false; build(RAW); render();      // UI.mine: tapisan "Tugasan Saya" akan sorok lukisan baru
+    toast(`${payload.count} lukisan ditambah (${payload.kod}-${from}${payload.count > 1 ? ' hingga -' + to : ''}).`);
   }
 
   function openProject(prefFail){
@@ -881,15 +1069,16 @@
     if (PRJ.has(kod)) return toast(`Kod Projek ${kod} sudah wujud.`, true);
     if (!nama) return toast('Nama Site wajib diisi.', true);
     if (!(count >= 0 && count <= 50)) return toast('Lukisan awal mesti 0–50.', true);
-    const b = $('mFoot').querySelector('[data-m="proj"]'); b.disabled = true;
-    run('addProject', { fail, kod, nama, skop: $('npSkop').value, status: $('npStatus').value, as: ME })
-      .then(() => count ? run('addDrawings', { kod, count, tajuk: $('npTajuk').value.trim(), drafter: $('npDrafter').value, as: ME }) : null)
-      .then(res => {
-        closeModal(); toast(`Projek ${kod} didaftarkan${res ? ` dengan ${res.count} lukisan` : ''}.`);
-        UI.fail = fail; try { localStorage.setItem('jm_fail', fail); } catch (e) {}
-        view = kod; load(true);
-      })
-      .catch(e => { b.disabled = false; toast(e.message || String(e), true); load(true); });
+    if (!canSave()) return;
+    const payload = { fail, kod, nama, skop: $('npSkop').value, status: $('npStatus').value };
+    if (count) payload.drawings = { count, tajuk: $('npTajuk').value.trim(), drafter: $('npDrafter').value };
+    if (RAW.projek && RAW.projek.length) putRows(RAW.projek, table(RAW.projek, MAP_P).idx, ['kod','nama'], [payload]);
+    else return toast('Tab PROJEK tidak dapat dibaca.', true);
+    if (count) localAddDrawings(Object.assign({ kod, nama }, payload.drawings));
+    enqueueCall('addProject', payload);
+    closeModal(); build(RAW);
+    if (PRJ.get(kod)) { UI.fail = PRJ.get(kod).fail; try { localStorage.setItem('jm_fail', UI.fail); } catch (e) {} }
+    view = kod; UI.mine = false; render(); toast(`Projek ${kod} didaftarkan${count ? ` dengan ${count} lukisan` : ''}.`);
   }
   function openDelProject(kod){
     if (!ME) return askName('Pilih nama anda di header "Saya:" dahulu sebelum padam projek (untuk rekod LOG PADAM).');
@@ -910,13 +1099,16 @@
     const kod = $('mFoot').dataset.kod, p = projInfo(kod), n = p.s.n;
     if (n && !$('dpAll').checked) return toast(`Tandakan pengesahan untuk padam ${n} lukisan sekali.`, true);
     if ($('dpType') && $('dpType').value.trim() !== kod) return toast('Kod projek yang ditaip tidak sepadan.', true);
-    const b = $('mFoot').querySelector('[data-m="delproj"]'); b.disabled = true;
-    run('deleteProject', { kod, as: ME, withDrawings: n > 0, expectDrawings: n })
-      .then(res => { closeModal(); toast(`Projek ${res.kod} dipadam${res.drawings ? ` bersama ${res.drawings} lukisan` : ''}.`); view = '__P'; load(true); })
-      .catch(e => { b.disabled = false; toast(e.message || String(e), true); });
+    if (!canSave()) return;
+    const kD = table(RAW.drawing, MAP_D).idx.kod, kP = RAW.projek ? table(RAW.projek, MAP_P).idx.kod : -1;
+    RAW.drawing = RAW.drawing.filter((g, i) => !i || norm(g[kD]) !== kod);
+    if (kP >= 0) RAW.projek = RAW.projek.filter((g, i) => !i || norm(g[kP]) !== kod);
+    enqueueCall('deleteProject', { kod, withDrawings: n > 0, expectDrawings: n });
+    closeModal(); view = '__P'; build(RAW); render(); toast(`Projek ${kod} dipadam${n ? ` bersama ${n} lukisan` : ''}.`);
   }
-  function openDelete(rowNo){
-    const r = REC.find(x => x.row === rowNo);
+  let delTarget = null;
+  function openDelete(box){
+    const r = recOf(box);
     if (!r) return;
     if (!ME) return askName('Pilih nama anda di header "Saya:" dahulu sebelum padam lukisan (untuk rekod LOG PADAM).');
     const risky = r.sk === 'done' || isApproved(r.semak) || r.prog > 0;
@@ -925,14 +1117,20 @@
       ${risky ? `<div class="attn" style="margin:0;background:var(--badTint);border-color:#FECACA"><span>⚠ Lukisan ini dah ada progres (${esc(r.status)}${r.semak ? ' · ' + esc(r.semak) : ''}). Pastikan memang tersalah masuk.</span></div>` : ''}
       <div class="hint">Dipadam oleh: <b>${esc(ME)}</b>. Salinan baris disimpan dalam tab <b>LOG PADAM</b> — boleh disalin semula ke DRAWING kalau tersilap.</div>`,
       `<button class="btn" data-m="close">Batal</button><button class="btn danger" data-m="del">🗑 Padam</button>`);
-    $('mFoot').dataset.row = rowNo;
+    delTarget = { row: r.row, dwg: r.dwg, kod: r.kodRaw };
   }
   function doDelete(){
-    const r = REC.find(x => x.row === Number($('mFoot').dataset.row)); if (!r) return closeModal();
-    const b = $('mFoot').querySelector('[data-m="del"]'); b.disabled = true;
-    run('deleteDrawing', { row: r.row, dwg: r.dwg, as: ME })
-      .then(res => { closeModal(); toast(`${res.dwg} dipadam${res.mode === 'clear' ? ' (baris dikosongkan — formula dikekalkan)' : ''}.`); load(true); })
-      .catch(e => { b.disabled = false; toast(e.message || String(e), true); });
+    const r = delTarget && findRec(delTarget.row, delTarget.dwg, delTarget.kod);
+    if (!r) { closeModal(); return toast('Lukisan ini dah berubah. Sila cuba lagi.', true); }
+    if (!canSave()) return;
+    RAW.drawing.splice(r.row - 1, 1);
+    enqueueCall('deleteDrawing', { row: r.row, dwg: r.dwg, kod: r.kodRaw });
+    // Buang baris itu sahaja dari paparan (tak perlu lukis semula senarai panjang), ringkasan menyusul
+    const box = [...document.querySelectorAll('#listBody [data-rowbox]')].find(b => b.dataset.dwg === r.dwg && b.dataset.kod === r.kodRaw && Number(b.dataset.rowbox) === delTarget.row);
+    closeModal(); build(RAW);
+    if (box) { box.remove(); shownKey = listKey(listRows().rs); }
+    clearTimeout(softTimer); softTimer = setTimeout(() => softRender(true), 100);
+    toast(`${r.dwg} dipadam.`);
   }
 
   let tt; function toast(m, err){ const t = $('toast'); t.textContent = m; t.className = 'toast' + (err ? ' err' : ''); t.style.display = 'block'; clearTimeout(tt); tt = setTimeout(() => t.style.display = 'none', 4500); }
@@ -962,7 +1160,7 @@
   const main = $('main');
   main.addEventListener('click', e => {
     const dp = e.target.closest('[data-delproj]'); if (dp) return openDelProject(dp.dataset.delproj);
-    const d = e.target.closest('[data-del]'); if (d) return openDelete(Number(d.dataset.del));
+    const d = e.target.closest('[data-del]'); if (d) return openDelete(d.closest('[data-rowbox]'));
     const np = e.target.closest('[data-newproj]'); if (np) return openProject(np.dataset.newproj);
     const t = e.target.closest('[data-tab],[data-isu],[data-semak],[data-mode],[data-tapis],[data-fail],#btnMine,#btnSite,#btnArch'); if (!t) return;
     if (t.dataset.fail) return setFail(t.dataset.fail);
@@ -980,7 +1178,10 @@
   });
   main.addEventListener('change', e => {
     const el = e.target;
-    if (el.dataset.f) return saveField(Number(el.dataset.row), el.dataset.f, el.value);
+    if (el.dataset.f) {
+      if (el.type === 'date' && el._typed) return;      // sedang ditaip: simpan bila keluar dari kotak
+      return saveField(el);
+    }
     if (el.id === 'fStatus') { UI.status = el.value; renderList(); }
     else if (el.id === 'fDrafter') { UI.drafter = el.value; renderList(); }
     else if (el.id === 'fSemak') { UI.semak = el.value; render(); }
@@ -990,9 +1191,24 @@
     else if (el.id === 'incDone') { UI.incDone = el.checked; render(); }
   });
 
+  // Tarikh yang ditaip: simpan sekali sahaja bila siap (Enter / keluar dari kotak). Pilih dari kalendar: simpan terus.
+  main.addEventListener('keydown', e => {
+    if (!e.target.dataset || !e.target.dataset.f) return;
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') return e.target.blur();
+    if (e.target.type === 'date' && e.key !== 'Tab') e.target._typed = true;
+  });
+  main.addEventListener('focusout', e => {
+    const el = e.target;
+    if (el.dataset && el.dataset.f && el.type === 'date' && el._typed) { el._typed = false; saveField(el); }
+    setTimeout(() => { if (softPending && !editing()) softRender(); }, 0);
+  });
+
   /* ===================== MULA ===================== */
+  // Simpanan yang belum sempat dihantar (cth. bertukar modul dalam hub) disambung semula
+  try { QUEUE = JSON.parse(sessionStorage.getItem(QKEY) || '[]') || []; } catch (e) { QUEUE = []; }
+  setSync();
   load();
-  setInterval(() => { if (!document.hidden && !$('modalBg').classList.contains('open') && !document.querySelector('.saving') && !(document.activeElement && document.activeElement.dataset && document.activeElement.dataset.f)) load(true); }, CFG.REFRESH_MIN * 60000);
+  setInterval(() => { if (!document.hidden && !$('modalBg').classList.contains('open')) load(true); }, CFG.REFRESH_MIN * 60000);
 })();
 </script>
 </body>
