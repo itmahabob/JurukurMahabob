@@ -472,7 +472,7 @@
               <option value="today">Hari ini</option>
               <option value="all">Semua</option>
             </select>
-            <button type="button" class="btn" onclick="loadMySubmissions()"><i class="fa-solid fa-rotate"></i> Semak</button>
+            <button type="button" class="btn" onclick="loadMySubmissions(true)"><i class="fa-solid fa-rotate"></i> Semak</button>
           </div>
           <div id="my-counts" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
           <div id="my-note" style="font-size:12px;color:var(--muted);margin-top:6px;">Pilih nama anda untuk semak hantaran.</div>
@@ -1595,7 +1595,8 @@
 
     function onQueuedSubmitSuccess(item, res) {
       if (item.kind === 'drafter') {
-        if (item.payload.nama_pelukis === myRowsFor) loadMySubmissions();
+        addMySubmission(item, res);
+        loadMySubmissions(true);
         const idLbl = document.getElementById('sent-id-label');
         const newId = (res && res.idSemakan) || '';
         if (idLbl && idLbl.dataset.queueId === item.id && newId) {
@@ -1605,9 +1606,11 @@
         }
         showToast('Checklist ' + item.label + ' berjaya dihantar ke ' + ((res && res.targetHod) || 'HOD'));
       } else if (item.kind === 'hod') {
+        fetchMySummary(true);
         const skor = res && res.skorKeseluruhan !== undefined ? ' · Skor KPI: ' + res.skorKeseluruhan + '%' : '';
         showToast('Keputusan disahkan: ' + item.label + skor);
       } else if (item.kind === 'hod-return') {
+        fetchMySummary(true);
         showToast('Checklist ' + item.label + ' dikembalikan kepada Drafter');
       } else {
         showToast('Rekod offline berjaya dihantar ke Google Sheets: ' + item.label);
@@ -2110,11 +2113,18 @@
     }
 
     // ===== Hantaran Saya: drafter semak apa yang dah dihantar =====
-    let myRows = [];
+    const MY_CACHE_KEY = 'jmc_qc_my_summary_v1';
+    let myAll = null;      // ringkasan semua hantaran (null = belum pernah dimuat)
+    let myAllAt = 0;
+    try {
+      const c = JSON.parse(localStorage.getItem(MY_CACHE_KEY) || 'null');
+      if (c && Array.isArray(c.rows)) { myAll = c.rows; myAllAt = c.at || 0; }
+    } catch (e) {}
     let myRowsFor = '';
     let myFilter = '';
-    let myState = '';
-    let myReq = 0;
+    let myError = '';
+    let myBusy = false;
+    let myAgain = false;
     const MY_GROUPS = [
       { key: '', label: 'Jumlah', chip: 'info' },
       { key: 'tunggu', label: 'Menunggu HOD', chip: 'minor' },
@@ -2130,27 +2140,52 @@
       const current = sel.value;
       sel.innerHTML = src.innerHTML;
       sel.value = src.value || current;
-      if (sel.value && sel.value !== myRowsFor) loadMySubmissions();
+      if (sel.value !== myRowsFor) loadMySubmissions();
     }
 
-    function loadMySubmissions() {
+    // Papar terus dari salinan dalam peranti, kemudian kemas kini di latar belakang.
+    function loadMySubmissions(force) {
       const nama = document.getElementById('my-nama').value;
-      const req = ++myReq;
-      if (nama !== myRowsFor) { myRows = []; myFilter = ''; }
+      if (nama !== myRowsFor) myFilter = '';
       myRowsFor = nama;
-      if (!nama) { myState = ''; renderMySubmissions(); return; }
-      myState = 'loading';
+      if (force || Date.now() - myAllAt > 60000) fetchMySummary(force);
       renderMySubmissions();
-      runServer('getMySubmissions', [nama], rows => {
-        if (req !== myReq) return;
-        myRows = Array.isArray(rows) ? rows : [];
-        myState = 'ok';
+    }
+
+    function fetchMySummary(force) {
+      if (myBusy) { if (force) myAgain = true; return; }
+      myBusy = true;
+      myError = '';
+      const done = () => {
+        myBusy = false;
         renderMySubmissions();
+        if (myAgain) { myAgain = false; fetchMySummary(); }
+      };
+      runServer('getSubmissionSummary', [], rows => {
+        if (Array.isArray(rows)) {
+          myAll = rows;
+          myAllAt = Date.now();
+          lsSet(MY_CACHE_KEY, JSON.stringify({ at: myAllAt, rows: rows }));
+        }
+        done();
       }, err => {
-        if (req !== myReq) return;
-        myState = 'Tidak dapat semak: ' + ((err && err.message) || err);
-        renderMySubmissions();
+        myError = 'Tidak dapat kemas kini: ' + ((err && err.message) || err);
+        done();
       }, 30000);
+    }
+
+    // Selepas berjaya dihantar, masukkan terus supaya tak "hilang" sementara tunggu pelayan.
+    function addMySubmission(item, res) {
+      if (!myAll || !res || !res.idSemakan) return;
+      const p = item.payload;
+      const d = new Date();
+      const p2 = n => String(n).padStart(2, '0');
+      myAll = [{
+        idSemakan: res.idSemakan, nama: p.nama_pelukis, jenis: p.jenis_borang, noFile: p.no_file, noSheet: p.no_sheet,
+        tarikhHantar: p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()),
+        pusingan: res.pusingan || '', dihantarKepada: res.targetHod || p.dihantar_kepada,
+        status: res.statusMenunggu || 'MENUNGGU SEMAKAN'
+      }].concat(myAll.filter(r => r.idSemakan !== res.idSemakan));
     }
 
     function myGroupOf(status) {
@@ -2180,14 +2215,16 @@
           dihantarKepada: x.payload.dihantar_kepada,
           status: x.failed ? 'GAGAL DIHANTAR' : 'SEDANG DIHANTAR', group: 'queue'
         }));
-      const sent = myRows.filter(r => {
+      const key = nama.trim().toUpperCase();
+      const sent = (myAll || []).filter(r => {
+        if (String(r.nama || '').trim().toUpperCase() !== key) return false;
         const d = String(r.tarikhHantar || '');
         if (period === 'today') return d.indexOf(today) === 0;
         if (period === 'month') return d.indexOf(month) !== -1;
         return true;
       }).map(r => Object.assign({ group: myGroupOf(r.status) }, r));
       const all = queued.concat(sent);
-      const ready = !!nama && (myState === 'ok' || queued.length > 0);
+      const ready = !!nama && (myAll !== null || queued.length > 0);
 
       counts.innerHTML = !ready ? '' : MY_GROUPS
         .filter(g => g.key !== 'queue' || queued.length)
@@ -2197,10 +2234,10 @@
         }).join('');
 
       note.textContent = !nama ? 'Pilih nama anda untuk semak hantaran.'
-        : myState === 'loading' ? 'Menyemak...'
-        : myState !== 'ok' ? myState
-        : !all.length ? 'Tiada hantaran untuk tempoh ini.'
-        : 'Satu pelan dikira sekali, walaupun dihantar semula. Tekan kotak angka untuk tapis.';
+        : myError ? myError
+        : myAll === null ? 'Memuatkan...'
+        : (myBusy ? 'Mengemas kini... · ' : 'Dikemas kini ' + new Date(myAllAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + ' · ') +
+          (all.length ? 'Tekan kotak angka untuk tapis.' : 'Tiada hantaran untuk tempoh ini.');
 
       const shown = ready ? all.filter(r => !myFilter || r.group === myFilter) : [];
       box.classList.toggle('hidden', !shown.length);
@@ -3782,6 +3819,7 @@
       try {
         applyAccessState();
         bootstrapInitialAppData();
+        fetchMySummary(); // muat awal supaya pilih nama terus keluar
       } catch (e) { reportUiError(e); }
 
       setInterval(() => {
