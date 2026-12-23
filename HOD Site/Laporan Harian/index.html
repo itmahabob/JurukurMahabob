@@ -2116,10 +2116,9 @@
                         <legend class="text-[11px] font-bold uppercase tracking-wider text-jm-royal flex items-center gap-2 mb-1">
                             <span class="w-5 h-5 rounded-md bg-jm-navy text-jm-gold flex items-center justify-center text-[10px]">3</span> Maklumat Data
                         </legend>
-                        <div>
-                            <label for="f_maklumatData" class="form-label">Maklumat Data</label>
-                            <textarea id="f_maklumatData" rows="3" placeholder="Contoh: data yang diambil / diterima, format fail, lokasi simpanan..." class="form-input"></textarea>
-                        </div>
+                        <!-- Nilai disimpan dalam Sheet: "Rover 1: NAMA\nRover 2: NAMA" -->
+                        <input type="hidden" id="f_maklumatData" />
+                        <div id="roverFields"></div>
                     </fieldset>
 
                     <!-- 4. Jangka Siap -->
@@ -3633,7 +3632,7 @@ function checkSetup() {
             { key: 'unit', label: 'Unit (satu baris setiap tugas)', multiline: true },
             { key: 'waktuMula', label: 'Masa Mula' },
             { key: 'waktuTamat', label: 'Masa Tamat' },
-            { key: 'maklumatData', label: 'Maklumat Data', wide: true, multiline: true },
+            { key: 'maklumatData', label: 'Maklumat Data', wide: true, rover: true },
             { key: 'jangkaAsal', label: 'Jangka Siap Asal' },
             { key: 'jangkaSemasa', label: 'Jangka Siap Semasa' },
             { key: 'isu', label: 'Isu', wide: true, multiline: true },
@@ -4573,7 +4572,7 @@ function checkSetup() {
                     .map(t => ({ ...t, kuantiti: '' }));
             }
             setTaskRows(tasks);
-            setField('f_maklumatData', clean(rec.maklumatData));
+            setFormRovers(clean(rec.maklumatData));
             setField('f_jangkaAsal', toInputDate(clean(rec.jangkaAsal)));
             setField('f_jangkaSemasa', toInputDate(clean(rec.jangkaSemasa)));
             setField('f_isu', clean(rec.isu));
@@ -4588,8 +4587,9 @@ function checkSetup() {
         // Kosongkan borang. Nama dikekalkan (orang sama biasanya hantar dari phone sama).
         function resetReportForm(askFirst) {
             if (askFirst && formHasContent() && !confirm('Kosongkan semua isi borang?')) return;
-            ['f_maklumatData', 'f_jangkaAsal', 'f_jangkaSemasa', 'f_isu', 'f_perancangan', 'f_waktuMula', 'f_waktuTamat']
+            ['f_jangkaAsal', 'f_jangkaSemasa', 'f_isu', 'f_perancangan', 'f_waktuMula', 'f_waktuTamat']
                 .forEach(id => setField(id, ''));
+            setFormRovers('');
             setTaskRows([]);
             setField('f_tarikh', toInputDate(new Date()));
             document.getElementById('f_noFile').value = '';
@@ -4983,7 +4983,83 @@ function checkSetup() {
 
         window.addEventListener('online', () => { if (phPending.length) resendPenghantaran(false); });
 
+        // ============================================================================
+        // MAKLUMAT DATA: senarai Rover (boleh tambah, macam Tugas)
+        // Disimpan sebagai teks "Rover 1: RIDUWAN\nRover 2: ASLAM" dalam lajur Maklumat Data.
+        // Nombor rover ikut susunan baris; baris kosong dilangkau masa simpan.
+        // ============================================================================
+        const ROVER_NAMES = ['Badrul', 'Riduwan', 'Iwan', 'Helmi', 'Nizar', 'Dika', 'Azlan', 'Aslam', 'Hafizie', 'Din', 'Mujahid', 'Ilhan', 'Khasya', 'Syahmi'];   // <- senarai nama untuk dropdown Rover
+        const ROVER_MAX = 10;
+        // Konfigurasi setiap senarai: f = borang, edit = modal edit
+        const ROVER_UI = {
+            f: { hidden: 'f_maklumatData', box: 'roverFields', cls: 'form-input' },
+            edit: { hidden: 'edit_maklumatData', box: 'editRoverFields',
+                cls: 'w-full rounded-lg bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-jm-blue focus:border-jm-blue text-xs text-slate-700 px-3 py-2 transition-all' }
+        };
+
+        // Teks -> ['RIDUWAN', 'ASLAM'] ikut nombor rover (sekurang-kurangnya satu baris)
+        function parseRovers(text) {
+            const out = [];
+            String(text || '').split(/\r?\n/).forEach(line => {
+                const m = line.match(/rover\s*(\d+)\s*[:\-–]\s*(.+)$/i);
+                const n = m ? Number(m[1]) : 0;
+                if (n >= 1 && n <= ROVER_MAX) out[n - 1] = m[2].trim();
+            });
+            const list = Array.from({ length: out.length }, (_, i) => out[i] || '');
+            return list.length ? list : [''];
+        }
+        // Simpan: buang baris kosong, nombor semula ikut susunan
+        function roversToText(names) {
+            return names.map(n => String(n || '').trim()).filter(Boolean)
+                .map((n, i) => `Rover ${i + 1}: ${n.toUpperCase()}`).join('\n');
+        }
+        function roverNames(prefix) {
+            return [...document.querySelectorAll(`#${ROVER_UI[prefix].box} select[data-rover]`)].map(sel => sel.value);
+        }
+        function renderRovers(prefix, names) {
+            const ui = ROVER_UI[prefix];
+            const box = document.getElementById(ui.box);
+            if (!box) return;
+            const opts = `<option value="">Pilih nama...</option>` +
+                ROVER_NAMES.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+            const one = names.length === 1;
+            box.innerHTML = `<ol class="space-y-2">${names.map((_, i) => `
+                <li class="flex gap-2 items-center">
+                    <span class="w-2 h-2 rounded-full bg-jm-gold ring-2 ring-jm-gold/30 shrink-0"></span>
+                    <label for="${prefix}_rover${i + 1}" class="shrink-0 text-xs font-semibold text-jm-navy" style="width: 4rem;">Rover ${i + 1}</label>
+                    <select id="${prefix}_rover${i + 1}" data-rover="${i}" onchange="roverSync('${prefix}')" class="${ui.cls} flex-1 min-w-0">${opts}</select>
+                    <button type="button" title="Buang rover" onclick="removeRover('${prefix}', ${i})"
+                        class="w-8 h-8 shrink-0 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors${one ? ' invisible' : ''}">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </li>`).join('')}</ol>
+                <button type="button" onclick="addRover('${prefix}')" ${names.length >= ROVER_MAX ? 'disabled' : ''}
+                    class="mt-3 inline-flex items-center gap-1.5 text-xs px-3 py-2 rounded-lg bg-white hover:bg-blue-50 text-jm-navy border border-dashed border-jm-blue/50 font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
+                    <i class="fa-solid fa-plus text-jm-goldDark"></i> Tambah Rover
+                </button>`;
+            names.forEach((n, i) => setSelectValue(document.getElementById(`${prefix}_rover${i + 1}`), n));
+            roverSync(prefix);
+        }
+        function roverSync(prefix) {
+            document.getElementById(ROVER_UI[prefix].hidden).value = roversToText(roverNames(prefix));
+            if (prefix === 'f' && typeof scheduleDraftSave === 'function') scheduleDraftSave();
+        }
+        function addRover(prefix) {
+            const names = roverNames(prefix);
+            if (names.length >= ROVER_MAX) return;
+            renderRovers(prefix, [...names, '']);
+            const sel = document.getElementById(`${prefix}_rover${names.length + 1}`);
+            if (sel) sel.focus();
+        }
+        function removeRover(prefix, idx) {
+            const names = roverNames(prefix);
+            names.splice(idx, 1);
+            renderRovers(prefix, names.length ? names : ['']);
+        }
+        const setFormRovers = text => renderRovers('f', parseRovers(text));
+
         function initReportForm() {
+            setFormRovers('');
             setField('f_tarikh', toInputDate(new Date()));
             renderNamaOptions();
             try {
@@ -5124,8 +5200,9 @@ function checkSetup() {
                 setSelectValue(document.getElementById('f_noFile'), f.f_noFile);
                 renderKawasanOptions(f.f_kawasan);
                 if (f.f_nama) { setNama(f.f_nama); syncTemplateWithNama(); }
-                ['f_waktuMula', 'f_waktuTamat', 'f_maklumatData', 'f_jangkaAsal', 'f_jangkaSemasa', 'f_isu', 'f_perancangan']
+                ['f_waktuMula', 'f_waktuTamat', 'f_jangkaAsal', 'f_jangkaSemasa', 'f_isu', 'f_perancangan']
                     .forEach(id => setField(id, f[id] || ''));
+                setFormRovers(f.f_maklumatData || '');
                 const tasks = (d.tasks || []).filter(t => t.tugas);
                 setTaskRows(tasks);
                 if (tasks.length) taskRows().forEach((r, i) => { if (tasks[i] && tasks[i].auto) r.dataset.auto = '1'; });
@@ -5921,6 +5998,14 @@ function checkSetup() {
             grid.innerHTML = EDIT_FIELDS.map(f => {
                 const val = clean(item[f.key]);
                 const base = 'w-full rounded-lg bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-jm-blue focus:border-jm-blue text-xs text-slate-700 px-3 py-2 transition-all';
+                if (f.rover) {
+                    return `
+                    <div class="sm:col-span-2 lg:col-span-3">
+                        <span class="block text-[11px] font-semibold text-slate-600 mb-1">${f.label}</span>
+                        <input type="hidden" id="edit_${f.key}" />
+                        <div id="editRoverFields"></div>
+                    </div>`;
+                }
                 const input = f.multiline
                     ? `<textarea id="edit_${f.key}" rows="2" class="${base}">${escapeHtml(val)}</textarea>`
                     : `<input type="text" id="edit_${f.key}" value="${escapeHtml(val)}" class="${base}" />`;
@@ -5931,6 +6016,7 @@ function checkSetup() {
                     </div>
                 `;
             }).join('');
+            EDIT_FIELDS.filter(f => f.rover).forEach(f => renderRovers('edit', parseRovers(clean(item[f.key]))));
         }
 
         function openEditModal(id) {
