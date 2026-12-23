@@ -2241,6 +2241,86 @@
                     </div>
                 </div>
             </div>
+
+            <!-- ===================== LAPORAN PENGHANTARAN DATA ===================== -->
+            <div id="penghantaranCard" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-5 border-b border-slate-200 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <h3 class="font-bold text-jm-navy text-lg flex items-center gap-2">
+                            <i class="fa-solid fa-paper-plane text-jm-blue"></i>
+                            <span>Laporan Penghantaran Data</span>
+                            <span id="phCountBadge" class="text-xs font-bold bg-jm-navy text-jm-gold px-2.5 py-0.5 rounded-full">0 Rekod</span>
+                        </h3>
+                        <p id="phStatus" class="text-xs text-slate-500 mt-0.5">Disimpan dalam Google Sheet "Laporan Data"</p>
+                    </div>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <button type="button" onclick="loadPenghantaran(true)" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-blue-50 text-jm-navy border border-slate-300 text-xs font-semibold transition-colors">
+                            <i id="phReloadIcon" class="fa-solid fa-rotate"></i> Muat semula
+                        </button>
+                        <div class="relative">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                            <input type="text" id="phSearch" oninput="renderPenghantaran()" placeholder="Cari Nama, No File, Job File..."
+                                class="w-full sm:w-64 pl-9 pr-4 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-jm-blue focus:border-jm-blue transition-all">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Borang -->
+                <form id="phForm" onsubmit="submitPenghantaran(event)" novalidate class="p-5 border-b border-slate-200 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div class="space-y-1">
+                        <label for="ph_tarikh" class="text-xs font-semibold text-jm-navy">Tarikh <span class="text-red-600">*</span></label>
+                        <input type="date" id="ph_tarikh" class="w-full rounded-lg bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-jm-blue focus:border-jm-blue text-sm text-slate-700 px-3 py-2 transition-all" />
+                    </div>
+                    <div class="space-y-1">
+                        <label for="ph_nama" class="text-xs font-semibold text-jm-navy">Nama <span class="text-red-600">*</span></label>
+                        <select id="ph_nama" class="w-full rounded-lg bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-jm-blue focus:border-jm-blue text-sm text-slate-700 px-3 py-2 transition-all"><option value="">Pilih nama...</option></select>
+                    </div>
+                    <div class="space-y-1">
+                        <label for="ph_noFile" class="text-xs font-semibold text-jm-navy">No File <span class="text-red-600">*</span></label>
+                        <select id="ph_noFile" onchange="phShowClient()" class="w-full rounded-lg bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-jm-blue focus:border-jm-blue text-sm text-slate-700 px-3 py-2 transition-all"><option value="">Pilih No File...</option></select>
+                        <p id="ph_clientHint" class="text-[11px] text-slate-500" style="min-height: 1rem;"></p>
+                    </div>
+                    <div class="space-y-1">
+                        <label for="ph_jobFile" class="text-xs font-semibold text-jm-navy">Job File</label>
+                        <input type="text" id="ph_jobFile" placeholder="Contoh: nama fail / folder kerja" class="w-full rounded-lg bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-jm-blue focus:border-jm-blue text-sm text-slate-700 px-3 py-2 transition-all" />
+                    </div>
+                    <div class="space-y-1">
+                        <label for="ph_maklumat" class="text-xs font-semibold text-jm-navy">Maklumat</label>
+                        <textarea id="ph_maklumat" rows="2" placeholder="Data apa yang dihantar, kepada siapa, cara hantar..." class="w-full rounded-lg bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-jm-blue focus:border-jm-blue text-sm text-slate-700 px-3 py-2 transition-all"></textarea>
+                    </div>
+                    <div class="space-y-1">
+                        <label for="ph_nota" class="text-xs font-semibold text-jm-navy">Nota</label>
+                        <textarea id="ph_nota" rows="2" placeholder="Nota tambahan (pilihan)" class="w-full rounded-lg bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-jm-blue focus:border-jm-blue text-sm text-slate-700 px-3 py-2 transition-all"></textarea>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-end gap-2" style="grid-column: 1 / -1;">
+                        <button type="button" onclick="resetPenghantaranForm()" class="px-4 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-600 border border-slate-300 text-sm font-semibold transition-colors">Reset</button>
+                        <button type="submit" id="phSubmitBtn" class="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-jm-navy hover:bg-jm-blue text-white text-sm font-bold shadow transition-colors">
+                            <i class="fa-solid fa-paper-plane"></i> <span>Hantar Laporan</span>
+                        </button>
+                    </div>
+                </form>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-jm-navy text-white text-[11px] uppercase tracking-wider">
+                                <th class="py-3.5 px-3 font-semibold">Tarikh</th>
+                                <th class="py-3.5 px-3 font-semibold">Nama</th>
+                                <th class="py-3.5 px-3 font-semibold">No File</th>
+                                <th class="py-3.5 px-3 font-semibold">Job File</th>
+                                <th class="py-3.5 px-3 font-semibold">Maklumat</th>
+                                <th class="py-3.5 px-3 font-semibold">Nota</th>
+                            </tr>
+                        </thead>
+                        <tbody id="phTableBody" class="divide-y divide-slate-200 text-xs"></tbody>
+                    </table>
+                    <div id="phEmpty" class="hidden py-10 text-center text-slate-500">
+                        <i class="fa-solid fa-paper-plane text-3xl text-slate-300 mb-2"></i>
+                        <p class="font-semibold text-slate-600">Tiada Laporan Penghantaran</p>
+                        <p class="text-xs mt-1">Isi borang di atas untuk rekod penghantaran data.</p>
+                    </div>
+                </div>
+            </div>
         </section>
       </div>
 
@@ -3549,17 +3629,37 @@ function checkSetup() {
         // Nama Client ikut No File (dari header "Nama Client" sheet master Status Site)
         let clientIndex = null;
         let masterInfo = null;    // { clientHeader } dari muat terakhir (bukan cache)
+        // Kunci No File: abaikan jarak, sengkang, tanda baca ("MCP-001/26" = "mcp 001 / 26")
+        const fileKey = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]+/g, '');
+        const isBlankClient = v => !String(v || '').trim() || /^[-–—.]+$/.test(String(v).trim());
+        let fileKeys = null;   // semua No File dalam Client Brief (untuk sebab "-")
+        function buildClientIndex() {
+            clientIndex = new Map();
+            fileKeys = new Set();
+            masterRows.forEach(r => {
+                const k = fileKey(r.noFile);
+                if (!k) return;
+                fileKeys.add(k);
+                if (!isBlankClient(r.client) && !clientIndex.has(k)) clientIndex.set(k, r.client.trim());
+            });
+        }
         function clientOf(noFile) {
-            const key = String(noFile || '').replace(/\s+/g, '').toUpperCase();
-            if (!key || key === '-') return '';
-            if (!clientIndex) {
-                clientIndex = new Map();
-                masterRows.forEach(r => {
-                    const k = String(r.noFile || '').replace(/\s+/g, '').toUpperCase();
-                    if (k && r.client && !clientIndex.has(k)) clientIndex.set(k, r.client);
-                });
-            }
+            const key = fileKey(noFile);
+            if (!key) return '';
+            if (!clientIndex) buildClientIndex();
             return clientIndex.get(key) || '';
+        }
+        // Sebab Nama Client tak dapat dipapar (dipapar kecil bawah "-")
+        function clientMissingReason(noFile) {
+            if (!masterRows.length) return masterLoading ? 'memuat Client Brief...' : 'Client Brief belum dimuat';
+            if (!fileKey(noFile)) return 'tiada No File';
+            if (!clientIndex) buildClientIndex();
+            return fileKeys.has(fileKey(noFile)) ? 'kosong dalam Client Brief' : 'No File tiada dalam Client Brief';
+        }
+        function clientCellHtml(noFile) {
+            const c = clientOf(noFile);
+            if (c) return escapeHtml(c);
+            return `<span class="text-slate-400">-</span><div class="text-[10px] text-amber-700 leading-tight mt-0.5">${escapeHtml(clientMissingReason(noFile))}</div>`;
         }
 
         // Pilihan Unit dalam dropdown tugas
@@ -3959,6 +4059,7 @@ function checkSetup() {
             }
 
             masterLoading = true;
+            filterReports();
             const icon = document.getElementById('masterReloadIcon');
             if (icon) icon.classList.add('fa-spin');
 
@@ -3969,6 +4070,7 @@ function checkSetup() {
                 complete: (results) => {
                     masterLoading = false;
                     if (icon) icon.classList.remove('fa-spin');
+                    filterReports();   // kemas kini sebab Nama Client (memuat -> gagal/berjaya)
                     const rows = parseMasterRows(results && results.data);
                     if (rows.length === 0) {
                         setMasterStatus('Senarai kosong atau header tak dijumpai. Sheet master perlu header: No File, Kawasan, Tugas, Kuantiti, Unit.', true);
@@ -3987,6 +4089,7 @@ function checkSetup() {
                 error: (err) => {
                     masterLoading = false;
                     if (icon) icon.classList.remove('fa-spin');
+                    filterReports();   // kemas kini sebab Nama Client (memuat -> gagal/berjaya)
                     console.warn('Gagal muat senarai No File:', err);
                     if (masterRows.length) {
                         setMasterStatus(`Offline: guna senarai simpanan (${masterSummary(cache && cache.at)})`, true);
@@ -4024,6 +4127,8 @@ function checkSetup() {
             if (current) setSelectValue(sel, current);
             renderKawasanOptions(document.getElementById('f_kawasan').value);
             refreshTaskOptions();
+            renderPhNoFileList();
+            renderPenghantaran();
         }
 
         // Kawasan HANYA dari No File yang dipilih. Tiada No File / fail tiada Lokasi Site -> senarai kosong.
@@ -4564,6 +4669,260 @@ function checkSetup() {
             setSelectValue(sel, match || v);
         }
 
+
+        // ============================================================================
+        // LAPORAN PENGHANTARAN DATA (Google Sheet "Laporan Data")
+        // Tulis melalui Apps Script sheet tu (PENGHANTARAN_MACRO_URL). Baca melalui Apps Script,
+        // atau CSV "Publish to web" jika Apps Script belum disambung.
+        // Laporan yang gagal dihantar disimpan dalam pelayar dan dihantar semula automatik.
+        // ============================================================================
+        const PENGHANTARAN_MACRO_URL = "";   // <- tampal URL Web App (.../exec) Apps Script sheet "Laporan Data"
+        const PENGHANTARAN_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSd5fbuHWHZPd0Tq2RsuycLJthUKREJz2WCMTAyQT48fuCIG5jS5Via-Pp8sJvDFZZqWZp6bY88CI8t/pub?gid=0&single=true&output=csv";
+        const PH_PENDING_KEY = 'jmc_penghantaran_pending_v1';
+        const PH_FIELDS = ['tarikh', 'nama', 'noFile', 'jobFile', 'maklumat', 'nota'];
+        const PH_HEADER_KEYS = { tarikh: ['tarikh'], nama: ['nama'], noFile: ['no file', 'no fail'], jobFile: ['job file', 'job fail'],
+            maklumat: ['maklumat'], nota: ['nota', 'catatan'], id: ['id'], timestamp: ['timestamp'] };
+
+        let phData = [];          // rekod dari Sheet
+        let phPending = [];       // rekod belum masuk Sheet
+        let phLoading = false;
+        let phSending = false;
+
+        const phMacroReady = () => /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/.test(PENGHANTARAN_MACRO_URL);
+
+        function phLoadPending() {
+            try { phPending = JSON.parse(localStorage.getItem(PH_PENDING_KEY) || '[]').filter(r => r && r.id); } catch (e) { phPending = []; }
+        }
+        function phSavePending() {
+            try { localStorage.setItem(PH_PENDING_KEY, JSON.stringify(phPending)); } catch (e) {}
+        }
+
+        function phSetStatus(text, warn) {
+            const el = document.getElementById('phStatus');
+            if (!el) return;
+            el.textContent = text;
+            el.className = `text-xs mt-0.5 ${warn ? 'text-amber-700 font-semibold' : 'text-slate-500'}`;
+        }
+
+        function initPenghantaran() {
+            const nama = document.getElementById('ph_nama');
+            if (!nama) return;
+            nama.innerHTML = document.getElementById('f_nama').innerHTML;   // senarai nama sama dengan Laporan Harian
+            document.getElementById('ph_tarikh').value = toInputDate(new Date());
+            try {
+                const last = localStorage.getItem(NAMA_PREF_KEY);
+                if (last) setSelectValue(nama, last);
+            } catch (e) {}
+            phLoadPending();
+            renderPhNoFileList();
+            loadPenghantaran(false);
+        }
+
+        // Dropdown No File: senarai sama dengan Laporan Harian (sheet master Client Brief)
+        function renderPhNoFileList() {
+            const sel = document.getElementById('ph_noFile');
+            if (!sel) return;
+            const current = sel.value;
+            const files = uniqueSorted(masterRows.map(r => r.noFile));
+            sel.innerHTML = `<option value="">${files.length ? 'Pilih No File...' : 'Tiada senarai No File'}</option>` +
+                files.map(f => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join('');
+            if (current) setSelectValue(sel, current);
+            phShowClient();
+        }
+        function phShowClient() {
+            const el = document.getElementById('ph_clientHint');
+            if (!el) return;
+            const nf = document.getElementById('ph_noFile').value.trim();
+            const c = nf ? clientOf(nf) : '';
+            el.innerHTML = c ? `<i class="fa-solid fa-building mr-1 text-jm-blue"></i>${escapeHtml(c)}` : '';
+        }
+
+        // Baris CSV / Apps Script -> rekod (padan header tanpa kira huruf besar & tanda baca)
+        function phRowsFromTable(rows) {
+            if (!Array.isArray(rows) || !rows.length) return [];
+            const header = rows[0].map(normHeader);
+            const col = {};
+            Object.entries(PH_HEADER_KEYS).forEach(([k, names]) => { col[k] = header.findIndex(h => names.includes(h)); });
+            const cell = (r, k) => col[k] >= 0 ? String(r[col[k]] ?? '').trim() : '';
+            return rows.slice(1).map((r, i) => {
+                const rec = { id: cell(r, 'id') || `row-${i + 2}`, timestamp: cell(r, 'timestamp') };
+                PH_FIELDS.forEach(k => { rec[k] = cell(r, k); });
+                return rec;
+            }).filter(r => PH_FIELDS.some(k => r[k]));
+        }
+
+        async function loadPenghantaran(manual) {
+            if (phLoading) return;
+            phLoading = true;
+            const icon = document.getElementById('phReloadIcon');
+            if (icon) icon.classList.add('fa-spin');
+            try {
+                let data = null;
+                if (phMacroReady()) {
+                    const res = await fetch(PENGHANTARAN_MACRO_URL, { method: 'GET', redirect: 'follow' });
+                    const json = await res.json();
+                    if (!json || json.status !== 'success' || !Array.isArray(json.data)) throw new Error((json && json.message) || 'Respons tidak sah');
+                    data = json.data;
+                } else {
+                    data = await new Promise((resolve, reject) => Papa.parse(PENGHANTARAN_CSV_URL, {
+                        download: true, header: false, skipEmptyLines: 'greedy',
+                        complete: r => resolve(phRowsFromTable(r && r.data)), error: reject
+                    }));
+                }
+                phData = data;
+                // Rekod pending yang dah ada dalam Sheet: buang dari senarai pending
+                const ids = new Set(phData.map(r => r.id));
+                const before = phPending.length;
+                phPending = phPending.filter(r => !ids.has(r.id));
+                if (phPending.length !== before) phSavePending();
+                phSetStatus(phMacroReady()
+                    ? 'Disimpan dalam Google Sheet "Laporan Data"'
+                    : 'Paparan sahaja: tampal PENGHANTARAN_MACRO_URL dalam index.html untuk aktifkan borang', !phMacroReady());
+                if (manual) showToast('success', 'Senarai Dikemas Kini', `${phData.length} laporan penghantaran.`);
+            } catch (err) {
+                console.warn('Gagal muat Laporan Penghantaran Data:', err);
+                phSetStatus('Gagal muat dari Google Sheet. Semak internet dan tekan Muat semula.', true);
+                if (manual) showToast('error', 'Gagal Muat', 'Tak dapat baca sheet Laporan Data.');
+            } finally {
+                phLoading = false;
+                if (icon) icon.classList.remove('fa-spin');
+                renderPenghantaran();
+            }
+            if (phPending.length && phMacroReady() && !phSending) resendPenghantaran(false);
+        }
+
+        function renderPenghantaran() {
+            const body = document.getElementById('phTableBody');
+            if (!body) return;
+            const q = (document.getElementById('phSearch').value || '').trim().toLowerCase();
+            const time = r => { const d = parseTarikh(r.tarikh); return d ? d.getTime() : 0; };
+            const all = [...phPending.map(r => ({ ...r, _pending: true })), ...phData]
+                .filter(r => !q || PH_FIELDS.some(k => String(r[k] || '').toLowerCase().includes(q)))
+                .sort((a, b) => (b._pending ? 1 : 0) - (a._pending ? 1 : 0) || time(b) - time(a));
+            document.getElementById('phCountBadge').textContent = `${phData.length + phPending.length} Rekod`;
+            document.getElementById('phEmpty').classList.toggle('hidden', all.length > 0);
+            const txt = v => escapeHtml(v || '-').replace(/\n/g, '<br>');
+            body.innerHTML = all.map(r => `
+                <tr class="${r._pending ? 'bg-red-50/40' : 'hover:bg-slate-50'} align-top">
+                    <td class="py-3 px-3 whitespace-nowrap font-mono">${txt(r.tarikh)}
+                        ${r._pending ? `<div class="mt-1"><span class="text-[10px] font-bold text-red-700 bg-red-100 px-1.5 py-0.5 rounded">Belum masuk Sheet</span></div>` : ''}</td>
+                    <td class="py-3 px-3 font-semibold text-jm-navy whitespace-nowrap">${txt(r.nama)}</td>
+                    <td class="py-3 px-3 whitespace-nowrap"><span class="font-mono font-semibold text-jm-royal">${txt(r.noFile)}</span>
+                        ${clientOf(r.noFile) ? `<div class="text-[10px] text-slate-500 mt-0.5">${escapeHtml(clientOf(r.noFile))}</div>` : ''}</td>
+                    <td class="py-3 px-3 min-w-[140px]">${txt(r.jobFile)}</td>
+                    <td class="py-3 px-3 min-w-[220px] text-slate-700">${txt(r.maklumat)}</td>
+                    <td class="py-3 px-3 min-w-[140px] text-slate-600">${txt(r.nota)}</td>
+                </tr>`).join('');
+        }
+
+        function resetPenghantaranForm() {
+            ['ph_noFile', 'ph_jobFile', 'ph_maklumat', 'ph_nota'].forEach(id => { document.getElementById(id).value = ''; });
+            document.getElementById('ph_tarikh').value = toInputDate(new Date());
+            document.querySelectorAll('#phForm .is-invalid').forEach(el => el.classList.remove('is-invalid'));
+            phShowClient();
+        }
+
+        // POST satu rekod. true = sah masuk Sheet.
+        async function phPost(rec) {
+            try {
+                const res = await fetch(PENGHANTARAN_MACRO_URL, {
+                    method: 'POST', redirect: 'follow',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: 'create', ...rec })
+                });
+                const json = await res.json();
+                if (json && json.status === 'success') return true;
+                if (json && json.status === 'error') throw new Error(json.message || 'Server tolak laporan');
+            } catch (e) {
+                if (!/Failed to fetch|NetworkError|JSON|Unexpected/i.test(String(e && e.message))) throw e;
+            }
+            // Respons tak dapat dibaca: semak dalam Sheet ikut ID
+            await new Promise(r => setTimeout(r, 1500));
+            const res = await fetch(PENGHANTARAN_MACRO_URL, { method: 'GET', redirect: 'follow' });
+            const json = await res.json();
+            return !!(json && Array.isArray(json.data) && json.data.some(r => r.id === rec.id));
+        }
+
+        async function submitPenghantaran(event) {
+            event.preventDefault();
+            if (phSending) return;
+            const get = id => document.getElementById(id).value.trim();
+            const rec = {
+                id: generateId(),
+                tarikh: fromInputDate(get('ph_tarikh')),
+                nama: get('ph_nama'),
+                noFile: get('ph_noFile'),
+                jobFile: get('ph_jobFile'),
+                maklumat: get('ph_maklumat'),
+                nota: get('ph_nota')
+            };
+            const missing = [['ph_tarikh', rec.tarikh, 'Tarikh'], ['ph_nama', rec.nama, 'Nama'], ['ph_noFile', rec.noFile, 'No File']]
+                .filter(([, v]) => !v);
+            document.querySelectorAll('#phForm .is-invalid').forEach(el => el.classList.remove('is-invalid'));
+            if (missing.length) {
+                missing.forEach(([id]) => document.getElementById(id).classList.add('is-invalid'));
+                showToast('warning', 'Maklumat Tak Lengkap', `Sila isi: ${missing.map(m => m[2]).join(', ')}.`);
+                return;
+            }
+            if (!rec.maklumat && !rec.jobFile) {
+                showToast('warning', 'Maklumat Tak Lengkap', 'Isi sekurang-kurangnya Job File atau Maklumat.');
+                document.getElementById('ph_maklumat').classList.add('is-invalid');
+                return;
+            }
+            if (!phMacroReady()) {
+                showToast('info', 'Belum Disambung', 'Apps Script sheet "Laporan Data" belum disambung. Tampal PENGHANTARAN_MACRO_URL dalam index.html.');
+                return;
+            }
+            try { localStorage.setItem(NAMA_PREF_KEY, rec.nama); } catch (e) {}
+
+            phPending.push(rec);
+            phSavePending();
+            renderPenghantaran();
+            resetPenghantaranForm();
+            await resendPenghantaran(true);
+        }
+
+        // Hantar semua rekod pending satu-satu
+        async function resendPenghantaran(showResult) {
+            if (phSending || !phPending.length || !phMacroReady()) return;
+            phSending = true;
+            const btn = document.getElementById('phSubmitBtn');
+            btn.disabled = true;
+            btn.classList.add('opacity-60');
+            btn.querySelector('span').textContent = 'Menghantar...';
+            let ok = 0, failMsg = '';
+            try {
+                for (const rec of [...phPending]) {
+                    try {
+                        if (await phPost(rec)) {
+                            ok++;
+                            phPending = phPending.filter(r => r.id !== rec.id);
+                            phData = [{ ...rec }, ...phData.filter(r => r.id !== rec.id)];
+                            phSavePending();
+                            renderPenghantaran();
+                        } else {
+                            failMsg = 'Laporan tak jumpa dalam Sheet selepas dihantar.';
+                        }
+                    } catch (err) {
+                        const m = String((err && err.message) || '');
+                        failMsg = !m || /Failed to fetch|NetworkError|Load failed|JSON|Unexpected/i.test(m) ? 'Tiada sambungan ke server.' : m;
+                    }
+                }
+            } finally {
+                phSending = false;
+                btn.disabled = false;
+                btn.classList.remove('opacity-60');
+                btn.querySelector('span').textContent = 'Hantar Laporan';
+                renderPenghantaran();
+            }
+            if (showResult || ok) {
+                if (ok && !phPending.length) showToast('success', 'Laporan Dihantar', `${ok} laporan penghantaran data masuk Google Sheet.`);
+                else if (phPending.length) showToast('warning', 'Belum Masuk Sheet', `${phPending.length} laporan disimpan dalam pelayar dan akan dihantar semula automatik. ${failMsg}`);
+            }
+        }
+
+        window.addEventListener('online', () => { if (phPending.length) resendPenghantaran(false); });
+
         function initReportForm() {
             setField('f_tarikh', toInputDate(new Date()));
             renderNamaOptions();
@@ -4580,6 +4939,7 @@ function checkSetup() {
             });
             loadMasterData(false);
             initDraftAutosave();
+            initPenghantaran();
         }
 
         // ============================================================================
@@ -5870,7 +6230,7 @@ function checkSetup() {
                         <td class="py-3.5 px-3 text-center">${sahCell(item)}</td>
                         <td class="py-3.5 px-3 font-mono whitespace-nowrap text-slate-600">${escapeHtml(item.tarikh || '-')}</td>
                         <td class="py-3.5 px-3 font-mono font-semibold text-jm-royal whitespace-nowrap">${escapeHtml(item.noFile || '-')}</td>
-                        <td class="py-3.5 px-3 text-slate-700 min-w-[140px]">${escapeHtml(clientOf(item.noFile) || '-')}</td>
+                        <td class="py-3.5 px-3 text-slate-700 min-w-[140px]">${clientCellHtml(item.noFile)}</td>
                         <td class="py-3.5 px-3 text-slate-700 min-w-[110px]">${escapeHtml(item.kawasan || '-')}</td>
                         <td class="py-3.5 px-3 font-bold text-jm-navy whitespace-nowrap">${escapeHtml(item.nama || '-')}</td>
                         <td class="py-3.5 px-3 font-mono text-[11px] whitespace-nowrap text-slate-600">${escapeHtml(item.waktuMula || '-')} - ${escapeHtml(item.waktuTamat || '-')}</td>
