@@ -196,6 +196,7 @@
       <div class="title"><b>TUGASAN</b><button class="btn" id="addTask" type="button">+ Tambah tugasan</button></div>
       <div id="tasks"></div>
       <datalist id="jobList"></datalist>
+      <datalist id="noJobList"></datalist>
 
       <div class="title mt"><b>LAIN-LAIN</b></div>
       <label><span class="lbl">Status (nota ringkas)</span><textarea id="statusNota"></textarea></label>
@@ -287,6 +288,8 @@
   let jabatanList = ['UKUR', 'BIM'];
   let state = { nama: ls.get(K_NAMA, ''), jabatan: ls.get(K_JAB, '') || 'UKUR', tarikh: todayISO(), tasks: [blankTask()], statusNota: '', isu: '', plan: '' };
   let errIds = new Set();
+  let daftarFail = []; // [{ no, bidang, perkara, deadline }] fail aktif dari Daftar File
+  const kunciNo = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
   // ---------- NAMA ----------
   function getNama() { return (staffList.length ? $('namaSel').value : $('namaTxt').value).trim(); }
@@ -410,14 +413,26 @@
       });
       pilihStat.addEventListener('change', () => { if (t.status === 'siap') { t.progress = '100'; pilihProg.value = '100'; save(); } });
 
+      // Pilih No. job atau nama dari Daftar File: medan lain yang masih kosong diisi sekali
+      const inNama = bind(el('input', { list: 'jobList', placeholder: 'Contoh: KPM SK SATAK' }), t, 'nama');
+      const inNo = bind(el('input', { list: 'noJobList', placeholder: 'Contoh: MCP0542026', maxLength: 60 }), t, 'noJob');
+      const inDeadline = bind(el('input', { type: 'date' }), t, 'deadline');
+      const isiDaftar = f => {
+        if (!f) return;
+        [[inNo, 'noJob', f.no], [inNama, 'nama', f.perkara.slice(0, 200)], [inDeadline, 'deadline', f.deadline]].forEach(([inp, k, v]) => { if (v && !t[k]) { t[k] = v; inp.value = v; } });
+        save();
+      };
+      inNo.addEventListener('change', () => { if (t.noJob) isiDaftar(daftarFail.find(f => kunciNo(f.no) === kunciNo(t.noJob))); });
+      inNama.addEventListener('change', () => { const sama = daftarFail.filter(f => f.perkara.slice(0, 200) === t.nama); if (sama.length === 1) isiDaftar(sama[0]); });
+
       box.append(el('div', { className: 'task' + (errIds.has(t.id) ? ' err' : '') }, [
         el('div', { className: 'task-head' }, [
           el('div', { className: 'no', textContent: (i + 1) + '.' }),
-          field('Nama job / aktiviti', bind(el('input', { list: 'jobList', placeholder: 'Contoh: KPM SK SATAK' }), t, 'nama')),
+          field('Nama job / aktiviti', inNama),
           del,
         ]),
         el('div', { className: 'row3' }, [
-          field('No. job', bind(el('input', { placeholder: 'Contoh: MCP0542026', maxLength: 60 }), t, 'noJob')),
+          field('No. job', inNo),
           state.jabatan === 'BIM' ? '' : field('Sheet', bind(el('input', { placeholder: 'Bilangan sheet', maxLength: 60 }), t, 'sheet')),
           field('Fail NAS', bind(el('input', { placeholder: 'Contoh: Versi 1', maxLength: 300 }), t, 'nas')),
         ]),
@@ -427,7 +442,7 @@
           field('Progress', pilihProg),
           field('Status', pilihStat),
         ]),
-        el('div', { className: 'row3' }, [field('Deadline', bind(el('input', { type: 'date' }), t, 'deadline'))]),
+        el('div', { className: 'row3' }, [field('Deadline', inDeadline)]),
         masaBox, tambahSesi,
       ]));
     });
@@ -1031,6 +1046,11 @@
     ubahNama(); // nama tersimpan mungkin dah tiada dalam STAFF
     const dl = $('jobList'); dl.textContent = '';
     (s.job || []).forEach(j => dl.append(el('option', { value: j })));
+    daftarFail = s.daftar || [];
+    daftarFail.forEach(f => {
+      dl.append(el('option', { value: f.perkara.slice(0, 200), label: f.no }));
+      $('noJobList').append(el('option', { value: f.no, label: f.perkara.slice(0, 80) }));
+    });
     if (!ls.get(draftKey(), null)) tarikDariSheet();
     muatStatus();
     if (pinHod) ambilDash(todayISO()).catch(() => {});
