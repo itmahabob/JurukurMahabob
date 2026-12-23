@@ -406,19 +406,19 @@
     return pelanJanji;
   }
   const sheetSaya = no => (pelan || []).filter(r => r.drafter === kemasNama(state.nama) && kunciNo(r.fail) === noPenuh(no));
+  // Sheet yang siap sebelum tarikh laporan tak dilaporkan lagi, kecuali perlu pembetulan
+  const perluLapor = r => !(r.st === 'siap' && !r.pinda && r.siap && r.siap < state.tarikh);
   // Pulangkan true kalau tugasan berubah. Baris yang staf tambah sendiri dalam Sub-tugasan dikekalkan.
   function isiPelan(t) {
-    const semua = sheetSaya(t.noJob), dulu = JSON.stringify(t);
+    const semua = sheetSaya(t.noJob).filter(perluLapor), dulu = JSON.stringify(t);
     const lama = new Set((t.autoSub || '').split('\n').filter(Boolean));
     const sendiri = (t.sub || '').split('\n').filter(b => !lama.has(b)).join('\n').trim();
     if (!semua.length) {
       if (t.auto) { t.auto = false; t.autoSub = ''; t.sub = sendiri; t.sheet = t.progress = t.status = ''; }
       return JSON.stringify(t) !== dulu;
     }
-    const lepas = semua.filter(r => r.st === 'siap' && !r.pinda && r.siap && r.siap < state.tarikh);
-    const kini = semua.filter(r => !lepas.includes(r)), label = { siap: 'Siap', proses: 'Dalam proses', tangguh: 'Ditangguhkan', belum: 'Belum mula' };
-    const baris = kini.slice(0, 40).map(r => r.dwg + (r.tajuk ? ' ' + r.tajuk.slice(0, 40) : '') + ': ' + label[r.st] + ' ' + r.prog + '%' + (r.pinda ? ' (perlu pembetulan)' : ''));
-    if (lepas.length) baris.push(lepas.length + ' sheet lain dah siap sebelum ini');
+    const label = { siap: 'Siap', proses: 'Dalam proses', tangguh: 'Ditangguhkan', belum: 'Belum mula' };
+    const baris = semua.slice(0, 40).map(r => r.dwg + (r.tajuk ? ' ' + r.tajuk.slice(0, 40) : '') + ': ' + label[r.st] + ' ' + r.prog + '%' + (r.pinda ? ' (perlu pembetulan)' : ''));
     const habis = semua.every(r => r.st === 'siap');
     t.auto = true; t.autoSub = baris.join('\n'); t.sub = baris.concat(sendiri || []).join('\n');
     t.noJob = semua[0].fail; t.sheet = String(semua.length);
@@ -432,7 +432,7 @@
   function senaraiNo() {
     const dl = $('noJobList'), ada = new Set(), tambah = (no, label) => { const k = kunciNo(no); if (!ada.has(k)) { ada.add(k); dl.append(el('option', { value: no, label })); } };
     dl.textContent = '';
-    (pelan || []).filter(r => r.drafter === kemasNama(state.nama)).reverse().forEach(r => tambah(r.fail, r.site));
+    (pelan || []).filter(r => r.drafter === kemasNama(state.nama) && perluLapor(r)).reverse().forEach(r => tambah(r.fail, r.site));
     daftarFail.forEach(f => tambah(f.no, f.perkara.slice(0, 80)));
   }
   // Hanya laporan hari ini disegarkan sendiri: Status Pelan simpan keadaan semasa, bukan sejarah setiap hari.
@@ -516,7 +516,7 @@
         try { await muatPelan(); } catch (e) { nota.textContent = 'Status Pelan tidak dapat dibaca. Isi sendiri dulu.'; return; }
         if (t.noJob !== no || tugas !== state.tasks) return;
         isiPelan(t);
-        t.nota = t.auto || !no ? '' : 'Tiada sheet atas nama ' + state.nama + ' untuk fail ini dalam Status Pelan. Isi sendiri.';
+        t.nota = t.auto || !no ? '' : sheetSaya(no).length ? 'Semua sheet ' + state.nama + ' untuk fail ini dah siap sebelum tarikh laporan. Kalau ada kerja lain, isi sendiri.' : 'Tiada sheet atas nama ' + state.nama + ' untuk fail ini dalam Status Pelan. Isi sendiri.';
         save(); renderTasks();
       });
       inNama.addEventListener('change', () => { const sama = daftarFail.filter(f => f.perkara.slice(0, 200) === t.nama); if (sama.length === 1) isiDaftar(sama[0]); });
