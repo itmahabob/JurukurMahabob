@@ -237,6 +237,11 @@
   .hint{font-size:12px;color:var(--muted)}
   .chips2{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
   .chips2 span{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--light);color:var(--royal);border:1px solid #DBEAFE}
+  .nlist{border:1px solid var(--line);border-radius:12px;max-height:300px;overflow:auto}
+  .nrow{display:flex;align-items:center;gap:8px;padding:7px 8px 7px 12px;border-bottom:1px solid var(--line);min-height:46px}
+  .nrow:last-child{border-bottom:0}
+  .nrow b{color:var(--navy);overflow-wrap:anywhere}.nrow .hint{margin-right:auto}
+  .nrow.ask{background:var(--badTint)}
   .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;border-left:4px solid #34D399;padding:12px 18px;border-radius:12px;display:none;z-index:60;max-width:90vw;font-weight:500;box-shadow:0 12px 30px -10px rgba(10,37,64,.5)}
   .toast.err{border-left-color:#F87171}
 
@@ -431,9 +436,15 @@
       semak: uniq((o.semak && o.semak.length ? o.semak : CFG.DEFAULTS.semak).concat(REC.map(r => r.semak))),
       prog: uniq((o.prog && o.prog.length ? o.prog.map(toNum).filter(v => v !== null) : CFG.DEFAULTS.prog))
     };
+    // Nama yang boleh dipilih (Saya / assign) = senarai di atas + ditambah − dipadam dalam Dashboard.
+    // OPT.drafter kekal penuh untuk tapisan, supaya lukisan lama milik nama yang dipadam masih boleh dicari.
+    const nm = raw.names || { add: [], del: [] }, gone = new Set(nm.del.map(key)), seen = new Set();
+    OPT.drafter = OPT.drafter.concat(nm.add).filter(d => { const k = key(d); if (seen.has(k)) return false; seen.add(k); return true; });
+    OPT.names = OPT.drafter.filter(d => !gone.has(key(d)));
+    OPT.drafter = OPT.drafter.filter(d => !gone.has(key(d)) || REC.some(r => key(r.drafter) === key(d)));
     const op = raw.optionsP || {};
     OPTP = { skop: op.skop && op.skop.length ? op.skop : ['TOPO','UMAP','TOPO & UMAP'], status: op.status && op.status.length ? op.status : ['Belum Mula','Dalam Proses','Selesai'] };
-    if (ME && !OPT.drafter.some(d => key(d) === key(ME))) ME = '';
+    if (ME && !OPT.names.some(d => key(d) === key(ME))) ME = '';
     PINFO = new Map(); ORDER.forEach(k => PINFO.set(k, computeInfo(k)));
     FAILS = [...new Set(ORDER.map(k => PINFO.get(k).fail))];
     if (UI.fail && !FAILS.includes(UI.fail)) UI.fail = '';
@@ -587,7 +598,7 @@
   }
   function perf(rs, includeIdle){
     const names = new Map();
-    if (includeIdle) OPT.drafter.forEach(d => names.set(key(d), d));
+    if (includeIdle) OPT.names.forEach(d => names.set(key(d), d));
     rs.forEach(r => { if (r.assigned && !names.has(key(r.drafter))) names.set(key(r.drafter), r.drafter); });
     const list = [...names.values()].map(name => {
       const mine = rs.filter(r => key(r.drafter) === key(name)), s = sum(mine), hari = workDays(mine);
@@ -628,6 +639,7 @@
   let softPending = false, softTimer = null;
   const editing = () => { const a = document.activeElement; return !!(a && a.dataset && a.dataset.f && a.closest('#listBody')); };
   function softRender(keepRows){
+    renderNames();
     clearTimeout(softTimer);
     if (!document.activeElement || !document.activeElement.closest('header')) renderHeader();
     renderTabbar(true);
@@ -675,7 +687,7 @@
       FAILS.map(f => `<option value="${esc(f)}" ${f === UI.fail ? 'selected' : ''}>${esc(f)} (${ORDER.filter(k => projInfo(k).fail === f && !projInfo(k).archived).length} aktif)</option>`).join('');
     if (!UI.fail && FAILS.length === 1) $('failSel').value = FAILS[0];
     $('meBox').classList.toggle('set', !!ME);
-    $('meSel').innerHTML = '<option value="">— Pilih nama —</option>' + OPT.drafter.map(d => `<option ${key(d) === key(ME) ? 'selected' : ''}>${esc(d)}</option>`).join('');
+    $('meSel').innerHTML = '<option value="">— Pilih nama —</option>' + OPT.names.map(d => `<option ${key(d) === key(ME) ? 'selected' : ''}>${esc(d)}</option>`).join('') + '<option value="__urus">＋ Tambah / padam nama…</option>';
   }
   function renderTabbar(soft){
     const sl = $('tabbar').scrollLeft;
@@ -764,7 +776,7 @@
   function cellHtml(r, f){
     switch (f) {
       case 'drafter':
-        return selectHtml(r, 'drafter', OPT.drafter, r.drafter, r.assigned ? 'var(--navy)' : 'var(--bad)');
+        return selectHtml(r, 'drafter', OPT.names, r.drafter, r.assigned ? 'var(--navy)' : 'var(--bad)');
       case 'status':
         return selectHtml(r, 'status', OPT.status, r.status, ST[r.sk].c);
       case 'prog': {
@@ -986,6 +998,44 @@
   }
   const closeModal = () => $('modalBg').classList.remove('open');
 
+  /* Tambah / padam nama pelukis */
+  let nameAsk = '';
+  function openNames(){
+    if (!canSave()) return;
+    if (!RAW.names) return toast('Code.gs dalam Apps Script belum dikemas kini. Deploy versi baru dahulu.', true);
+    nameAsk = '';
+    openModal('Senarai Nama', `<div><label for="nmNew">Nama Baru</label><div style="display:flex;gap:8px"><input id="nmNew" maxlength="40" autocomplete="off" placeholder="cth: AIN" style="text-transform:uppercase"><button class="btn primary" data-n="add">Tambah</button></div></div>
+      <div class="nlist" id="nmList"></div>
+      <div class="hint">Nama yang dipadam tak boleh dipilih lagi untuk tugasan baru. Lukisan sedia ada atas nama itu tidak berubah.</div>`,
+      '<button class="btn" data-m="close">Tutup</button>');
+    renderNames();
+  }
+  function renderNames(){
+    const host = $('nmList'); if (!host) return;
+    host.innerHTML = OPT.names.map(d => {
+      const n = REC.filter(r => key(r.drafter) === key(d)).length, open = REC.filter(r => key(r.drafter) === key(d) && r.sk !== 'done').length;
+      return key(d) === key(nameAsk) && nameAsk
+        ? `<div class="nrow ask"><b>Padam ${esc(d)}?</b><span class="hint">${open ? `${open} lukisan belum siap` : ''}</span><button class="btn sm" data-n="no">Batal</button><button class="btn sm danger" data-n="yes" data-name="${esc(d)}">Padam</button></div>`
+        : `<div class="nrow"><b>${esc(d)}</b><span class="hint">${n} lukisan</span><button class="del" data-n="ask" data-name="${esc(d)}" title="Padam ${esc(d)}" aria-label="Padam ${esc(d)}">🗑</button></div>`;
+    }).join('') || '<div class="empty">Belum ada nama.</div>';
+  }
+  function addName(){
+    const el = $('nmNew'), name = norm(el.value).toUpperCase();
+    if (!/^[A-Z0-9][A-Z0-9 .'@\/-]{1,39}$/.test(name)) return toast('Nama mesti 2–40 aksara, huruf/nombor sahaja.', true);
+    if (OPT.names.some(d => key(d) === key(name))) return toast(`${name} sudah ada dalam senarai.`, true);
+    changeName('add', name); el.value = ''; el.focus();
+  }
+  function changeName(action, name){
+    if (!canSave()) return;
+    const lain = x => key(x) !== key(name), o = RAW.names;
+    o.add = o.add.filter(lain); o.del = o.del.filter(lain); o[action].push(name);
+    if (action === 'del' && key(ME) === key(name)) { ME = ''; UI.mine = false; try { localStorage.removeItem('jm_me'); } catch (e) {} }
+    nameAsk = '';
+    enqueueCall('saveNama', { action, name });
+    build(RAW); renderHeader(); keepScroll(render); renderNames();
+    toast(action === 'add' ? `${name} ditambah.` : `${name} dipadam dari senarai.`);
+  }
+
   function openIsu(kod){
     const p = projInfo(kod);
     openModal('Isu Projek', `<div><b>${esc(p.nama || kod)}</b><div class="hint">${esc(kod)}</div></div>
@@ -1013,7 +1063,7 @@
       <div><label for="adKod">Projek</label><select id="adKod">${kods.map(k => `<option value="${esc(k)}" ${k === def ? 'selected' : ''}>${esc(k)} — ${esc((PRJ.get(k).nama || '').slice(0, 40))}</option>`).join('')}</select></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <div><label for="adCount">Bilangan Lukisan</label><input id="adCount" type="number" min="1" max="50" value="1"></div>
-        <div><label for="adDrafter">Pelukis (pilihan)</label><select id="adDrafter"><option value="">— Belum assign —</option>${OPT.drafter.map(d => `<option>${esc(d)}</option>`).join('')}</select></div>
+        <div><label for="adDrafter">Pelukis (pilihan)</label><select id="adDrafter"><option value="">— Belum assign —</option>${OPT.names.map(d => `<option>${esc(d)}</option>`).join('')}</select></div>
       </div>
       <div><label for="adTajuk">Tajuk Drawing</label><input id="adTajuk" list="tajukList" maxlength="200" value="${esc(tajuks[0] || 'Topografi')}"><datalist id="tajukList">${tajuks.map(t => `<option value="${esc(t)}">`).join('')}</datalist></div>
       <div><span class="hint">Akan dicipta:</span><div class="chips2" id="adPreview"></div></div>`,
@@ -1051,7 +1101,7 @@
         <div style="display:grid;grid-template-columns:90px 1fr 1fr;gap:8px">
           <input id="npCount" type="number" min="0" max="50" value="0" title="Bilangan lukisan">
           <input id="npTajuk" list="tajukList2" maxlength="200" value="${esc(tajuks[0] || 'Topografi')}" placeholder="Tajuk"><datalist id="tajukList2">${tajuks.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
-          <select id="npDrafter"><option value="">— Belum assign —</option>${OPT.drafter.map(d => `<option>${esc(d)}</option>`).join('')}</select></div>
+          <select id="npDrafter"><option value="">— Belum assign —</option>${OPT.names.map(d => `<option>${esc(d)}</option>`).join('')}</select></div>
         <div class="hint">0 = daftar projek sahaja. Lukisan boleh ditambah kemudian melalui "＋ Tambah Lukisan".</div></div>`,
       `<button class="btn" data-m="close">Batal</button><button class="btn primary" data-m="proj">Daftar Projek</button>`);
     const upd = () => {
@@ -1140,7 +1190,19 @@
   $('tabPrev').onclick = () => { const T = tabs(), i = T.indexOf(view); go(T[(i - 1 + T.length) % T.length]); };
   $('tabNext').onclick = () => { const T = tabs(), i = T.indexOf(view); go(T[(i + 1) % T.length]); };
   $('btnRefresh').onclick = () => load();
-  $('meSel').addEventListener('change', e => setMe(e.target.value));
+  $('meSel').addEventListener('change', e => {
+    if (e.target.value !== '__urus') return setMe(e.target.value);
+    e.target.value = OPT.names ? (OPT.names.find(d => key(d) === key(ME)) || '') : '';
+    openNames();
+  });
+  $('mBody').addEventListener('click', e => {
+    const b = e.target.closest('[data-n]'); if (!b) return;
+    const name = b.dataset.name;
+    if (b.dataset.n === 'add') addName();
+    else if (b.dataset.n === 'yes') changeName('del', name);
+    else { nameAsk = b.dataset.n === 'ask' ? name : ''; renderNames(); }
+  });
+  $('mBody').addEventListener('keydown', e => { if (e.target.id === 'nmNew' && e.key === 'Enter') { e.preventDefault(); addName(); } });
   const setFail = f => { UI.fail = f || ''; try { localStorage.setItem('jm_fail', UI.fail); } catch (e) {} if (view !== '__P' && !inFail(view)) view = '__P'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   $('failSel').addEventListener('change', e => setFail(e.target.value));
   $('btnAdd').onclick = openAdd;
