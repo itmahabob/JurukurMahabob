@@ -1881,6 +1881,10 @@
         .gal-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 9999px; background: rgba(10, 37, 64, .75); color: #fff; display: flex; align-items: center; justify-content: center; z-index: 5; }
         .gal-nav:hover { background: #0A2540; }
         .gal-prev { left: 10px; }
+        /* Maklumat Laporan Penghantaran Data: senarai bullet */
+        .ph-bullets { list-style: disc; padding-left: 1.1rem; margin: 0; }
+        .ph-bullets li { margin: 1px 0; }
+        .ph-bullets li::marker { color: #2563eb; }
         /* Pengesahan HOD */
         .sah-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 9999px; border: 1px solid #cbd5e1; background: #fff; font-size: 11px; font-weight: 700; color: #0A2540; cursor: pointer; white-space: nowrap; user-select: none; }
         .sah-toggle:hover { background: #eff6ff; border-color: #2563eb; }
@@ -2285,8 +2289,8 @@
                         <input type="text" id="ph_jobFile" placeholder="Contoh: nama fail / folder kerja" class="w-full rounded-lg bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-jm-blue focus:border-jm-blue text-sm text-slate-700 px-3 py-2 transition-all" />
                     </div>
                     <div class="space-y-1">
-                        <label for="ph_maklumat" class="text-xs font-semibold text-jm-navy">Maklumat</label>
-                        <textarea id="ph_maklumat" rows="2" placeholder="Data apa yang dihantar, kepada siapa, cara hantar..." class="w-full rounded-lg bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-jm-blue focus:border-jm-blue text-sm text-slate-700 px-3 py-2 transition-all"></textarea>
+                        <label for="ph_maklumat" class="text-xs font-semibold text-jm-navy">Maklumat <span class="font-normal text-slate-400">(bullet point)</span></label>
+                        <textarea id="ph_maklumat" rows="4" placeholder="• Satu perkara satu baris (tekan Enter untuk point baru)" onfocus="phBulletFocus(this)" onkeydown="phBulletKey(event)" onblur="phBulletBlur(this)" class="w-full rounded-lg bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-jm-blue focus:border-jm-blue text-sm text-slate-700 px-3 py-2 transition-all"></textarea>
                     </div>
                     <div class="space-y-1">
                         <label for="ph_nota" class="text-xs font-semibold text-jm-navy">Nota</label>
@@ -4810,9 +4814,47 @@ function checkSetup() {
                     <td class="py-3 px-3 whitespace-nowrap"><span class="font-mono font-semibold text-jm-royal">${txt(r.noFile)}</span>
                         ${clientOf(r.noFile) ? `<div class="text-[10px] text-slate-500 mt-0.5">${escapeHtml(clientOf(r.noFile))}</div>` : ''}</td>
                     <td class="py-3 px-3 min-w-[140px]">${txt(r.jobFile)}</td>
-                    <td class="py-3 px-3 min-w-[220px] text-slate-700">${txt(r.maklumat)}</td>
+                    <td class="py-3 px-3 min-w-[220px] text-slate-700">${phBulletHtml(r.maklumat)}</td>
                     <td class="py-3 px-3 min-w-[140px] text-slate-600">${txt(r.nota)}</td>
                 </tr>`).join('');
+        }
+
+        // ---- Maklumat sebagai bullet point ----
+        const PH_BULLET = '• ';
+        // Buang penanda sedia ada: "•", "-", "*", "1.", "1)"
+        const phStripBullet = line => String(line || '').replace(/^\s*(?:[•\-*–·]|\d+[.)])\s*/, '').trim();
+        // Teks -> senarai point (baris kosong dibuang)
+        const phBulletItems = text => String(text || '').split(/\r?\n/).map(phStripBullet).filter(Boolean);
+        // Format simpanan dalam Sheet: "• point 1\n• point 2"
+        const phBulletText = text => phBulletItems(text).map(x => PH_BULLET + x).join('\n');
+
+        function phBulletFocus(el) {
+            if (!el.value.trim()) el.value = PH_BULLET;
+        }
+        function phBulletBlur(el) {
+            if (!phBulletItems(el.value).length) el.value = '';
+        }
+        // Enter = point baru; Enter pada point kosong = keluar senarai (buang penanda kosong)
+        function phBulletKey(e) {
+            if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+            const el = e.target;
+            const start = el.selectionStart, end = el.selectionEnd;
+            const lineStart = el.value.lastIndexOf('\n', start - 1) + 1;
+            const currentLine = el.value.slice(lineStart, start);
+            e.preventDefault();
+            if (!phStripBullet(currentLine) && /^\s*•/.test(currentLine)) {
+                el.value = el.value.slice(0, lineStart) + el.value.slice(end);
+                el.selectionStart = el.selectionEnd = lineStart;
+                return;
+            }
+            const insert = '\n' + PH_BULLET;
+            el.value = el.value.slice(0, start) + insert + el.value.slice(end);
+            el.selectionStart = el.selectionEnd = start + insert.length;
+        }
+        function phBulletHtml(text) {
+            const items = phBulletItems(text);
+            if (!items.length) return '-';
+            return `<ul class="ph-bullets">${items.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>`;
         }
 
         function resetPenghantaranForm() {
@@ -4853,7 +4895,7 @@ function checkSetup() {
                 nama: get('ph_nama'),
                 noFile: get('ph_noFile'),
                 jobFile: get('ph_jobFile'),
-                maklumat: get('ph_maklumat'),
+                maklumat: phBulletText(get('ph_maklumat')),
                 nota: get('ph_nota')
             };
             const missing = [['ph_tarikh', rec.tarikh, 'Tarikh'], ['ph_nama', rec.nama, 'Nama'], ['ph_noFile', rec.noFile, 'No File']]
