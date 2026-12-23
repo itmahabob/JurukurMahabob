@@ -462,6 +462,28 @@
 
       <!-- VIEW 1: BORANG DRAFTER -->
       <section id="view-drafter">
+        <div id="my-panel" class="panel no-print">
+          <div class="ph" style="margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+            <h3>Hantaran Saya</h3>
+            <div class="sp"></div>
+            <select id="my-nama" class="ctrl bold" style="width:auto;" onchange="loadMySubmissions()" aria-label="Nama drafter"></select>
+            <select id="my-period" class="ctrl" style="width:auto;" onchange="renderMySubmissions()" aria-label="Tempoh">
+              <option value="month">Bulan ini</option>
+              <option value="today">Hari ini</option>
+              <option value="all">Semua</option>
+            </select>
+            <button type="button" class="btn" onclick="loadMySubmissions()"><i class="fa-solid fa-rotate"></i> Semak</button>
+          </div>
+          <div id="my-counts" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+          <div id="my-note" style="font-size:12px;color:var(--muted);margin-top:6px;">Pilih nama anda untuk semak hantaran.</div>
+          <div id="my-list" class="tw hidden" style="margin-top:10px;max-height:360px;overflow:auto;">
+            <table>
+              <thead><tr><th>Jenis</th><th>No. Projek (Sheet)</th><th>Hantar Terakhir</th><th>Pusingan</th><th>HOD</th><th>Status</th><th class="tc">Tindakan</th></tr></thead>
+              <tbody id="my-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
         <div id="drafter-returned-panel" class="panel hidden no-print" style="border-left:4px solid var(--bad);background:#FFFDFD;">
           <div class="ph" style="margin-bottom:10px;">
             <h3>Senarai Pelan Return (Perlu Pembetulan Drafter)</h3>
@@ -563,7 +585,7 @@
             <div class="field">
               <label for="inp-nama">Nama Pelukis / Pemproses *</label>
               <div style="display:flex;gap:6px;align-items:stretch;">
-                <select id="inp-nama" class="ctrl bold" style="flex:1;min-width:0;" onchange="saveDrafterDraftToLocal();renderDrafterReturnedQueue()">
+                <select id="inp-nama" class="ctrl bold" style="flex:1;min-width:0;" onchange="saveDrafterDraftToLocal();renderDrafterReturnedQueue();syncMyName()">
                   <option value="">-- Pilih Nama --</option>
                 </select>
                 <button type="button" id="btn-manage-staff" class="btn no-print" style="padding:0 11px;flex:none;" title="Tambah atau Padam Senarai Nama" onclick="openStaffModal()">
@@ -1573,6 +1595,7 @@
 
     function onQueuedSubmitSuccess(item, res) {
       if (item.kind === 'drafter') {
+        if (item.payload.nama_pelukis === myRowsFor) loadMySubmissions();
         const idLbl = document.getElementById('sent-id-label');
         const newId = (res && res.idSemakan) || '';
         if (idLbl && idLbl.dataset.queueId === item.id && newId) {
@@ -1952,6 +1975,8 @@
 
     function closeStaffModal() {
       document.getElementById('staff-modal').classList.remove('on');
+      // draf dipulihkan selepas ini, jadi tunggu satu pusingan
+      setTimeout(syncMyName, 0);
     }
 
     function renderStaffModalList() {
@@ -2082,6 +2107,127 @@
           </tr>
         `;
       }).join('');
+    }
+
+    // ===== Hantaran Saya: drafter semak apa yang dah dihantar =====
+    let myRows = [];
+    let myRowsFor = '';
+    let myFilter = '';
+    let myState = '';
+    let myReq = 0;
+    const MY_GROUPS = [
+      { key: '', label: 'Jumlah', chip: 'info' },
+      { key: 'tunggu', label: 'Menunggu HOD', chip: 'minor' },
+      { key: 'return', label: 'Dipulangkan', chip: 'bad' },
+      { key: 'lulus', label: 'Lulus', chip: 'info' },
+      { key: 'queue', label: 'Belum sampai', chip: 'bad' }
+    ];
+
+    function syncMyName() {
+      const sel = document.getElementById('my-nama');
+      const src = document.getElementById('inp-nama');
+      if (!sel || !src) return;
+      const current = sel.value;
+      sel.innerHTML = src.innerHTML;
+      sel.value = src.value || current;
+      if (sel.value && sel.value !== myRowsFor) loadMySubmissions();
+    }
+
+    function loadMySubmissions() {
+      const nama = document.getElementById('my-nama').value;
+      const req = ++myReq;
+      if (nama !== myRowsFor) { myRows = []; myFilter = ''; }
+      myRowsFor = nama;
+      if (!nama) { myState = ''; renderMySubmissions(); return; }
+      myState = 'loading';
+      renderMySubmissions();
+      runServer('getMySubmissions', [nama], rows => {
+        if (req !== myReq) return;
+        myRows = Array.isArray(rows) ? rows : [];
+        myState = 'ok';
+        renderMySubmissions();
+      }, err => {
+        if (req !== myReq) return;
+        myState = 'Tidak dapat semak: ' + ((err && err.message) || err);
+        renderMySubmissions();
+      }, 30000);
+    }
+
+    function myGroupOf(status) {
+      const s = String(status || '');
+      if (s.indexOf('APPROVED') === 0) return 'lulus';
+      if (s.indexOf('RETURNED') === 0) return 'return';
+      return 'tunggu';
+    }
+
+    function renderMySubmissions() {
+      const counts = document.getElementById('my-counts');
+      const note = document.getElementById('my-note');
+      const box = document.getElementById('my-list');
+      const nama = myRowsFor;
+      const period = document.getElementById('my-period').value;
+      const now = new Date();
+      const p2 = n => String(n).padStart(2, '0');
+      const month = '/' + p2(now.getMonth() + 1) + '/' + now.getFullYear();
+      const today = p2(now.getDate()) + month;
+
+      // Yang masih dalam barisan hantar (belum masuk Google Sheets) — sentiasa dipaparkan
+      const queued = getOfflineQueue()
+        .filter(x => x.fn === 'submitDrafterChecklist' && x.payload && x.payload.nama_pelukis === nama)
+        .map(x => ({
+          jenis: x.payload.jenis_borang, noFile: x.payload.no_file, noSheet: x.payload.no_sheet,
+          tarikhHantar: new Date(x.createdAt).toLocaleString('en-GB', { hour12: false }),
+          dihantarKepada: x.payload.dihantar_kepada,
+          status: x.failed ? 'GAGAL DIHANTAR' : 'SEDANG DIHANTAR', group: 'queue'
+        }));
+      const sent = myRows.filter(r => {
+        const d = String(r.tarikhHantar || '');
+        if (period === 'today') return d.indexOf(today) === 0;
+        if (period === 'month') return d.indexOf(month) !== -1;
+        return true;
+      }).map(r => Object.assign({ group: myGroupOf(r.status) }, r));
+      const all = queued.concat(sent);
+      const ready = !!nama && (myState === 'ok' || queued.length > 0);
+
+      counts.innerHTML = !ready ? '' : MY_GROUPS
+        .filter(g => g.key !== 'queue' || queued.length)
+        .map(g => {
+          const n = all.filter(r => !g.key || r.group === g.key).length;
+          return `<button type="button" class="btn ${myFilter === g.key ? 'p' : ''}" onclick="setMyFilter('${g.key}')">${g.label}: <b>${n}</b></button>`;
+        }).join('');
+
+      note.textContent = !nama ? 'Pilih nama anda untuk semak hantaran.'
+        : myState === 'loading' ? 'Menyemak...'
+        : myState !== 'ok' ? myState
+        : !all.length ? 'Tiada hantaran untuk tempoh ini.'
+        : 'Satu pelan dikira sekali, walaupun dihantar semula. Tekan kotak angka untuk tapis.';
+
+      const shown = ready ? all.filter(r => !myFilter || r.group === myFilter) : [];
+      box.classList.toggle('hidden', !shown.length);
+      document.getElementById('my-tbody').innerHTML = shown.map(r => `
+        <tr>
+          <td><span class="chip info">${escHtml(r.jenis)}</span></td>
+          <td><b>${escHtml(r.noFile)}</b> <span style="color:var(--muted);">(Sheet ${escHtml(r.noSheet)})</span></td>
+          <td>${escHtml(r.tarikhHantar)}</td>
+          <td>${escHtml(r.pusingan || '-')}</td>
+          <td>${escHtml(r.dihantarKepada)}</td>
+          <td><span class="chip ${r.group === 'return' || r.group === 'queue' ? 'bad' : r.group === 'tunggu' ? 'minor' : 'info'}">${escHtml(r.status)}</span></td>
+          <td class="tc">${r.group === 'return' ? `<button type="button" class="btn yel" style="padding:4px 10px;font-size:12px;" onclick="openMyReturned('${escHtml(r.idSemakan)}')">Betulkan</button>` : '-'}</td>
+        </tr>`).join('');
+    }
+
+    function setMyFilter(key) {
+      myFilter = key;
+      renderMySubmissions();
+    }
+
+    function openMyReturned(id) {
+      if (hodQueueData.some(x => x.idSemakan === id)) { openDrafterCorrectionFromHod(id); return; }
+      runServer('getHodQueue', [], list => {
+        if (Array.isArray(list)) hodQueueData = list;
+        if (hodQueueData.some(x => x.idSemakan === id)) openDrafterCorrectionFromHod(id);
+        else showToast('Rekod tidak dijumpai. Tekan Semak semula.');
+      }, () => showToast('Tidak dapat buka rekod. Cuba semula.'), 20000);
     }
 
     function refreshHodPendingBadge() {
@@ -2443,6 +2589,8 @@
       // Fast path: save locally, show success at once, send to Google Sheets in the background.
       const queued = sendInBackground('submitDrafterChecklist', payload, kodPelan, { kind: 'drafter' });
       clearCurrentDrafterFormAfterSend(kodPelan, targetHod, pusinganLabel, navigator.onLine ? PENDING_ID_TEXT : 'OFFLINE-QUEUE', queued.id);
+      syncMyName();
+      renderMySubmissions();
       if (navigator.onLine) {
         showToast('Checklist ' + kodPelan + ' disimpan · sedang dihantar ke ' + targetHod);
       } else {
