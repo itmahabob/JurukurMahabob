@@ -187,7 +187,7 @@ details.panel>summary,.two{grid-template-columns:minmax(0,1fr)}.big{text-align:l
 /* Sambungan ke Google Sheet melalui Apps Script */
 (function(){
  // URL /exec Apps Script HOD BIM. Kosong = data dalam browser ini sahaja.
- const API='';
+ const API='https://script.google.com/macros/s/AKfycbyilczQPBIZTqZo3S4jijqgYEGGCvuNoRdJyDawtjcwbJlSZoc6ylkcoDeUGnaB4MiC/exec';
  const gas=!!(window.google&&google.script&&google.script.run);
  if(!gas&&!API)return;
  // Di GitHub Pages: POST ke Apps Script (idToken diselit oleh auth/jmc-auth.js)
