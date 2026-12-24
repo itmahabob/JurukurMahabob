@@ -897,9 +897,11 @@
 
   /* ---------- PORTFOLIO ---------- */
   /* Fail aktif dalam Daftar File yang belum ada projek di sini. Pelukis beri Kod Site, kemudian projek didaftarkan. */
-  const daftarFail = no => ((RAW && RAW.daftar) || []).find(f => key(f.no) === key(no));
+  /* Fail BIM diurus dalam modul BIM, jadi tidak disenaraikan di sini. */
+  const daftarPelan = () => ((RAW && RAW.daftar) || []).filter(f => f.bidang !== 'BIM');
+  const daftarFail = no => daftarPelan().find(f => key(f.no) === key(no));
   function failBaruHtml(){
-    const ada = new Set(ORDER.map(k => key(projInfo(k).fail))), baru = ((RAW && RAW.daftar) || []).filter(f => !ada.has(key(f.no)));
+    const ada = new Set(ORDER.map(k => key(projInfo(k).fail))), baru = daftarPelan().filter(f => !ada.has(key(f.no)));
     return !baru.length ? '' : `<section class="card"><div class="sechd"><div><h2>Fail baru dari Daftar File (${baru.length})</h2><p>Beri Kod Site untuk mula. Contoh: Kampung Baru Tengah = KBT.</p></div></div>
       <div class="ptable" style="min-width:0;border:1px solid var(--line);border-radius:14px;background:#fff">${baru.map((f, i) => `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 16px${i ? ';border-top:1px solid var(--line)' : ''}"><div style="flex:0 0 130px"><div class="pn">${esc(f.no)}</div><div class="sk">${esc(f.bidang)}</div></div>
         <div style="flex:1 1 180px;min-width:0;overflow-wrap:anywhere">${esc(f.perkara)}</div><button class="btn sm primary" style="margin-left:auto" data-newproj="${esc(f.no)}">Beri Kod Site</button></div>`).join('')}</div></section>`;
@@ -1097,7 +1099,7 @@
     const tajuks = [...new Set(REC.map(r => r.tajuk).filter(Boolean))];
     openModal('Projek / Fail Baru', `
       <div><label for="npFail">No. Fail</label><input id="npFail" list="failList" maxlength="40" value="${esc(fail)}" placeholder="cth: MCP0592026 — pilih sedia ada atau taip baru">
-        <datalist id="failList">${[...new Set(FAILS.concat(((RAW && RAW.daftar) || []).map(f => f.no)))].map(f => `<option value="${esc(f)}">`).join('')}</datalist><div class="hint" id="npFailHint"></div></div>
+        <datalist id="failList">${[...new Set(FAILS.concat(daftarPelan().map(f => f.no)))].map(f => `<option value="${esc(f)}">`).join('')}</datalist><div class="hint" id="npFailHint"></div></div>
       <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px">
         <div><label for="npSite">Kod Site</label><input id="npSite" maxlength="15" placeholder="cth: BTU" style="text-transform:uppercase"></div>
         <div><label>Kod Projek</label><input id="npKod" disabled></div></div>

@@ -432,13 +432,15 @@
   function senaraiNo() {
     const dl = $('noJobList'), ada = new Set(), tambah = (no, label) => { const k = kunciNo(no); if (!ada.has(k)) { ada.add(k); dl.append(el('option', { value: no, label })); } };
     dl.textContent = '';
-    (pelan || []).filter(r => r.drafter === kemasNama(state.nama) && perluLapor(r)).reverse().forEach(r => tambah(r.fail, r.site));
-    daftarFail.forEach(f => tambah(f.no, f.perkara.slice(0, 80)));
+    const bim = state.jabatan === 'BIM'; // team BIM lihat fail BIM sahaja, UKUR lihat bidang lain
+    if (!bim) (pelan || []).filter(r => r.drafter === kemasNama(state.nama) && perluLapor(r)).reverse().forEach(r => tambah(r.fail, r.site));
+    daftarFail.filter(f => (f.bidang === 'BIM') === bim).forEach(f => tambah(f.no, f.perkara.slice(0, 80)));
   }
   // Hanya laporan hari ini disegarkan sendiri: Status Pelan simpan keadaan semasa, bukan sejarah setiap hari.
   async function segarPelan(paksa) {
     const kunci = draftKey();
     if (!state.nama) return;
+    if (state.jabatan === 'BIM') { senaraiNo(); return; } // Status Pelan hanya untuk UKUR
     try { await muatPelan(paksa); } catch (e) { return 'gagal'; }
     if (kunci !== draftKey()) return;
     senaraiNo();
@@ -509,7 +511,7 @@
         const f = daftarFail.find(x => kunciNo(x.no) === noPenuh(t.noJob));
         if (f) { t.noJob = inNo.value = f.no; isiDaftar(f); }
         const no = t.noJob;
-        if (!no && !t.auto) { t.nota = ''; nota.textContent = ''; return; }
+        if (state.jabatan === 'BIM' || (!no && !t.auto)) { t.nota = ''; nota.textContent = ''; return; }
         nota.textContent = state.nama ? 'Membaca Status Pelan…' : 'Pilih nama dulu untuk ambil progress dari Status Pelan.';
         if (!state.nama) return;
         const tugas = state.tasks;
@@ -1115,7 +1117,7 @@
   // ---------- EVENTS ----------
   $('addTask').onclick = () => { state.tasks.push(blankTask()); save(); renderTasks(); };
   ['statusNota', 'isu', 'plan'].forEach(k => $(k).addEventListener('input', () => { state[k] = $(k).value; save(); }));
-  function setJabatan(j) { const tukar = j !== state.jabatan; state.jabatan = j; ls.set(K_JAB, j); if (tukar) renderTasks(); } // ruang Sheet hanya untuk UKUR
+  function setJabatan(j) { const tukar = j !== state.jabatan; state.jabatan = j; ls.set(K_JAB, j); if (tukar) { senaraiNo(); renderTasks(); } } // ruang Sheet hanya untuk UKUR
   function ubahNama() {
     siapkanDraf();
     const baru = getNama(), lama = state.nama;

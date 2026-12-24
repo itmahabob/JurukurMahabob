@@ -22,7 +22,7 @@ var DF_TAB_SIRI = 'SIRI';
 var DF_HDR = ['No_Fail', 'Bidang', 'Tarikh', 'Perkara', 'Tetuan', 'Status', 'Brief_Dihantar', 'Lokasi', 'Jenis_Kerja',
   'Surveyor', 'Kuantiti', 'Unit', 'Tarikh_Mula', 'Deadline', 'Skop', 'Catatan', 'Didaftar_Oleh', 'Dikemaskini', 'Req_ID'];
 var DF_HDR_SIRI = ['Bidang', 'Dari', 'Hingga', 'Tahun_Mula_Sistem', 'No_Terakhir'];
-var DF_SIRI = [['ENGINEERING', 1, 999], ['TITLE', 1000, 1999], ['UMAP', 2000, 2999], ['FOC & AMAL', 3000, 9999]];
+var DF_SIRI = [['ENGINEERING', 1, 999], ['TITLE', 1000, 1999], ['UMAP', 2000, 2999], ['BIM', 3000, 3999], ['FOC & AMAL', 4000, 9999]];
 var DF_STATUS = ['Aktif', 'Selesai', 'Batal'];
 var DF_TARIKH = { Tarikh: 1, Tarikh_Mula: 1, Deadline: 1 };
 var DF_MASA = { Brief_Dihantar: 1, Dikemaskini: 1 };

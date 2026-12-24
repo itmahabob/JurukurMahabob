@@ -361,7 +361,7 @@
         return;
     }
     /* ================= CONFIG ================= */
-    const QC_TABS = ['ENGINEERING', 'TITLE', 'UTILITI', 'FOC & AMAL'].map(name => ({ name }));
+    const QC_TABS = ['ENGINEERING', 'TITLE', 'UTILITI', 'BIM', 'FOC & AMAL'].map(name => ({ name }));
     const FALLBACK_CATEGORY = 'UMUM';
     const STATUS_TO_SHEET = {
         'LULUS': 'LULUS',
@@ -405,7 +405,7 @@
         }
         return '';
     }
-    const PREFERRED_TAB_ORDER = ['ENGINEERING', 'TITLE', 'UTILITI', 'FOC & AMAL', 'LASER SCANNING'];
+    const PREFERRED_TAB_ORDER = ['ENGINEERING', 'TITLE', 'UTILITI', 'BIM', 'FOC & AMAL', 'LASER SCANNING'];
     const CAT_SRC_LABEL = { col: 'Dari column sheet', section: 'Dari tajuk seksyen sheet', tab: 'Dari tab sheet', auto: 'Dikesan auto dari No. Fail / Perkara', none: 'Kategori tidak dapat dikesan' };
     // [label, kelas chip Tailwind, warna carta, kelas kotak modal]
     const ST_META = {
@@ -647,7 +647,7 @@
         renderNav(); populateFilterDropdowns(); updateTitle(); applyFilters();
     }
     function extractDynamicTabs() {
-        const cats = new Set(rawData.map(i => i.MAKLUMAT).filter(Boolean));
+        const cats = new Set(QC_TABS.map(tab => tab.name).concat(rawData.map(i => i.MAKLUMAT).filter(Boolean)));
         dynamicTabs = [...cats].sort((a, b) => {
             const ia = PREFERRED_TAB_ORDER.indexOf(a), ib = PREFERRED_TAB_ORDER.indexOf(b);
             if (ia !== -1 && ib !== -1) return ia - ib; if (ia !== -1) return -1; if (ib !== -1) return 1; return a.localeCompare(b);
@@ -658,7 +658,7 @@
         if (n.includes('UTILITI') || n.includes('UMAP') || n.includes('GIS')) return 'fa-map-location-dot';
         if (n.includes('ENGINEERING') || n.includes('KEJURUTERAAN')) return 'fa-ruler-combined';
         if (n.includes('FOC') || n.includes('AMAL')) return 'fa-hand-holding-heart';
-        if (n.includes('LASER') || n.includes('TLS') || n.includes('LIDAR') || n.includes('SCAN')) return 'fa-cube';
+        if (n === 'BIM' || n.includes('LASER') || n.includes('TLS') || n.includes('LIDAR') || n.includes('SCAN')) return 'fa-cube';
         if (n === FALLBACK_CATEGORY) return 'fa-circle-question';
         return 'fa-folder-open';
     }
