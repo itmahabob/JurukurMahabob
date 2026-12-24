@@ -62,6 +62,9 @@ label>input,label>select,label>textarea{margin-top:5px;font-weight:400;font-size
 #dBrief{width:min(720px,calc(100vw - 24px));height:calc(100dvh - 24px)}
 #dBrief[open]{display:flex;flex-direction:column}
 .bh{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px;background:var(--navy);color:#fff}
+.jn{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.03em;line-height:1.5;padding:1px 7px;border-radius:6px;border:1px solid;white-space:nowrap}
+.jn.topo{background:#CCFBF1;color:#115E59;border-color:#5EEAD4}
+.jn.umap{background:#EDE9FE;color:#5B21B6;border-color:#C4B5FD}
 #dBrief.lebar{width:min(1180px,calc(100vw - 24px))}
 #briefMsg{padding:10px 18px;margin:0;background:var(--warnbg);color:var(--warn);font-weight:600}
 #dBrief iframe{flex:1;width:100%;border:0}
@@ -176,6 +179,12 @@ label>input,label>select,label>textarea{margin-top:5px;font-weight:400;font-size
     'Jenis kerja: ' + (f.Jenis_Kerja || '–'), 'Kuantiti: ' + (f.Kuantiti ? f.Kuantiti + ' ' + f.Unit : '–'), 'Mula: ' + dmy(f.Tarikh_Mula), 'Deadline: ' + dmy(f.Deadline),
     'Surveyor: ' + (f.Surveyor || '–'), 'Skop: ' + (f.Skop || '–'), 'Catatan: ' + (f.Catatan || '–')].join('\n');
 
+  // Penanda TOPO / UMAP: ENGINEERING ikut Client Brief, siri UMAP memang UMAP
+  function jenisHtml(f) {
+    const s = f.Bidang === 'ENGINEERING' ? f.Jenis_Kerja : f.Bidang;
+    return [/topo/i.test(s) && 'TOPO', /umap|utilit/i.test(s) && 'UMAP'].filter(Boolean).map(j => ` <span class="jn ${j.toLowerCase()}">${j}</span>`).join('');
+  }
+
   function lukis() {
     $('new').hidden = !D.bolehTulis;
     $('series').innerHTML = D.siri.map(s => `<button data-bidang="${esc(s.bidang)}" aria-pressed="${s.bidang === bidang}"><b>${esc(s.bidang)}</b><strong>${esc(s.no || 'Belum sedia')}</strong><span>${s.no ? 'nombor seterusnya' : esc(s.sebab)}</span></button>`).join('');
@@ -184,14 +193,14 @@ label>input,label>select,label>textarea{margin-top:5px;font-weight:400;font-size
       && (!st || (st === 'tiada' ? f.Status === 'Aktif' && !f.Brief_Dihantar : st === 'brief' ? f.Status === 'Aktif' && !!f.Brief_Dihantar : f.Status === st))
       && (f.No_Fail + ' ' + noSite(f.No_Fail) + ' ' + f.Perkara + ' ' + f.Tetuan).toLowerCase().includes(q)).reverse();
     $('list').innerHTML = senarai.map(f => { const [t, c] = lencana(f);
-      return `<button class="row" data-no="${esc(f.No_Fail)}" aria-current="${f.No_Fail === pilih}"><span><b>${esc(f.No_Fail)}</b><small>${esc(f.Bidang)}</small></span><span>${esc(f.Perkara)}<small>${esc(f.Tetuan)}</small></span><span class="st ${c}">${esc(t)}</span></button>`; }).join('')
+      return `<button class="row" data-no="${esc(f.No_Fail)}" aria-current="${f.No_Fail === pilih}"><span><b>${esc(f.No_Fail)}</b><small>${esc(f.Bidang)}${jenisHtml(f)}</small></span><span>${esc(f.Perkara)}<small>${esc(f.Tetuan)}</small></span><span class="st ${c}">${esc(t)}</span></button>`; }).join('')
       || `<p class="note">${D.fail.length ? 'Tiada fail yang sepadan.' : 'Belum ada fail didaftarkan.'}</p>`;
     lukisButiran();
   }
   function lukisButiran() {
     const f = failIni(); $('detail').hidden = !f; if (!f) return;
     const kv = (k, v) => `<div><small>${k}</small>${esc(v || '–')}</div>`, tulis = D.bolehTulis && f.Status === 'Aktif';
-    $('detail').innerHTML = `<div><h2>${esc(f.No_Fail)}</h2><p>${esc(f.Perkara)}</p><span class="st ${lencana(f)[1]}">${esc(lencana(f)[0])}</span></div>
+    $('detail').innerHTML = `<div><h2>${esc(f.No_Fail)}</h2><p>${esc(f.Perkara)}</p><span class="st ${lencana(f)[1]}">${esc(lencana(f)[0])}</span>${jenisHtml(f)}</div>
       <div><div class="kv">${kv('Tetuan', f.Tetuan)}${kv('Bidang', f.Bidang)}${kv('Tarikh daftar', dmy(f.Tarikh))}${kv('Didaftar oleh', f.Didaftar_Oleh)}</div>
         ${D.bolehTulis ? '<div class="btns" style="margin-top:14px"><button class="btn" data-buat="ubah">Ubah maklumat</button></div>' : ''}</div>
       <div><h3>Client Brief</h3>${f.Brief_Dihantar

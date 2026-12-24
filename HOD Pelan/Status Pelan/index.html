@@ -187,6 +187,19 @@
   .ptable{min-width:820px}
   .ptable td{padding:12px 12px}
   .ptable .pn{font-weight:700;color:var(--navy)}
+  .jn{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.03em;line-height:1.5;padding:1px 8px;border-radius:6px;border:1px solid;white-space:nowrap}
+  .jn.topo{background:#CCFBF1;color:#115E59;border-color:#5EEAD4}
+  .jn.umap{background:#EDE9FE;color:#5B21B6;border-color:#C4B5FD}
+  .jn + .jn{margin-left:4px}
+  .jsek{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:18px 0 8px;padding:8px 12px;border-radius:10px;border-left:5px solid var(--line3);background:var(--panel2);font-size:13px}
+  #listBody > .jsek:first-child{margin-top:0}
+  .jsek.topo{border-left-color:#0D9488;background:#F0FDFA}
+  .jsek.umap{border-left-color:#7C3AED;background:#F5F3FF}
+  .jsek .jn{font-size:13px;padding:2px 10px}
+  .jsek .btn{margin-left:auto}
+  .lkrow{display:grid;grid-template-columns:74px 80px 1fr;gap:8px;align-items:center;margin-top:8px}
+  .lkrow.lain{grid-template-columns:80px 1fr 1fr}
+  .lkrow[hidden]{display:none}
   .ptable .sk{font-size:11.5px;color:var(--muted)}
   .sp{min-width:180px}
   .sp .r{display:flex;justify-content:space-between;font-size:12px;font-weight:600}
@@ -561,23 +574,43 @@
       const row = grid[0].map(() => ''); setCells(row, idx, ch); grid[last + 1 + i] = row;
     });
   }
+  // Siri nombor: UMAP ada siri sendiri (KOD-UMAP-1, 2, …), yang lain KOD-1, 2, … Mesti sama dengan siriLukisan_ dalam Code.gs
+  function siriLukisan(kod, tajuk){
+    const umap = jenisRec({ tajuk }) === 'UMAP', awal = `${kod}-UMAP-`;
+    const max = Math.max(0, ...REC.filter(r => r.kod === kod && (umap ? jenisRec(r) === 'UMAP' : !r.dwg.startsWith(awal))).map(r => parseInt(r.sheet, 10) || 0));
+    return { awal: umap ? awal : kod + '-', max };
+  }
   function localAddDrawings(p){
     const { idx } = table(RAW.drawing, MAP_D);
-    const max = Math.max(0, ...REC.filter(r => r.kod === p.kod).map(r => parseInt(r.sheet, 10) || 0));
+    const { awal, max } = siriLukisan(p.kod, p.tajuk);
     const pick = (list, d) => list.find(x => /belum/i.test(x)) || d;
     putRows(RAW.drawing, idx, ['kod','dwg'], Array.from({ length: p.count }, (_, i) => ({ kod: p.kod, nama: p.nama || (PRJ.get(p.kod) || {}).nama || '', sheet: max + i + 1,
-      dwg: `${p.kod}-${max + i + 1}`, tajuk: p.tajuk, drafter: p.drafter, status: pick(OPT.status, 'Belum Mula'), prog: 0, semak: pick(OPT.semak, 'Belum Dihantar') })));
+      dwg: awal + (max + i + 1), tajuk: p.tajuk, drafter: p.drafter, status: pick(OPT.status, 'Belum Mula'), prog: 0, semak: pick(OPT.semak, 'Belum Dihantar') })));
     return max + 1;
   }
   const keepScroll = fn => {
-    const t = document.querySelector('#listBody .tbl'), y = window.scrollY, a = t ? t.scrollTop : 0, b = t ? t.scrollLeft : 0;
+    const T = () => [...document.querySelectorAll('#listBody .tbl')], y = window.scrollY, pos = T().map(t => [t.scrollTop, t.scrollLeft]);
     fn();
-    const n = document.querySelector('#listBody .tbl'); if (n) { n.scrollTop = a; n.scrollLeft = b; }
+    T().forEach((n, i) => { if (pos[i]) [n.scrollTop, n.scrollLeft] = pos[i]; });
     window.scrollTo(0, y);
   };
   window.addEventListener('beforeunload', e => { if (QUEUE.length) { e.preventDefault(); e.returnValue = ''; } });
   document.addEventListener('visibilitychange', () => { if (document.hidden && QUEUE.length && !retry) pump(); });
   window.addEventListener('online', () => { if (QUEUE.length) pump(); });
+
+  /* ===================== TOPO / UMAP =====================
+     Jenis lukisan ikut Tajuk Drawing. Jenis projek = Skop Kerja + jenis lukisan yang sudah ada. */
+  const JENIS = { TOPO: 'Topografi', UMAP: 'UMAP' };      // jenis → Tajuk Drawing
+  const jenisDalam = s => [/topo/i.test(s) && 'TOPO', /umap|utilit/i.test(s) && 'UMAP'].filter(Boolean);
+  const jenisRec = r => { const j = jenisDalam(r.tajuk); return j.length === 1 ? j[0] : ''; };
+  const jenisProjek = p => { const s = jenisDalam(p.skop); return Object.keys(JENIS).filter(j => s.includes(j) || p.rs.some(r => jenisRec(r) === j)); };
+  const jenisFail = f => jenisDalam(f.bidang === 'ENGINEERING' ? f.jenis : f.bidang);
+  const tanda = (j, teks) => `<span class="jn ${j.toLowerCase()}">${esc(teks || j)}</span>`;
+  function skopHtml(p){      // projek yang ada dua jenis: papar kiraan siap setiap satu
+    const js = jenisProjek(p);
+    return js.length ? js.map(j => { const rs = p.rs.filter(r => jenisRec(r) === j); return tanda(j, js.length > 1 && rs.length ? `${j} ${sum(rs).done}/${rs.length}` : j); }).join('') : esc(p.skop);
+  }
+  const tajukHtml = r => jenisRec(r) ? tanda(jenisRec(r), r.tajuk) : esc(r.tajuk);
 
   /* ===================== METRIK ===================== */
   function sum(rs){
@@ -655,6 +688,7 @@
     if (keepRows || listKey(rs) === shownKey) {
       if (!keepRows) list.querySelectorAll('[data-rowbox]').forEach(patchRow);
       const f = list.querySelector('.tfoot'); if (f) f.outerHTML = footHtml(rs, scope);
+      list.querySelectorAll('.jsek').forEach(x => { x.outerHTML = sekHtml(x.dataset.jenis, scope); });
       if (!keepRows) softPending = false;
     } else if (editing()) softPending = true;
     else { keepScroll(renderList); softPending = false; }
@@ -742,6 +776,7 @@
         <select id="fStatus">${opt('', 'Semua Status', UI.status)}${OPT.status.map(v => opt(v, v, UI.status)).join('')}</select>
         <select id="fDrafter">${opt('', 'Semua Pelukis', UI.drafter)}${OPT.drafter.map(v => opt(v, v, UI.drafter)).join('')}${opt('__none', 'Belum Assign', UI.drafter)}</select>
         <select id="fSemak">${opt('', 'Semua Semakan', UI.semak)}${OPT.semak.map(v => opt(v, v, UI.semak)).join('')}</select>
+        <select id="fJenis" aria-label="Tapis jenis kerja">${opt('', 'Semua Kerja', UI.jenis || '')}${Object.keys(JENIS).map(j => opt(j, j + ' sahaja', UI.jenis || '')).join('')}</select>
         <select id="fSort">${[['sheet','Susun: Pelan (1 - 9)'],['sheetDesc','Susun: Pelan (9 - 1)'],['prog','Susun: Progres (rendah)'],['progDesc','Susun: Progres (tinggi)'],['mula','Susun: Tarikh Mula (terkini)'],['drafter','Susun: Pelukis']].map(([v,l]) => opt(v, l, UI.sort)).join('')}</select>
         ${ME ? `<button class="btn sm mine ${UI.mine ? 'on' : ''}" id="btnMine">★ Tugasan Saya</button>` : ''}
         <span class="seg"><button data-mode="table" class="${UI.mode === 'table' ? 'on' : ''}">☰ Jadual</button><button data-mode="card" class="${UI.mode === 'card' ? 'on' : ''}">▦ Kad</button></span>
@@ -755,6 +790,7 @@
       (!UI.status || r.status === UI.status) &&
       (!UI.drafter || (UI.drafter === '__none' ? !r.assigned : key(r.drafter) === key(UI.drafter))) &&
       (!UI.semak || (UI.semak === '__none' ? !r.semak : r.semak === UI.semak)) &&
+      (!UI.jenis || jenisRec(r) === UI.jenis) &&
       (!UI.mine || !ME || key(r.drafter) === key(ME)) &&
       (!q || [r.kod, r.nama, r.sheet, r.dwg, r.tajuk, r.drafter, r.status, r.semak, r.catatan].join(' ').toLowerCase().includes(q)));
     const by = {
@@ -800,7 +836,7 @@
     return '';
   }
   let shownKey = '';
-  const listKey = rs => rs.map(r => [r.row, r.kodRaw, r.sheet, r.dwg, r.tajuk].join('|')).join('\n');
+  const listKey = rs => (view === '__P' ? '' : jenisProjek(projInfo(view)).join()) + '\n' + rs.map(r => [r.row, r.kodRaw, r.sheet, r.dwg, r.tajuk].join('|')).join('\n');
   const listRows = () => { const scope = view === '__P' ? portRec() : REC.filter(r => r.kod === view); return { scope, rs: filteredList(scope) }; };
   function footHtml(rs, scope){
     const s = sum(rs);
@@ -808,16 +844,31 @@
       <span><i class="dot" style="background:var(--ok)"></i>${s.done} Selesai</span><span><i class="dot" style="background:var(--prog)"></i>${s.prog} Sedang Berjalan</span>
       <span><i class="dot" style="background:var(--warn)"></i>${s.wait} Belum Mula</span>${s.hold ? `<span><i class="dot" style="background:var(--hold)"></i>${s.hold} Ditangguh</span>` : ''}</span></div>`;
   }
+  function sekHtml(j, scope){
+    const rs = scope.filter(r => jenisRec(r) === j), s = sum(rs);
+    return `<div class="jsek ${j.toLowerCase()}" data-jenis="${j}">${j ? tanda(j) : '<b>Lain-lain</b>'}<span>${rs.length ? `<b>${s.done}/${s.n}</b> siap (${pctOf(s.done, s.n)}%)` : 'Belum ada lukisan'}</span>${j ? `<button class="btn sm" data-tambah="${j}">＋ Tambah ${j}</button>` : ''}</div>`;
+  }
   function renderList(){
     const host = $('listBody'); if (!host) return;
     const withProject = host.dataset.proj === '1', { rs, scope } = listRows(), foot = footHtml(rs, scope);
     shownKey = listKey(rs);
-    if (!rs.length) { host.innerHTML = `<div class="tbl"><div class="empty">Tiada lukisan sepadan dengan tapisan.</div></div>` + foot; return; }
+    // Projek yang ada TOPO dan UMAP: satu section bagi setiap jenis
+    const js = withProject ? [] : jenisProjek(projInfo(view));
+    if (js.length > 1) {
+      if (scope.some(r => !jenisRec(r))) js.push('');
+      host.innerHTML = js.filter(j => !UI.jenis || j === UI.jenis).map(j => { const a = rs.filter(r => jenisRec(r) === j);
+        return sekHtml(j, scope) + (a.length ? rowsHtml(a, false) : scope.some(r => jenisRec(r) === j) ? '<div class="empty">Tiada lukisan sepadan dengan tapisan.</div>' : ''); }).join('') + foot;
+      return;
+    }
+    const kosong = `<div class="tbl"><div class="empty">Tiada lukisan sepadan dengan tapisan.</div></div>`;
+    host.innerHTML = (rs.length ? rowsHtml(rs, withProject) : kosong) + foot;
+  }
+  function rowsHtml(rs, withProject){
     const mineCls = r => ME && key(r.drafter) === key(ME) ? 'mine' : '';
     const delBtn = r => `<button class="del" data-del="${r.row}" title="Padam ${esc(r.dwg)}" aria-label="Padam ${esc(r.dwg)}">🗑</button>`;
     if (UI.mode === 'card') {
-      host.innerHTML = `<div class="dcards">${rs.map(r => { return `<div class="dc ${mineCls(r)}" data-rowbox="${r.row}" data-dwg="${esc(r.dwg)}" data-kod="${esc(r.kodRaw)}">
-        <div class="hd"><div><span class="no">${esc(r.sheet || '—')}</span> <b>${esc(r.dwg)}</b><div class="muted" style="font-size:12px">${withProject ? esc(r.kod) + ' · ' : ''}${esc(r.tajuk)}</div></div>${delBtn(r)}</div>
+      return `<div class="dcards">${rs.map(r => { return `<div class="dc ${mineCls(r)}" data-rowbox="${r.row}" data-dwg="${esc(r.dwg)}" data-kod="${esc(r.kodRaw)}">
+        <div class="hd"><div><span class="no">${esc(r.sheet || '—')}</span> <b>${esc(r.dwg)}</b><div class="muted" style="font-size:12px">${withProject ? esc(r.kod) + ' · ' : ''}${tajukHtml(r)}</div></div>${delBtn(r)}</div>
         <div class="row"><span>Pelukis</span><span>${cell(r, 'drafter')}</span></div>
         <div class="row"><span>Status</span><span>${cell(r, 'status')}</span></div>
         <div class="row"><span>Peratus</span><span>${cell(r, 'prog')}</span></div>
@@ -825,14 +876,13 @@
         <div class="row"><span>Tarikh Mula</span><span>${cell(r, 'mula')}</span></div>
         <div class="row"><span>Tarikh Siap</span><span>${cell(r, 'siap')}</span></div>
         <div class="row"><span>Semakan</span><span>${cell(r, 'semak')}</span></div>
-        <div class="row"><span>Catatan</span><span>${cell(r, 'catatan')}</span></div></div>`; }).join('')}</div>` + foot;
-      return;
+        <div class="row"><span>Catatan</span><span>${cell(r, 'catatan')}</span></div></div>`; }).join('')}</div>`;
     }
-    host.innerHTML = `<div class="tbl"><table><thead><tr>${withProject ? '<th>Projek</th>' : ''}<th># Pelan</th><th>No. Drawing</th><th>Tajuk</th><th>Pelukis Pelan</th><th>Status Kemajuan</th><th>Peratus Siap (%)</th><th>Tempoh Masa</th><th>Tarikh Mula</th><th>Tarikh Siap</th><th>Status Semakan</th><th>Catatan</th><th class="act"></th></tr></thead>
+    return `<div class="tbl"><table><thead><tr>${withProject ? '<th>Projek</th>' : ''}<th># Pelan</th><th>No. Drawing</th><th>Tajuk</th><th>Pelukis Pelan</th><th>Status Kemajuan</th><th>Peratus Siap (%)</th><th>Tempoh Masa</th><th>Tarikh Mula</th><th>Tarikh Siap</th><th>Status Semakan</th><th>Catatan</th><th class="act"></th></tr></thead>
       <tbody>${rs.map(r => { return `<tr class="${mineCls(r)}" data-rowbox="${r.row}" data-dwg="${esc(r.dwg)}" data-kod="${esc(r.kodRaw)}">
-        ${withProject ? `<td><b>${esc(r.kod)}</b></td>` : ''}<td><span class="no">${esc(r.sheet || '—')}</span></td><td>${esc(r.dwg)}</td><td>${esc(r.tajuk)}</td>
+        ${withProject ? `<td><b>${esc(r.kod)}</b></td>` : ''}<td><span class="no">${esc(r.sheet || '—')}</span></td><td>${esc(r.dwg)}</td><td>${tajukHtml(r)}</td>
         <td>${cell(r, 'drafter')}</td><td>${cell(r, 'status')}</td><td>${cell(r, 'prog')}</td><td>${cell(r, 'tempoh')}</td>
-        <td>${cell(r, 'mula')}</td><td>${cell(r, 'siap')}</td><td>${cell(r, 'semak')}</td><td>${cell(r, 'catatan')}</td><td class="act">${delBtn(r)}</td></tr>`; }).join('')}</tbody></table></div>` + foot;
+        <td>${cell(r, 'mula')}</td><td>${cell(r, 'siap')}</td><td>${cell(r, 'semak')}</td><td>${cell(r, 'catatan')}</td><td class="act">${delBtn(r)}</td></tr>`; }).join('')}</tbody></table></div>`;
   }
 
   /* ---------- Prestasi pelukis (Bahagian B) ---------- */
@@ -903,18 +953,18 @@
   function failBaruHtml(){
     const ada = new Set(ORDER.map(k => key(projInfo(k).fail))), baru = daftarPelan().filter(f => !ada.has(key(f.no)));
     return !baru.length ? '' : `<section class="card"><div class="sechd"><div><h2>Fail baru dari Daftar File (${baru.length})</h2><p>Beri Kod Site untuk mula. Contoh: Kampung Baru Tengah = KBT.</p></div></div>
-      <div class="ptable" style="min-width:0;border:1px solid var(--line);border-radius:14px;background:#fff">${baru.map((f, i) => `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 16px${i ? ';border-top:1px solid var(--line)' : ''}"><div style="flex:0 0 130px"><div class="pn">${esc(f.no)}</div><div class="sk">${esc(f.bidang)}</div></div>
+      <div class="ptable" style="min-width:0;border:1px solid var(--line);border-radius:14px;background:#fff">${baru.map((f, i) => `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 16px${i ? ';border-top:1px solid var(--line)' : ''}"><div style="flex:0 0 130px"><div class="pn">${esc(f.no)}</div><div class="sk">${esc(f.bidang)} ${f.bidang === 'ENGINEERING' ? jenisFail(f).map(j => tanda(j)).join('') : ''}</div></div>
         <div style="flex:1 1 180px;min-width:0;overflow-wrap:anywhere">${esc(f.perkara)}</div><button class="btn sm primary" style="margin-left:auto" data-newproj="${esc(f.no)}">Beri Kod Site</button></div>`).join('')}</div></section>`;
   }
   function portfolioHtml(){
     const P = activeOrder().map(projInfo), A = archOrder().map(projInfo), withIsu = P.filter(p => p.isu), al = alertsHtml();
     const row = (p, i) => { const [pl, pc] = PHASE[p.phase] || PHASE.active;
       return `<tr><td class="muted">${i + 1}</td>
-        <td><div class="pn">${esc(p.nama || p.kod)}${p.isNew ? ' <span class="pct" style="background:var(--gold);color:var(--navy)">BARU</span>' : ''}</div><div class="sk">${esc(p.kod)}${p.skop ? ' · ' + esc(p.skop) : ''}</div></td>
+        <td><div class="pn">${esc(p.nama || p.kod)}${p.isNew ? ' <span class="pct" style="background:var(--gold);color:var(--navy)">BARU</span>' : ''}</div><div class="sk">${esc(p.kod)} ${skopHtml(p)}</div></td>
         <td class="sp"><div class="r"><span style="color:${pc}">${esc(p.status || pl)}</span><span>${p.s.done}/${p.s.n} (${p.pct}%)</span></div><div class="bar"><i style="width:${p.pct}%;background:${p.pct === 100 ? 'var(--ok)' : 'var(--royal)'}"></i></div></td>
         <td style="white-space:normal;min-width:200px">${p.isu ? `<span class="isu bad">⚠ Ada Isu</span> ${editIsuBtn(p.kod, 'Kemaskini')}<div class="muted" style="font-size:12px;margin-top:4px">${esc(p.isu)}</div>` : `<span class="isu ok">✓ Tiada Isu</span> ${editIsuBtn(p.kod, '+ Catat Isu')}`}</td>
         <td class="num" style="white-space:nowrap"><button class="btn sm" data-tab="${esc(p.kod)}">Buka Tab →</button> <button class="del" data-delproj="${esc(p.kod)}" title="Padam projek ${esc(p.kod)}">🗑</button></td></tr>`; };
-    const archRow = (p, i) => `<tr><td class="muted">${i + 1}</td><td><div class="pn">${esc(p.nama || p.kod)}</div><div class="sk">${esc(p.kod)}${p.skop ? ' · ' + esc(p.skop) : ''}</div></td>
+    const archRow = (p, i) => `<tr><td class="muted">${i + 1}</td><td><div class="pn">${esc(p.nama || p.kod)}</div><div class="sk">${esc(p.kod)} ${skopHtml(p)}</div></td>
         <td class="sp"><div class="r"><span style="color:${(PHASE[p.phase] || PHASE.done)[1]}">${esc(p.status || (PHASE[p.phase] || PHASE.done)[0])}</span><span>${p.s.done}/${p.s.n} (${p.pct}%)</span></div><div class="bar"><i style="width:${p.pct}%"></i></div></td>
         <td>${p.s.approved}/${p.s.n} diluluskan</td><td class="num" style="white-space:nowrap"><button class="btn sm" data-tab="${esc(p.kod)}">Lihat →</button> <button class="del" data-delproj="${esc(p.kod)}" title="Padam projek ${esc(p.kod)}">🗑</button></td></tr>`;
     // Ringkasan setiap No. Fail (bila "Semua Fail" & ada lebih dari satu fail)
@@ -950,7 +1000,7 @@
       <section class="card"><div class="projhd">
         <div><span class="tagsec">${p.archived ? '📁 Arkib' : 'Tab #' + n}</span> <span class="tagsec alt">${esc(p.fail)}</span>${p.isNew ? ' <span class="pct" style="background:var(--gold);color:var(--navy)">BARU</span>' : ''}
           <h1>${esc(p.nama || kod)}</h1>
-          <div class="meta">${esc(kod)}${p.skop ? ' · Skop: <b>' + esc(p.skop) + '</b>' : ''} · Status Projek: <b style="color:${pc}">${esc(p.status || pl)}</b></div>
+          <div class="meta">${esc(kod)} · Skop: ${skopHtml(p) || '–'} · Status Projek: <b style="color:${pc}">${esc(p.status || pl)}</b></div>
           <div class="meta" style="margin:4px 0 10px">${p.s.done} daripada ${p.s.n} lukisan telah siap sepenuhnya (${p.pct}%)</div>
           ${p.isu ? `<span class="isu bad">⚠ Ada Isu: ${esc(p.isu)}</span> ${editIsuBtn(kod, 'Kemaskini')}` : `<span class="isu ok">✓ Tiada Isu</span> ${editIsuBtn(kod, '+ Catat Isu')}`}
         </div>
@@ -1064,10 +1114,10 @@
     enqueueCall('saveIsu', { kod, isu: text });
     closeModal(); build(RAW); softRender(); toast(text ? 'Isu dicatat.' : 'Isu dikosongkan.');
   }
-  function openAdd(){
+  function openAdd(jenis){
     const kods = [...activeOrder(), ...archOrder()].filter(k => PRJ.has(k));
     if (!kods.length) { toast('Daftar projek dalam tab PROJEK dahulu.', true); return; }
-    const tajuks = [...new Set(REC.map(r => r.tajuk).filter(Boolean))];
+    const tajuks = [...new Set(REC.filter(r => !jenisRec(r)).map(r => r.tajuk).filter(Boolean))];
     const def = view !== '__P' && PRJ.has(view) ? view : kods[0];
     openModal('Tambah Lukisan', `
       <div><label for="adKod">Projek</label><select id="adKod">${kods.map(k => `<option value="${esc(k)}" ${k === def ? 'selected' : ''}>${esc(k)} — ${esc((PRJ.get(k).nama || '').slice(0, 40))}</option>`).join('')}</select></div>
@@ -1075,28 +1125,37 @@
         <div><label for="adCount">Bilangan Lukisan</label><input id="adCount" type="number" min="1" max="50" value="1"></div>
         <div><label for="adDrafter">Pelukis (pilihan)</label><select id="adDrafter"><option value="">— Belum assign —</option>${OPT.names.map(d => `<option>${esc(d)}</option>`).join('')}</select></div>
       </div>
-      <div><label for="adTajuk">Tajuk Drawing</label><input id="adTajuk" list="tajukList" maxlength="200" value="${esc(tajuks[0] || 'Topografi')}"><datalist id="tajukList">${tajuks.map(t => `<option value="${esc(t)}">`).join('')}</datalist></div>
+      <div><label for="adJenis">Jenis Kerja</label><select id="adJenis">${Object.keys(JENIS).map(j => `<option>${j}</option>`).join('')}<option value="">Lain-lain</option></select></div>
+      <div id="adLain" hidden><label for="adTajuk">Tajuk Drawing</label><input id="adTajuk" list="tajukList" maxlength="200" value=""><datalist id="tajukList">${tajuks.map(t => `<option value="${esc(t)}">`).join('')}</datalist></div>
       <div><span class="hint">Akan dicipta:</span><div class="chips2" id="adPreview"></div></div>`,
       `<button class="btn" data-m="close">Batal</button><button class="btn primary" data-m="add">Tambah</button>`);
+    // Lalai: jenis dalam skop projek yang belum ada lukisan, kemudian jenis pertama
+    const pilihJenis = () => { const p = projInfo($('adKod').value), js = jenisProjek(p);
+      $('adJenis').value = js.find(j => !p.rs.some(r => jenisRec(r) === j)) || js[0] || ''; tunjukLain(); };
+    const tunjukLain = () => { $('adLain').hidden = !!$('adJenis').value; };
+    $('adKod').addEventListener('change', pilihJenis); $('adJenis').addEventListener('change', tunjukLain);
+    pilihJenis(); if (jenis) { $('adJenis').value = jenis; tunjukLain(); }
     const prev = () => {
-      const kod = $('adKod').value, n = Math.floor(Number($('adCount').value)), max = Math.max(0, ...REC.filter(r => r.kod === kod).map(r => toNum(r.sheet) || 0));
-      $('adPreview').innerHTML = n >= 1 && n <= 50 ? Array.from({ length: Math.min(n, 12) }, (_, i) => `<span>${esc(kod)}-${max + i + 1}</span>`).join('') + (n > 12 ? `<span>+${n - 12} lagi</span>` : '') : '<span style="color:var(--bad)">1 – 50 sahaja</span>';
+      const kod = $('adKod').value, n = Math.floor(Number($('adCount').value)), { awal, max } = siriLukisan(kod, JENIS[$('adJenis').value] || $('adTajuk').value);
+      $('adPreview').innerHTML = n >= 1 && n <= 50 ? Array.from({ length: Math.min(n, 12) }, (_, i) => `<span>${esc(awal)}${max + i + 1}</span>`).join('') + (n > 12 ? `<span>+${n - 12} lagi</span>` : '') : '<span style="color:var(--bad)">1 – 50 sahaja</span>';
     };
-    ['adKod','adCount'].forEach(id => $(id).addEventListener('input', prev)); prev();
+    ['adKod','adCount','adTajuk'].forEach(id => $(id).addEventListener('input', prev));
+    ['adKod','adJenis'].forEach(id => $(id).addEventListener('change', prev)); prev();
   }
   function doAdd(){
-    const payload = { kod: $('adKod').value, count: Math.floor(Number($('adCount').value)), drafter: $('adDrafter').value, tajuk: $('adTajuk').value.trim(), as: ME };
+    const payload = { kod: $('adKod').value, count: Math.floor(Number($('adCount').value)), drafter: $('adDrafter').value, tajuk: JENIS[$('adJenis').value] || $('adTajuk').value.trim(), as: ME };
     if (!(payload.count >= 1 && payload.count <= 50)) { toast('Bilangan lukisan mesti 1–50.', true); return; }
     if (!canSave()) return;
-    const from = localAddDrawings(payload), to = from + payload.count - 1;
+    const { awal } = siriLukisan(payload.kod, payload.tajuk), from = localAddDrawings(payload), to = from + payload.count - 1;
     enqueueCall('addDrawings', Object.assign(payload, { expectFrom: from }));
     closeModal(); view = payload.kod; UI.mine = false; build(RAW); render();      // UI.mine: tapisan "Tugasan Saya" akan sorok lukisan baru
-    toast(`${payload.count} lukisan ditambah (${payload.kod}-${from}${payload.count > 1 ? ' hingga -' + to : ''}).`);
+    toast(`${payload.count} lukisan ditambah (${awal}${from}${payload.count > 1 ? ' hingga -' + to : ''}).`);
   }
 
   function openProject(prefFail){
     const fail = prefFail != null ? prefFail : (UI.fail || '');
-    const tajuks = [...new Set(REC.map(r => r.tajuk).filter(Boolean))];
+    const pelukis = `<select data-lk="drafter" aria-label="Pelukis"><option value="">— Belum assign —</option>${OPT.names.map(d => `<option>${esc(d)}</option>`).join('')}</select>`;
+    const bil = '<input data-lk="count" type="number" min="0" max="50" value="0" aria-label="Bilangan lukisan">';
     openModal('Projek / Fail Baru', `
       <div><label for="npFail">No. Fail</label><input id="npFail" list="failList" maxlength="40" value="${esc(fail)}" placeholder="cth: MCP0592026 — pilih sedia ada atau taip baru">
         <datalist id="failList">${[...new Set(FAILS.concat(daftarPelan().map(f => f.no)))].map(f => `<option value="${esc(f)}">`).join('')}</datalist><div class="hint" id="npFailHint"></div></div>
@@ -1105,16 +1164,21 @@
         <div><label>Kod Projek</label><input id="npKod" disabled></div></div>
       <div><label for="npNama">Nama Site</label><input id="npNama" maxlength="200" placeholder="cth: 1. BUKIT TUNGGAL (KUALA TERENGGANU)"></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-        <div><label for="npSkop">Skop Kerja</label><select id="npSkop">${OPTP.skop.map(v => `<option>${esc(v)}</option>`).join('')}</select></div>
+        <div><label for="npSkop">Skop Kerja</label><select id="npSkop"><option value="">— Pilih skop —</option>${OPTP.skop.map(v => `<option>${esc(v)}</option>`).join('')}</select></div>
         <div><label for="npStatus">Status Projek</label><select id="npStatus">${OPTP.status.map(v => `<option ${/belum/i.test(v) ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div></div>
       <div style="border-top:1px solid var(--line);padding-top:10px"><label>Lukisan awal (pilihan)</label>
-        <div style="display:grid;grid-template-columns:90px 1fr 1fr;gap:8px">
-          <input id="npCount" type="number" min="0" max="50" value="0" title="Bilangan lukisan">
-          <input id="npTajuk" list="tajukList2" maxlength="200" value="${esc(tajuks[0] || 'Topografi')}" placeholder="Tajuk"><datalist id="tajukList2">${tajuks.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
-          <select id="npDrafter"><option value="">— Belum assign —</option>${OPT.names.map(d => `<option>${esc(d)}</option>`).join('')}</select></div>
+        <div class="hint" id="npLkHint">Pilih Skop Kerja dahulu.</div>
+        ${Object.keys(JENIS).map(j => `<div class="lkrow" data-lj="${j}" hidden><span>${tanda(j)}</span>${bil}${pelukis}</div>`).join('')}
+        <div class="lkrow lain" data-lj="" hidden>${bil}<input data-lk="tajuk" maxlength="200" placeholder="Tajuk" aria-label="Tajuk lukisan">${pelukis}</div>
         <div class="hint">0 = daftar projek sahaja. Lukisan boleh ditambah kemudian melalui "＋ Tambah Lukisan".</div></div>`,
       `<button class="btn" data-m="close">Batal</button><button class="btn primary" data-m="proj">Daftar Projek</button>`);
     let failLepas = null;
+    const tunjukLukisan = () => {
+      const skop = $('npSkop').value, js = jenisDalam(skop);
+      $('mBody').querySelectorAll('[data-lj]').forEach(x => { x.hidden = !skop || (js.length ? !js.includes(x.dataset.lj) : !!x.dataset.lj); });
+      $('npLkHint').hidden = !!skop;
+    };
+    $('npSkop').addEventListener('change', tunjukLukisan);
     const upd = () => {
       const f = $('npFail').value.trim(), site = $('npSite').value.trim().toUpperCase();
       $('npKod').value = f && site ? `${f}-${site}` : '';
@@ -1124,9 +1188,11 @@
       if (f !== failLepas) {      // skop ikut bidang, sekali sahaja setiap kali No. Fail bertukar
         failLepas = f;
         if (df) {
-          const mahu = df.bidang === 'ENGINEERING' ? 'TOPO' : df.bidang, s = $('npSkop');
+          // ENGINEERING: ikut Client Brief. Belum ada brief = pengguna pilih sendiri, jangan teka
+          const js = jenisFail(df), s = $('npSkop'), ada = js.length && [...s.options].find(o => jenisDalam(o.value).join() === js.join());
+          const mahu = ada ? ada.value : js.length ? js.join(' & ') : df.bidang === 'ENGINEERING' ? '' : df.bidang;
           if (![...s.options].some(o => o.value === mahu)) s.add(new Option(mahu, mahu));
-          s.value = mahu;
+          s.value = mahu; tunjukLukisan();
         }
       }
     };
@@ -1134,19 +1200,23 @@
   }
   function doProject(){
     const fail = $('npFail').value.trim(), kod = $('npKod').value.trim(), nama = $('npNama').value.trim();
-    const count = Math.floor(Number($('npCount').value || 0));
+    const lukisan = [...$('mBody').querySelectorAll('[data-lj]')].filter(x => !x.hidden).map(x => { const v = k => { const e = x.querySelector(`[data-lk="${k}"]`); return e ? e.value.trim() : ''; };
+      return { count: Math.floor(Number(v('count') || 0)), tajuk: JENIS[x.dataset.lj] || v('tajuk'), drafter: v('drafter') }; }).filter(d => d.count !== 0);
+    const count = lukisan.reduce((a, d) => a + d.count, 0);
     if (!/^[A-Za-z0-9._\/-]{2,40}$/.test(fail)) return toast('No. Fail tidak sah.', true);
     if (!/^[A-Za-z0-9]{1,15}$/.test($('npSite').value.trim())) return toast('Kod Site mesti huruf/nombor sahaja (maks 15).', true);
     if (PRJ.has(kod)) return toast(`Kod Projek ${kod} sudah wujud.`, true);
     if (!nama) return toast('Nama Site wajib diisi.', true);
-    if (!(count >= 0 && count <= 50)) return toast('Lukisan awal mesti 0–50.', true);
+    if (!$('npSkop').value) return toast('Pilih Skop Kerja: TOPO, UMAP atau kedua-duanya.', true);
+    if (lukisan.some(d => !(d.count >= 1 && d.count <= 50))) return toast('Lukisan awal mesti 0–50.', true);
     if (!canSave()) return;
     const payload = { fail, kod, nama, skop: $('npSkop').value, status: $('npStatus').value };
-    if (count) payload.drawings = { count, tajuk: $('npTajuk').value.trim(), drafter: $('npDrafter').value };
+    if (count) payload.drawings = lukisan[0];
     if (RAW.projek && RAW.projek.length) putRows(RAW.projek, table(RAW.projek, MAP_P).idx, ['kod','nama'], [payload]);
     else return toast('Tab PROJEK tidak dapat dibaca.', true);
-    if (count) localAddDrawings(Object.assign({ kod, nama }, payload.drawings));
     enqueueCall('addProject', payload);
+    // Jenis kedua dihantar selepas projek didaftarkan (barisan simpanan ikut turutan)
+    lukisan.forEach((d, i) => { const from = localAddDrawings(Object.assign({ kod, nama }, d)); build(RAW); if (i) enqueueCall('addDrawings', Object.assign({ kod, expectFrom: from }, d)); });
     closeModal(); build(RAW);
     if (PRJ.get(kod)) { UI.fail = PRJ.get(kod).fail; try { localStorage.setItem('jm_fail', UI.fail); } catch (e) {} }
     view = kod; UI.mine = false; render(); toast(`Projek ${kod} didaftarkan${count ? ` dengan ${count} lukisan` : ''}.`);
@@ -1226,7 +1296,7 @@
   $('mBody').addEventListener('keydown', e => { if (e.target.id === 'nmNew' && e.key === 'Enter') { e.preventDefault(); addName(); } });
   const setFail = f => { UI.fail = f || ''; try { localStorage.setItem('jm_fail', UI.fail); } catch (e) {} if (view !== '__P' && !inFail(view)) view = '__P'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   $('failSel').addEventListener('change', e => setFail(e.target.value));
-  $('btnAdd').onclick = openAdd;
+  $('btnAdd').onclick = () => openAdd();
   $('btnProj').onclick = () => openProject();
   $('tabbar').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
   $('mClose').onclick = closeModal;
@@ -1244,6 +1314,7 @@
   main.addEventListener('click', e => {
     const dp = e.target.closest('[data-delproj]'); if (dp) return openDelProject(dp.dataset.delproj);
     const d = e.target.closest('[data-del]'); if (d) return openDelete(d.closest('[data-rowbox]'));
+    const tb = e.target.closest('[data-tambah]'); if (tb) return openAdd(tb.dataset.tambah);
     const np = e.target.closest('[data-newproj]'); if (np) return openProject(np.dataset.newproj);
     const t = e.target.closest('[data-tab],[data-isu],[data-semak],[data-mode],[data-tapis],[data-fail],#btnMine,#btnSite,#btnArch'); if (!t) return;
     if (t.dataset.fail) return setFail(t.dataset.fail);
@@ -1268,6 +1339,7 @@
     if (el.id === 'fStatus') { UI.status = el.value; renderList(); }
     else if (el.id === 'fDrafter') { UI.drafter = el.value; renderList(); }
     else if (el.id === 'fSemak') { UI.semak = el.value; render(); }
+    else if (el.id === 'fJenis') { UI.jenis = el.value; renderList(); }
     else if (el.id === 'fSort') { UI.sort = el.value; renderList(); }
     else if (el.id === 'pickProj') go(el.value);
     else if (el.id === 'perfScope') { UI.perfAll = el.value === 'all'; render(); }
