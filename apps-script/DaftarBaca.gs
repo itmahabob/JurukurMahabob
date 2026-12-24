@@ -34,10 +34,10 @@ function daftarBaca_() {
   var sh = SpreadsheetApp.openById(id.trim()).getSheetByName('DAFTAR');
   if (!sh) throw new Error('Tab DAFTAR tiada.');
   var v = sh.getDataRange().getValues(), h = v[0].map(String);
-  var no = h.indexOf('No_Fail'), bidang = h.indexOf('Bidang'), perkara = h.indexOf('Perkara'), status = h.indexOf('Status'), deadline = h.indexOf('Deadline');
+  var no = h.indexOf('No_Fail'), bidang = h.indexOf('Bidang'), perkara = h.indexOf('Perkara'), status = h.indexOf('Status'), deadline = h.indexOf('Deadline'), jenis = h.indexOf('Jenis_Kerja');
   if (Math.min(no, bidang, perkara, status, deadline) < 0) throw new Error('Header DAFTAR tidak lengkap.');
   return v.slice(1).filter(function (r) { return String(r[no]).trim() && String(r[status]).trim() === 'Aktif'; }).map(function (r) {
-    return { no: String(r[no]).trim(), bidang: String(r[bidang]).trim(), perkara: String(r[perkara]).trim(),
+    return { no: String(r[no]).trim(), bidang: String(r[bidang]).trim(), perkara: String(r[perkara]).trim(), jenis: jenis < 0 ? '' : String(r[jenis]).trim(),
       deadline: r[deadline] instanceof Date ? Utilities.formatDate(r[deadline], 'Asia/Kuala_Lumpur', 'yyyy-MM-dd') : '' };
   });
 }

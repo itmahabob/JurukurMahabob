@@ -37,6 +37,9 @@
         .main-tab-btn .cnt { font-size: 10px; font-weight: 700; padding: 1px 7px; border-radius: 9999px; background: rgba(255,255,255,.12); }
         .main-tab-btn.active .cnt { background: rgba(10,37,64,.12); }
 
+        .jn{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.03em;line-height:1.5;padding:1px 7px;border-radius:6px;border:1px solid;white-space:nowrap}
+        .jn.topo{background:#CCFBF1;color:#115E59;border-color:#5EEAD4}
+        .jn.umap{background:#EDE9FE;color:#5B21B6;border-color:#C4B5FD}
         .print-only { display: none; }
         @media print {
             body { background: #fff !important; }
@@ -571,6 +574,45 @@
         }
     }
 
+    /* ================= TOPO / UMAP =================
+       Sheet QC tiada maklumat skop. Ia diambil dari nama projek (Perkara), dan dari Status Pelan (skop projek + jenis lukisan)
+       ikut No. Fail. Kalau Status Pelan gagal dibaca, nama projek sahaja digunakan. */
+    const PELAN_URL = 'https://script.google.com/macros/s/AKfycbyLhMX5KB5nxe2LWCz_S6k2FbJ-ledwVYVszpkZ3jjvXw9EnBK9NWdxOUxRY19YlP2Fyg/exec'; // sama dengan HOD Pelan/Status Pelan
+    const jenisDalam = s => [/topo/i.test(s) && 'TOPO', /umap|utilit/i.test(s) && 'UMAP'].filter(Boolean);
+    let jenisFail = new Map(), jenisMasa = 0;
+    async function muatJenis() {
+        if (Date.now() - jenisMasa < 5 * 60000) return;
+        jenisMasa = Date.now();
+        try {
+            const response = await qcFetch(PELAN_URL, { method: 'POST', redirect: 'follow', credentials: 'omit',
+                headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ fn: 'getDashboardData', args: [] }) });
+            const body = await response.json();
+            if (!body || body.ok !== true) throw new Error('Status Pelan tidak dapat dibaca');
+            const baru = new Map();
+            const tambah = (fail, teks) => {
+                const m = /^MCP(\d{3,4})(20\d{2})$/i.exec(String(fail || '').trim());
+                if (!m) return;
+                const no = m[1] + '/' + m[2];
+                baru.set(no, new Set([...(baru.get(no) || []), ...jenisDalam(teks)]));
+            };
+            const baca = (grid, medan) => {
+                const kepala = ((grid && grid[0]) || []).map(String), kod = kepala.findIndex(h => /kod\s*projek/i.test(h)), i = kepala.findIndex(h => medan.test(h));
+                if (kod >= 0 && i >= 0) grid.slice(1).forEach(r => tambah(String(r[kod]).split('-')[0], r[i]));
+            };
+            baca(body.data.projek, /skop/i);
+            baca(body.data.drawing, /tajuk/i);
+            (body.data.daftar || []).forEach(f => { if (f.bidang === 'ENGINEERING') tambah(f.no, f.jenis); });
+            jenisFail = baru;
+            renderTable();
+        } catch (error) { jenisMasa = 0; console.warn('[QC] ' + error.message); }
+    }
+    function jenisRekod(i) {
+        if (i.MAKLUMAT === 'UTILITI') return ['UMAP'];
+        if (i.MAKLUMAT !== 'ENGINEERING') return [];
+        const ada = new Set([...jenisDalam(i.PERKARA), ...(jenisFail.get(i['NO. FAIL'].replace(/\s/g, '')) || [])]);
+        return ['TOPO', 'UMAP'].filter(j => ada.has(j));
+    }
+
     /* ================= CLEAN ================= */
     function cleanData(data, defaultCat, srcName) {
         let section = '';
@@ -766,7 +808,7 @@
             cl.innerHTML = `<div class="text-center py-10 px-4 text-sm text-slate-400">${empty}</div>`;
             return;
         }
-        const catChip = i => `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold inline-flex items-center gap-1 ${i.CAT_SRC === 'none' ? 'bg-slate-100 text-slate-500' : 'bg-blue-100 text-jm-royal'}" title="${esc(CAT_SRC_LABEL[i.CAT_SRC] || '')}">${i.CAT_SRC === 'auto' ? '<i class="fa-solid fa-wand-magic-sparkles text-[9px]"></i>' : ''}${esc(i.MAKLUMAT)}</span>`;
+        const catChip = i => `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold inline-flex items-center gap-1 ${i.CAT_SRC === 'none' ? 'bg-slate-100 text-slate-500' : 'bg-blue-100 text-jm-royal'}" title="${esc(CAT_SRC_LABEL[i.CAT_SRC] || '')}">${i.CAT_SRC === 'auto' ? '<i class="fa-solid fa-wand-magic-sparkles text-[9px]"></i>' : ''}${esc(i.MAKLUMAT)}</span>` + jenisRekod(i).map(j => ` <span class="jn ${j.toLowerCase()}">${j}</span>`).join('');
         cl.innerHTML = filteredData.map(i => {
             const m = ST_META[i.STATUS] || ST_META['DALAM PROSES QC'];
             const rw = hasRework(i) ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-100 text-red-700 inline-flex items-center gap-1"><i class="fa-solid fa-triangle-exclamation"></i>Rework</span>' : '';
@@ -875,7 +917,7 @@
         lastFocus = document.activeElement;
         modalRecord = r;
         $('#mFileNo').textContent = r['NO. FAIL'];
-        $('#mCategory').textContent = `Bidang: Ukur ${r.MAKLUMAT} · ${CAT_SRC_LABEL[r.CAT_SRC] || 'Kategori QC'}`;
+        $('#mCategory').textContent = `Bidang: Ukur ${r.MAKLUMAT}${jenisRekod(r).length ? ' (' + jenisRekod(r).join(' + ') + ')' : ''} · ${CAT_SRC_LABEL[r.CAT_SRC] || 'Kategori QC'}`;
         $('#mTetuan').textContent = r.TETUAN;
         $('#mSurveyor').textContent = r['NAMA SURVEYOR'];
         $('#mTarikh').textContent = fmtDate(r.TARIKH);
@@ -1083,7 +1125,7 @@
     }
     $('#btnCSV').onclick = exportCSV;
     $('#btnPrint').onclick = () => window.print();
-    $('#refreshBtn').onclick = () => fetchData();
+    $('#refreshBtn').onclick = () => { jenisMasa = 0; fetchData().then(muatJenis); };
 
     $('#footerYear').textContent = new Date().getFullYear();
     // Chart.js dimuat dengan defer: kalau belum siap, lukis carta sebaik sahaja ia siap.
@@ -1101,9 +1143,9 @@
             clearCache();
         }
     }
-    fetchData(showingCache);
+    fetchData(showingCache).then(muatJenis);
     setInterval(() => {
-        if (!addDialog.open && !modalRecord && document.visibilityState === 'visible') fetchData(true);
+        if (!addDialog.open && !modalRecord && document.visibilityState === 'visible') fetchData(true).then(muatJenis);
     }, 60000);
 })();
 </script>
