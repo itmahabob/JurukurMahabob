@@ -62,6 +62,7 @@ label>input,label>select,label>textarea{margin-top:5px;font-weight:400;font-size
 #dBrief{width:min(720px,calc(100vw - 24px));height:calc(100dvh - 24px)}
 #dBrief[open]{display:flex;flex-direction:column}
 .bh{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px;background:var(--navy);color:#fff}
+#dBrief.lebar{width:min(1180px,calc(100vw - 24px))}
 #briefMsg{padding:10px 18px;margin:0;background:var(--warnbg);color:var(--warn);font-weight:600}
 #dBrief iframe{flex:1;width:100%;border:0}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--navy);color:#fff;border:2px solid var(--gold);padding:10px 18px;border-radius:10px;width:max-content;max-width:calc(100vw - 32px);z-index:9}
@@ -119,6 +120,9 @@ label>input,label>select,label>textarea{margin-top:5px;font-weight:400;font-size
   /* URL Web App (hujung /exec) dari Apps Script Daftar File. Lihat apps-script/DaftarFile.gs. */
   const API_URL = 'https://script.google.com/macros/s/AKfycbxbgAVUrwcA67lo1-3Y3Zfd--s2JFGQ9QDn8SWBuB3xe0X1TL3O47d7ZZVpHvEI4OaXAQ/exec';
   const BRIEF_URL = '../Digital Client Brief/client-brief.html';
+  /* Borang DCB (Google AI Studio) untuk kerja TOPO & UMAP. Data dihantar balik melalui postMessage. */
+  const DCB_URL = 'https://sistem-penjana-client-brief-ukur-topo-umap.ai.studio/';
+  const DCB_BIDANG = ['ENGINEERING'];
   const K_TUNGGU = 'jmc_daftar_brief';   // brief yang sudah dihantar tetapi belum ditanda dalam Daftar File
 
   const $ = id => document.getElementById(id);
@@ -233,10 +237,61 @@ label>input,label>select,label>textarea{margin-top:5px;font-weight:400;font-size
   /* ---------- Client Brief: borang sedia ada dibuka di sini dan diisi awal ---------- */
   function bukaBrief(f) {
     briefNo = f.No_Fail; $('tBrief').textContent = 'Client Brief ' + f.No_Fail; ralat('briefMsg', '');
+    const dcb = DCB_BIDANG.includes(f.Bidang);
+    $('dBrief').classList.toggle('lebar', dcb); clearTimeout(tungguDcb);
+    if (dcb) {
+      $('briefFrame').onload = null; $('briefFrame').src = DCB_URL; $('dBrief').showModal();
+      tungguDcb = setTimeout(() => ralat('briefMsg', 'Borang DCB belum bersambung dengan Daftar File. Dokumen masih boleh dijana, tetapi maklumatnya tidak akan masuk ke sini.'), 15000);
+      return;
+    }
     $('briefFrame').onload = () => sediaBrief(f);
     $('briefFrame').src = encodeURI(BRIEF_URL) + '?t=' + Date.now();
     $('dBrief').showModal();
   }
+  let tungguDcb;
+  const teks = v => String(v == null ? '' : v).trim();
+  /* Data DCB → medan brief Daftar File */
+  function dariDcb(no, d) {
+    const site = (Array.isArray(d.sites) ? d.sites : []).slice(0, 100).map(s => s || {});
+    const tarikh = v => /^20\d{2}-\d{2}-\d{2}$/.test(teks(v)) ? teks(v) : '';
+    const mula = tarikh(d.startDate), siap = tarikh(d.endDate);
+    if (!mula || !siap) throw new Error('Tarikh mula dan tarikh tamat wajib diisi.');
+    if (siap < mula) throw new Error('Tarikh tamat tidak boleh sebelum tarikh mula.');
+    if (!site.length) throw new Error('Sekurang-kurangnya satu site diperlukan.');
+    const topo = site.some(s => s.scope !== 'UMAP'), umap = site.some(s => s.scope !== 'TOPO');
+    const kerja = s => (Array.isArray(s.tasks) ? s.tasks : []).slice(0, 50).map(k => ({ nama: teks(k && k.name), n: teks(k && k.quantity), unit: teks(k && k.unit) })).filter(k => k.nama || k.n);
+    // Jumlah hanya bermakna jika semua kerja guna unit yang sama; pecahan penuh ada dalam Skop
+    const semua = site.flatMap(kerja), units = [...new Set(semua.map(k => k.unit))];
+    const jumlah = units.length === 1 && units[0] && semua.every(k => Number(k.n) > 0) ? semua.reduce((a, k) => a + Number(k.n), 0) : 0;
+    const tempat = [...new Set(site.map(s => [teks(s.district), teks(s.state)].filter(Boolean).join(', ')).filter(Boolean))];
+    const baris = site.map((s, i) => (i + 1) + ') ' + [teks(s.name), teks(s.district)].filter(Boolean).join(', ') + ': '
+      + (s.scope === 'BOTH' ? 'TOPO + UMAP' : teks(s.scope))
+      + kerja(s).map(k => ' | ' + [k.nama, [k.n, k.unit].filter(Boolean).join(' ')].filter(Boolean).join(' ')).join(''));
+    return { no, lokasi: tempat.join('; '), jenis: topo && umap ? 'TOPO + UMAP' : topo ? 'TOPO' : 'UMAP', surveyor: teks(d.surveyor),
+      kuantiti: jumlah ? String(Math.round(jumlah * 1000) / 1000) : '', unit: jumlah ? units[0] : '', mula, siap,
+      skop: (teks(d.catatan).startsWith('Tujuan:') ? [] : [teks(d.purpose)]).concat(baris).filter(Boolean).join('\n'), catatan: teks(d.catatan || d.notes) };
+  }
+  window.addEventListener('message', async e => {
+    const bingkai = $('briefFrame').contentWindow, asal = new URL(DCB_URL).origin, m = e.data;
+    if (e.origin !== asal || e.source !== bingkai || !$('dBrief').open || !m || typeof m !== 'object') return;
+    const no = briefNo, f = D.fail.find(x => x.No_Fail === no); if (!f) return;
+    if (m.type === 'jmc-dcb-sedia') {
+      clearTimeout(tungguDcb); ralat('briefMsg', '');
+      bingkai.postMessage({ type: 'jmc-dcb-isi', projectNo: no, client: f.Tetuan, projectTitle: f.Perkara, surveyor: f.Surveyor || '', startDate: f.Tarikh_Mula || '', endDate: f.Deadline || '' }, asal);
+    } else if (m.type === 'jmc-dcb-siap') {
+      const balas = (ok, mesej) => bingkai.postMessage({ type: 'jmc-dcb-terima', id: m.id, ok, mesej }, asal);
+      try {
+        const d = m.data || {};
+        if (teks(d.projectNo).toUpperCase() !== no) throw new Error('No. Fail dalam borang tidak sama dengan ' + no + '.');
+        const b = dariDcb(no, d);
+        ralat('briefMsg', '');
+        simpanTunggu(bacaTunggu().filter(x => x.no !== no).concat(b));
+        await hantarTunggu();
+        if (bacaTunggu().some(x => x.no === no)) throw new Error('Belum dapat disimpan. Daftar File akan cuba lagi bila dimuat semula.');
+        toast('Client Brief ' + no + ' disimpan dalam Daftar File'); balas(true, 'Disimpan dalam Daftar File');
+      } catch (err) { ralat('briefMsg', 'Daftar File: ' + err.message); balas(false, err.message); }
+    }
+  });
   function sediaBrief(f) {
     const d = $('briefFrame').contentDocument, el = id => d && d.getElementById(id);
     if (!el('clientBriefForm') || !el('statusBox')) { ralat('briefMsg', 'Borang Client Brief tidak dapat dimuatkan.'); return; }
