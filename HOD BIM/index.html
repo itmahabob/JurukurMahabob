@@ -206,6 +206,7 @@ details.panel>summary,.two{grid-template-columns:minmax(0,1fr)}.big{text-align:l
   try{return await call(fn,...a)}catch(e){console.error(e);last='';setTimeout(poll,1500);throw e}finally{busy--;version++}}
  const db={
   doc:path=>{const[n,id]=path.split('/');return{set:d=>send('saveDoc',n,id,JSON.stringify(d)),delete:()=>send('deleteDoc',n,id)}},
+  pin:p=>call('semakPin',p),
   collection:n=>({onSnapshot(ok,err){subs[n]={ok,err};if(Object.keys(subs).length===2)poll()}})};
  window.claude={use:async n=>n==='db'?db:null};
 })();
@@ -374,7 +375,7 @@ let TEAM=load('jm_bim_team_v2',copy(DEFAULT_TEAM));
 let PROJECTS=load('jm_bim_projects_v2',copy(DEFAULT_PROJECTS));
 PROJECTS.forEach(p=>{if(!p.disciplines||(!p.disciplines.length&&!p.scanning))p.disciplines=ALL_DISCIPLINES.map(d=>d.key);p.tasks=p.tasks||{};p.checklistScores=p.checklistScores||{};p.doneAt=p.doneAt||{};p.team=p.team||[];p.blocks=p.blocks||[]});
 let ME='';try{ME=localStorage.getItem('jm_bim_me_v2')||''}catch(e){}
-let tab='dashboard',q='',year='',status='',mine=false,chkId='',chkBlk='',cat='',period='all',person='',fail='',openIds=new Set(),planOpen=new Set();
+let tab='dashboard',q='',year='',status='',mine=false,chkId='',chkBlk='',cat='',period='all',person='',fail='',unlocked=false,openIds=new Set(),planOpen=new Set();
 /* ---- Simpanan: database artifact (dikongsi), atau browser ini sahaja kalau tiada ---- */
 let db=null,mode=window.claude&&window.claude.use?'loading':'local',emptyDb=false;
 const remote=new Map(),pending=new Map(),queue=new Map(),local={team:copy(TEAM),projects:null};
@@ -628,10 +629,10 @@ function individual(name,from){
   <div class="row" style="flex-wrap:nowrap"><div class="bar" style="flex:1"><i style="width:${r.pct}%"></i></div><b>${r.pct}% siap</b></div>
   <div style="margin-top:10px">${t.plan?hb(t.plan,'',t.plan+' hari diberi'):''}${t.taken!==null?hb(t.taken,'t'+(t.state==='late'?' late':''),t.taken+' hari diambil'+(r.full?'':' setakat ini')):''}</div>
   ${left.length?`<details class="detail"><summary>${left.length} tugasan belum siap</summary><ul>${left.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:''}</section>`}).join('')}`}
-// Ikut peranan login (auth/jmc-auth.js): Admin dan HOD BIM sahaja. Ini lapisan paparan, bukan perlindungan data.
-const bolehPrestasi=()=>{const p=window.JMC&&window.JMC.profile;return !!p&&(p.role==='admin'||(p.role==='hod'&&p.dept==='bim'))};
+// PIN disimpan dalam Script Properties (PIN_PRESTASI) dan disemak oleh Apps Script. Jangan tulis PIN di sini.
 function performance(){
- if(!bolehPrestasi())return head('Prestasi team BIM','Paparan ini untuk HOD BIM dan Admin sahaja.');
+ if(!unlocked)return head('Prestasi team BIM','Masukkan PIN untuk buka paparan ini.')+
+  `<form id="pinForm" class="panel" style="padding:18px;max-width:340px;display:grid;gap:10px"><label for="pin"><b>PIN</b></label><input id="pin" type="password" inputmode="numeric" maxlength="12" autocomplete="off"><p class="err" id="pinErr" role="alert"></p><button class="btn main">Buka</button></form>`;
  const days={day:0,week:6,month:29}[period];let from='';if(days!==undefined){const d=new Date();d.setDate(d.getDate()-days);from=iso(d)}
  const rows=TEAM.map(m=>{const P=PROJECTS.filter(p=>p.team.includes(m.name));
   return{name:m.name,n:P.length,active:P.filter(p=>!prog(p).full).length,late:P.filter(p=>prog(p).late).length,
@@ -712,7 +713,16 @@ function projectForm(p){const x=p||{kod:'',nama:'',start:'',end:'',disciplines:[
  if(p){Object.assign(p,data);const k=keys(p);Object.keys(p.tasks).forEach(t=>{if(!k.includes(t)){delete p.tasks[t];delete p.doneAt[t]}})}else PROJECTS.push({id:'proj-'+Date.now(),tasks:{},checklistScores:{},doneAt:{},...data})})}
 
 $('meSel').onchange=e=>{ME=e.target.value;mine=false;try{localStorage.setItem('jm_bim_me_v2',ME)}catch(x){}render()};
-$('nav').onclick=e=>{const b=e.target.closest('[data-nav]');if(b){tab=b.dataset.nav;render()}};
+$('nav').onclick=e=>{const b=e.target.closest('[data-nav]');if(b){tab=b.dataset.nav;if(tab!=='performance')unlocked=false;render()}};
+$('main').addEventListener('submit',async e=>{if(e.target.id!=='pinForm')return;e.preventDefault();
+ const f=e.target,inp=f.querySelector('#pin'),b=f.querySelector('button'),err=f.querySelector('#pinErr'),pin=inp.value.trim();
+ if(!pin||b.disabled)return;
+ if(!db||!db.pin){err.textContent='Tiada sambungan ke server.';return}
+ b.disabled=true;b.textContent='Menyemak…';err.textContent='';let ok=false,msg='PIN salah. Cuba lagi.';
+ try{ok=await db.pin(pin)===true}catch(x){msg=x.message||'PIN tak dapat disemak. Cuba lagi.'}
+ if(!f.isConnected)return;
+ if(ok){unlocked=true;render();return}
+ b.disabled=false;b.textContent='Buka';err.textContent=msg;inp.value='';inp.focus()});
 const M=$('main');
 M.addEventListener('toggle',e=>{const pl=e.target.dataset.planid;if(pl){e.target.open?planOpen.add(pl):planOpen.delete(pl);return}const id=e.target.dataset.id;if(id)e.target.open?openIds.add(id):openIds.delete(id)},true);
 M.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;$('list').innerHTML=list()}});
@@ -730,7 +740,7 @@ M.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.form)
  else if(d.edit)return projectForm(find(d.edit));
  else if(d.del){const p=find(d.del);return dialog('Padam projek?',`<p>${esc(p.kod)} — ${esc(p.nama)} akan dipadam terus.</p>`,'Padam',()=>{PROJECTS=PROJECTS.filter(x=>x!==p)})}
  else if(d.open){const id=d.open;q='';status='';mine=false;openIds.add(id);render();$('main').querySelector(`details[data-id="${id}"]`).scrollIntoView({block:'start'});return}
- else if(d.goto){chkId=d.goto;chkBlk=d.blk||'';cat='';tab='checklist'}
+ else if(d.goto){unlocked=false;chkId=d.goto;chkBlk=d.blk||'';cat='';tab='checklist'}
  else if(d.member){const p=find(d.proj);p.team=p.team.includes(d.member)?p.team.filter(n=>n!==d.member):[...p.team,d.member];save()}
  else if(d.cat!==undefined)cat=d.cat;
  else if(d.period)period=d.period;
@@ -749,6 +759,7 @@ M.addEventListener('change',e=>{const t=e.target,d=t.dataset,find=id=>PROJECTS.f
  const y=scrollY;render();scrollTo(0,y)});
 local.projects=copy(PROJECTS);
 function refresh(){const a=document.activeElement;
+ if(a&&a.closest&&a.closest('#pinForm'))return;
  if(a&&a.id==='q'&&$('list')){$('list').innerHTML=list();return}
  const y=scrollY;render();scrollTo(0,y)}
 async function connect(){
