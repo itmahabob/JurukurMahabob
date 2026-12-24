@@ -281,6 +281,8 @@ button{font-family:inherit;cursor:pointer}
   <nav class="nav" id="nav" aria-label="Navigasi utama">
     <button data-v="home" class="on" title="Dashboard Utama"><i class="fa-solid fa-house"></i><span class="tx">Dashboard Utama</span></button>
 
+    <button data-v="app:daftar" title="Daftar File"><i class="fa-solid fa-folder-plus"></i><span class="tx">Daftar File</span></button>
+
     <!-- Menu utama boleh buka modul terus atau kembangkan kumpulan yang ada submenu. -->
     <div class="ngrp" data-g="site">
       <button class="gh" type="button" aria-expanded="false" aria-controls="sub-site" title="HOD Site"><i class="fa-solid fa-location-dot"></i><span class="tx">HOD Site</span><i class="fa-solid fa-chevron-down chev"></i></button>
@@ -367,6 +369,7 @@ const OPS_TITLES={overview:'Ringkasan Operasi',site:'HOD Site',pelan:'HOD Pelan'
 const MOD_TITLES={tracking:['Fail Tracking','Jejak fail dari kutipan data hingga tutup fail'],quotation:['Penjana Sebut Harga','Sebut harga rasmi atas kepala surat'],planner:['Perancangan & Ramalan','Ramal tempoh, krew & kos ikut tarikh akhir']};
 /* Aplikasi dalam folder repo — dimuat terus (iframe src), jadi kemas kini fail dalam folder terus nampak di hub */
 const APPS={
+  'daftar':{url:'Daftar File/index.html',t:'Daftar File',c:'No. Fail & Client Brief · Google Sheets'},
   'laporan-staff':{url:'Laporan Harian Office/index.html',t:'Laporan Harian Office',c:'UKUR & BIM · Google Sheets'},
   'site':{url:'HOD Site/Laporan Harian/index.html',t:'Laporan Harian Tapak',c:'HOD Site · Google Sheets'},
   'site-status':{url:'HOD Site/Status Site/index.html',t:'Status Site',c:'HOD Site · Status tapak'},

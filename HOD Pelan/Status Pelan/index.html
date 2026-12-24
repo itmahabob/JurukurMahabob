@@ -896,6 +896,16 @@
   }
 
   /* ---------- PORTFOLIO ---------- */
+  /* Fail aktif dalam Daftar File yang belum ada projek di sini. Pelukis beri Kod Site, kemudian projek didaftarkan. */
+  /* Fail BIM diurus dalam modul BIM, jadi tidak disenaraikan di sini. */
+  const daftarPelan = () => ((RAW && RAW.daftar) || []).filter(f => f.bidang !== 'BIM');
+  const daftarFail = no => daftarPelan().find(f => key(f.no) === key(no));
+  function failBaruHtml(){
+    const ada = new Set(ORDER.map(k => key(projInfo(k).fail))), baru = daftarPelan().filter(f => !ada.has(key(f.no)));
+    return !baru.length ? '' : `<section class="card"><div class="sechd"><div><h2>Fail baru dari Daftar File (${baru.length})</h2><p>Beri Kod Site untuk mula. Contoh: Kampung Baru Tengah = KBT.</p></div></div>
+      <div class="ptable" style="min-width:0;border:1px solid var(--line);border-radius:14px;background:#fff">${baru.map((f, i) => `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 16px${i ? ';border-top:1px solid var(--line)' : ''}"><div style="flex:0 0 130px"><div class="pn">${esc(f.no)}</div><div class="sk">${esc(f.bidang)}</div></div>
+        <div style="flex:1 1 180px;min-width:0;overflow-wrap:anywhere">${esc(f.perkara)}</div><button class="btn sm primary" style="margin-left:auto" data-newproj="${esc(f.no)}">Beri Kod Site</button></div>`).join('')}</div></section>`;
+  }
   function portfolioHtml(){
     const P = activeOrder().map(projInfo), A = archOrder().map(projInfo), withIsu = P.filter(p => p.isu), al = alertsHtml();
     const row = (p, i) => { const [pl, pc] = PHASE[p.phase] || PHASE.active;
@@ -918,7 +928,7 @@
     const archive = A.length ? `<section class="card arch"><div class="sechd"><div><h2>📁 Arkib Projek Selesai (${A.length})</h2><p>Projek dengan Status Projek "Selesai" / "Dibatalkan". Disembunyikan dari tab bar — data dalam Sheet tidak diubah.</p></div>
         <button class="btn sm" id="btnArch">${UI.showArchive ? 'Sembunyi ▲' : 'Tunjuk ▼'}</button></div>
         ${UI.showArchive ? `<div class="tbl" style="max-height:none"><table class="ptable"><thead><tr><th>#</th><th>Nama Projek / Tapak</th><th>Status & Kemajuan</th><th>Semakan</th><th class="num">Tindakan</th></tr></thead><tbody>${A.map(archRow).join('')}</tbody></table></div>` : ''}</section>` : '';
-    return scopebar + fileCards + kpiBlock(portRec()) + `
+    return failBaruHtml() + scopebar + fileCards + kpiBlock(portRec()) + `
       <section class="card">
         <div class="stathd"><div style="display:flex;gap:12px"><div class="iconbox">▣</div><div><h2 style="margin:0;font-size:16px;color:var(--navy)">Ringkasan Status Projek Aktif & Isu Tapak (${P.length} Lokasi)</h2>
           <p class="muted" style="margin:2px 0 0;font-size:12px">${withIsu.length} daripada ${P.length} projek mempunyai isu yang memerlukan perhatian.</p></div></div>
@@ -1089,7 +1099,7 @@
     const tajuks = [...new Set(REC.map(r => r.tajuk).filter(Boolean))];
     openModal('Projek / Fail Baru', `
       <div><label for="npFail">No. Fail</label><input id="npFail" list="failList" maxlength="40" value="${esc(fail)}" placeholder="cth: MCP0592026 — pilih sedia ada atau taip baru">
-        <datalist id="failList">${FAILS.map(f => `<option value="${esc(f)}">`).join('')}</datalist><div class="hint" id="npFailHint"></div></div>
+        <datalist id="failList">${[...new Set(FAILS.concat(daftarPelan().map(f => f.no)))].map(f => `<option value="${esc(f)}">`).join('')}</datalist><div class="hint" id="npFailHint"></div></div>
       <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px">
         <div><label for="npSite">Kod Site</label><input id="npSite" maxlength="15" placeholder="cth: BTU" style="text-transform:uppercase"></div>
         <div><label>Kod Projek</label><input id="npKod" disabled></div></div>
@@ -1104,10 +1114,21 @@
           <select id="npDrafter"><option value="">— Belum assign —</option>${OPT.names.map(d => `<option>${esc(d)}</option>`).join('')}</select></div>
         <div class="hint">0 = daftar projek sahaja. Lukisan boleh ditambah kemudian melalui "＋ Tambah Lukisan".</div></div>`,
       `<button class="btn" data-m="close">Batal</button><button class="btn primary" data-m="proj">Daftar Projek</button>`);
+    let failLepas = null;
     const upd = () => {
       const f = $('npFail').value.trim(), site = $('npSite').value.trim().toUpperCase();
       $('npKod').value = f && site ? `${f}-${site}` : '';
       $('npFailHint').innerHTML = !f ? '' : FAILS.includes(f) ? `Fail sedia ada · ${ORDER.filter(k => projInfo(k).fail === f).length} projek` : '<b style="color:var(--royal)">★ Fail baru</b> akan didaftarkan';
+      const df = daftarFail(f);
+      if (df) $('npFailHint').innerHTML += `<br>${esc(df.bidang)}: ${esc(df.perkara)}`;
+      if (f !== failLepas) {      // skop ikut bidang, sekali sahaja setiap kali No. Fail bertukar
+        failLepas = f;
+        if (df) {
+          const mahu = df.bidang === 'ENGINEERING' ? 'TOPO' : df.bidang, s = $('npSkop');
+          if (![...s.options].some(o => o.value === mahu)) s.add(new Option(mahu, mahu));
+          s.value = mahu;
+        }
+      }
     };
     ['npFail','npSite'].forEach(id => $(id).addEventListener('input', upd)); upd();
   }

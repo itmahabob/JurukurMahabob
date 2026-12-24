@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daftar File | Jurukur Mahabob &amp; Co</title>
+<script src="../auth/jmc-auth.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--navy:#0A2540;--royal:#1D4ED8;--tint:#EFF6FF;--gold:#FACC15;--line:#D8E0EA;--ink:#0F172A;--muted:#526077;--ok:#047857;--okbg:#E7F8F0;--warn:#9A5B00;--warnbg:#FFF6DB;--bad:#B91C1C}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:#fff;color:var(--ink);font:15px/1.5 Inter,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.w{max-width:1240px;margin:0 auto;padding-left:20px;padding-right:20px}
+header{background:var(--navy);color:#fff;padding:22px 0}
+.top{display:flex;flex-wrap:wrap;gap:14px;align-items:end;justify-content:space-between}
+h1{font-size:28px;line-height:1.1;margin:0 0 4px;letter-spacing:-.02em}
+header p{margin:0;color:#C9D8EC;font-size:14px}
+.btn{min-height:42px;padding:8px 16px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:600}
+.btn.p{background:var(--royal);border-color:var(--royal);color:#fff}
+.btn.g{background:var(--gold);border-color:var(--gold);color:var(--navy)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.series{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:18px}
+.series button{text-align:left;background:#12335A;color:#fff;border:2px solid transparent;border-radius:10px;padding:11px 14px}
+.series button[aria-pressed=true]{border-color:var(--gold)}
+.series b,.series span,.series strong{display:block}
+.series span{font-size:13px;color:#C9D8EC}
+.series strong{font-size:19px;font-variant-numeric:tabular-nums}
+main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px;padding-top:22px;padding-bottom:36px;align-items:start}
+.tools{display:flex;gap:10px;margin-bottom:10px}
+input,select,textarea{width:100%;min-height:42px;padding:8px 12px;border:1px solid #B9C5D6;border-radius:8px;background:#fff}
+.tools select{width:190px;flex:none}
+.note{font-size:14px;color:var(--muted);margin:0 0 10px}
+.row{display:grid;grid-template-columns:130px minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;text-align:left;background:#fff;border:0;border-top:1px solid var(--line);padding:13px 10px}
+.row[aria-current=true]{background:var(--tint)}
+.row b{font-variant-numeric:tabular-nums}
+.row small,.kv small{display:block;font-size:13px;color:var(--muted)}
+.row span,.kv div,aside p,pre{overflow-wrap:anywhere}
+.st{font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;white-space:nowrap;background:var(--tint);color:#1E40AF}
+.st.warn{background:var(--warnbg);color:var(--warn)}.st.ok{background:var(--okbg);color:var(--ok)}.st.off{background:#EEF1F5;color:var(--muted)}
+aside{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+aside>div{padding:16px 20px;border-top:1px solid var(--line)}
+aside>div:first-child{border:0;background:var(--tint)}
+aside p{margin:4px 0 10px}
+h2{font-size:22px;line-height:1.2;margin:0}
+h3{font-size:16px;margin:0 0 10px}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
+pre{white-space:pre-wrap;font:14px/1.5 Inter,sans-serif;background:var(--okbg);padding:14px;border-radius:10px;margin:0 0 12px}
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);color:var(--ink)}
+dialog::backdrop{background:rgba(10,37,64,.6)}
+form{padding:22px;display:grid;gap:14px}
+label{font-size:14px;font-weight:600;display:block}
+label>input,label>select,label>textarea{margin-top:5px;font-weight:400;font-size:16px}
+.no{background:var(--navy);color:#fff;border-radius:10px;padding:12px 16px;font-size:14px}
+.no strong{display:block;font-size:24px;color:var(--gold)}
+.act{display:flex;justify-content:flex-end;gap:10px}
+.err{color:var(--bad);font-size:14px;margin:0;font-weight:600}
+#dBrief{width:min(720px,calc(100vw - 24px));height:calc(100dvh - 24px)}
+#dBrief[open]{display:flex;flex-direction:column}
+.bh{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px;background:var(--navy);color:#fff}
+#briefMsg{padding:10px 18px;margin:0;background:var(--warnbg);color:var(--warn);font-weight:600}
+#dBrief iframe{flex:1;width:100%;border:0}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--navy);color:#fff;border:2px solid var(--gold);padding:10px 18px;border-radius:10px;width:max-content;max-width:calc(100vw - 32px);z-index:9}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}.series{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.row{grid-template-columns:minmax(0,1fr) auto}.row>span:nth-child(2){grid-column:1/-1;grid-row:2}.tools{flex-direction:column}.tools select{width:100%}.series button{padding:10px}.series strong{font-size:16px}}
+</style>
+</head>
+<body>
+<header><div class="w">
+  <div class="top"><div><h1>Daftar File</h1><p id="sync" role="status">Memuatkan…</p></div>
+  <div class="btns"><button class="btn" id="reload">Muat semula</button><button class="btn g" id="new" hidden>Daftar fail baru</button></div></div>
+  <div class="series" id="series"></div>
+</div></header>
+<main class="w">
+  <section>
+    <div class="tools"><input id="q" type="search" placeholder="Cari No. Fail, perkara atau tetuan" aria-label="Cari fail">
+      <select id="fs" aria-label="Tapis status"><option value="">Semua status</option><option value="tiada">Belum ada brief</option><option value="brief">Brief dihantar</option><option>Selesai</option><option>Batal</option></select></div>
+    <p class="err" id="ralat" role="alert" hidden></p>
+    <div id="list"></div>
+  </section>
+  <aside id="detail" hidden></aside>
+</main>
+
+<dialog id="dNew" aria-labelledby="tNew"><form id="fNew">
+  <h2 id="tNew">Daftar fail baru</h2>
+  <label>Bidang<select id="nCat"></select></label>
+  <label>Tarikh<input id="nDate" type="date" required></label>
+  <div class="no"><span id="nInfo"></span><strong id="nNo"></strong></div>
+  <label>Perkara<textarea id="nTitle" rows="3" required maxlength="500"></textarea></label>
+  <label>Tetuan<input id="nClient" required maxlength="300"></label>
+  <p class="err" id="nErr" role="alert" hidden></p>
+  <div class="act"><button type="button" class="btn" data-close>Batal</button><button class="btn p" id="nSave">Daftar fail</button></div>
+</form></dialog>
+
+<dialog id="dEdit" aria-labelledby="tEdit"><form id="fEdit">
+  <h2 id="tEdit"></h2>
+  <label>Perkara<textarea id="eTitle" rows="3" required maxlength="500"></textarea></label>
+  <label>Tetuan<input id="eClient" required maxlength="300"></label>
+  <label>Status<select id="eStatus"><option>Aktif</option><option>Selesai</option><option>Batal</option></select></label>
+  <p class="note">Fail Selesai dan Batal tidak lagi muncul sebagai fail baru dalam Status Pelan dan Laporan Harian Office. Rekod kerja sedia ada kekal.</p>
+  <p class="err" id="eErr" role="alert" hidden></p>
+  <div class="act"><button type="button" class="btn" data-close>Batal</button><button class="btn p" id="eSave">Simpan</button></div>
+</form></dialog>
+
+<dialog id="dBrief" aria-labelledby="tBrief">
+  <div class="bh"><b id="tBrief"></b><button type="button" class="btn" data-close>Tutup</button></div>
+  <p id="briefMsg" role="alert" hidden></p>
+  <iframe id="briefFrame" title="Digital Client Brief"></iframe>
+</dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+(function () {
+  'use strict';
+  /* URL Web App (hujung /exec) dari Apps Script Daftar File. Lihat apps-script/DaftarFile.gs. */
+  const API_URL = 'https://script.google.com/macros/s/AKfycbxbgAVUrwcA67lo1-3Y3Zfd--s2JFGQ9QDn8SWBuB3xe0X1TL3O47d7ZZVpHvEI4OaXAQ/exec';
+  const BRIEF_URL = '../Digital Client Brief/client-brief.html';
+  const K_TUNGGU = 'jmc_daftar_brief';   // brief yang sudah dihantar tetapi belum ditanda dalam Daftar File
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const dmy = s => s ? s.slice(0, 10).split('-').reverse().join('/') : '–';
+  const hariIni = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
+  const reqId = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+  // HOD Site guna format "MCP 062/26"; nombor yang sama dengan MCP0622026
+  const noSite = no => { const m = no.match(/^MCP(\d{3,4})20(\d{2})$/); return m ? 'MCP ' + m[1] + '/' + m[2] : no; };
+
+  let D = { fail: [], siri: [], bolehTulis: false }, pilih = '', bidang = '', permintaan = '', briefNo = '';
+  const failIni = () => D.fail.find(f => f.No_Fail === pilih);
+
+  let tt; function toast(m) { $('toast').textContent = m; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => { $('toast').hidden = true; }, 4000); }
+  function ralat(id, m) { $(id).textContent = m || ''; $(id).hidden = !m; }
+
+  async function api(fn, data) {
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(API_URL)) throw new Error('Daftar File belum disambungkan. Isi API_URL selepas Apps Script dideploy.');
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 45000);
+    let j;
+    try {
+      const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, data }), signal: ctl.signal });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      j = await r.json();
+    } catch (e) { throw new Error('Tak dapat sambung ke Google Sheets. Semak internet dan cuba lagi.'); }
+    finally { clearTimeout(tm); }
+    if (!j || !j.ok) { const e = new Error((j && (j.message || j.error)) || 'Ralat server.'); e.server = true; throw e; }
+    return j.data;
+  }
+
+  async function muat() {
+    $('reload').disabled = true; ralat('ralat', '');
+    try {
+      D = await api('senarai');
+      $('sync').textContent = D.fail.length + ' fail · dikemas kini ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+      if (!failIni()) pilih = D.fail.length ? D.fail[D.fail.length - 1].No_Fail : '';
+      lukis();
+      if (D.bolehTulis) hantarTunggu();
+    } catch (e) { $('sync').textContent = 'Gagal dimuatkan'; ralat('ralat', e.message); }
+    finally { $('reload').disabled = false; }
+  }
+  function ganti(rekod) {
+    const i = D.fail.findIndex(f => f.No_Fail === rekod.No_Fail);
+    if (i < 0) D.fail.push(rekod); else D.fail[i] = rekod;
+    pilih = rekod.No_Fail; lukis();
+  }
+
+  /* ---------- Paparan ---------- */
+  const lencana = f => f.Status !== 'Aktif' ? [f.Status, 'off'] : f.Brief_Dihantar ? ['Brief dihantar', 'ok'] : ['Belum ada brief', 'warn'];
+  const teksBrief = f => ['CLIENT BRIEF', '', 'No. Fail: ' + noSite(f.No_Fail), 'Projek: ' + f.Perkara, 'Client: ' + f.Tetuan, 'Lokasi: ' + (f.Lokasi || '–'),
+    'Jenis kerja: ' + (f.Jenis_Kerja || '–'), 'Kuantiti: ' + (f.Kuantiti ? f.Kuantiti + ' ' + f.Unit : '–'), 'Mula: ' + dmy(f.Tarikh_Mula), 'Deadline: ' + dmy(f.Deadline),
+    'Surveyor: ' + (f.Surveyor || '–'), 'Skop: ' + (f.Skop || '–'), 'Catatan: ' + (f.Catatan || '–')].join('\n');
+
+  function lukis() {
+    $('new').hidden = !D.bolehTulis;
+    $('series').innerHTML = D.siri.map(s => `<button data-bidang="${esc(s.bidang)}" aria-pressed="${s.bidang === bidang}"><b>${esc(s.bidang)}</b><strong>${esc(s.no || 'Belum sedia')}</strong><span>${s.no ? 'nombor seterusnya' : esc(s.sebab)}</span></button>`).join('');
+    const q = $('q').value.trim().toLowerCase(), st = $('fs').value;
+    const senarai = D.fail.filter(f => (!bidang || f.Bidang === bidang)
+      && (!st || (st === 'tiada' ? f.Status === 'Aktif' && !f.Brief_Dihantar : st === 'brief' ? f.Status === 'Aktif' && !!f.Brief_Dihantar : f.Status === st))
+      && (f.No_Fail + ' ' + noSite(f.No_Fail) + ' ' + f.Perkara + ' ' + f.Tetuan).toLowerCase().includes(q)).reverse();
+    $('list').innerHTML = senarai.map(f => { const [t, c] = lencana(f);
+      return `<button class="row" data-no="${esc(f.No_Fail)}" aria-current="${f.No_Fail === pilih}"><span><b>${esc(f.No_Fail)}</b><small>${esc(f.Bidang)}</small></span><span>${esc(f.Perkara)}<small>${esc(f.Tetuan)}</small></span><span class="st ${c}">${esc(t)}</span></button>`; }).join('')
+      || `<p class="note">${D.fail.length ? 'Tiada fail yang sepadan.' : 'Belum ada fail didaftarkan.'}</p>`;
+    lukisButiran();
+  }
+  function lukisButiran() {
+    const f = failIni(); $('detail').hidden = !f; if (!f) return;
+    const kv = (k, v) => `<div><small>${k}</small>${esc(v || '–')}</div>`, tulis = D.bolehTulis && f.Status === 'Aktif';
+    $('detail').innerHTML = `<div><h2>${esc(f.No_Fail)}</h2><p>${esc(f.Perkara)}</p><span class="st ${lencana(f)[1]}">${esc(lencana(f)[0])}</span></div>
+      <div><div class="kv">${kv('Tetuan', f.Tetuan)}${kv('Bidang', f.Bidang)}${kv('Tarikh daftar', dmy(f.Tarikh))}${kv('Didaftar oleh', f.Didaftar_Oleh)}</div>
+        ${D.bolehTulis ? '<div class="btns" style="margin-top:14px"><button class="btn" data-buat="ubah">Ubah maklumat</button></div>' : ''}</div>
+      <div><h3>Client Brief</h3>${f.Brief_Dihantar
+        ? `<pre>${esc(teksBrief(f))}</pre><div class="btns"><button class="btn p" data-buat="salin">Salin untuk surveyor</button>${tulis ? '<button class="btn" data-buat="brief">Hantar brief baru</button>' : ''}</div>`
+        : `<p class="note">Brief belum diisi. Status Pelan sudah boleh bermula.</p>${tulis ? '<button class="btn p" data-buat="brief">Isi Client Brief</button>' : ''}`}</div>`;
+  }
+
+  /* ---------- Daftar & ubah ---------- */
+  function paparNo() {
+    const s = D.siri.find(x => x.bidang === $('nCat').value) || {}, tahunIni = $('nDate').value.slice(0, 4) === hariIni().slice(0, 4);
+    $('nInfo').textContent = tahunIni ? (s.no ? 'No. Fail dijangka' : s.sebab || '') : 'No. Fail';
+    $('nNo').textContent = tahunIni ? (s.no || '–') : 'Diberi selepas simpan';
+  }
+  $('nCat').onchange = $('nDate').onchange = paparNo;
+  $('new').onclick = () => {
+    $('fNew').reset(); ralat('nErr', ''); permintaan = reqId();
+    $('nCat').innerHTML = D.siri.map(s => `<option>${esc(s.bidang)}</option>`).join('');
+    if (bidang) $('nCat').value = bidang;
+    $('nDate').max = $('nDate').value = hariIni(); paparNo(); $('dNew').showModal();
+  };
+  async function simpan(butang, idRalat, kerja) {
+    if ($(butang).disabled) return;
+    const asal = $(butang).textContent; $(butang).disabled = true; $(butang).textContent = 'Menyimpan…'; ralat(idRalat, '');
+    try { await kerja(); } catch (e) { ralat(idRalat, e.message); }
+    finally { $(butang).disabled = false; $(butang).textContent = asal; }
+  }
+  $('fNew').onsubmit = e => {
+    e.preventDefault();
+    // permintaan kekal sama bila cuba semula, supaya satu fail tidak dapat dua nombor
+    simpan('nSave', 'nErr', async () => {
+      const r = await api('daftar', { bidang: $('nCat').value, tarikh: $('nDate').value, perkara: $('nTitle').value, tetuan: $('nClient').value, req_id: permintaan });
+      $('dNew').close(); $('q').value = ''; $('fs').value = ''; bidang = ''; ganti(r); toast(r.No_Fail + ' didaftarkan'); muat();
+    });
+  };
+  $('fEdit').onsubmit = e => {
+    e.preventDefault(); const no = pilih;
+    simpan('eSave', 'eErr', async () => {
+      const r = await api('kemaskini', { no, perkara: $('eTitle').value, tetuan: $('eClient').value, status: $('eStatus').value });
+      $('dEdit').close(); ganti(r); toast('Maklumat ' + no + ' disimpan');
+    });
+  };
+
+  /* ---------- Client Brief: borang sedia ada dibuka di sini dan diisi awal ---------- */
+  function bukaBrief(f) {
+    briefNo = f.No_Fail; $('tBrief').textContent = 'Client Brief ' + f.No_Fail; ralat('briefMsg', '');
+    $('briefFrame').onload = () => sediaBrief(f);
+    $('briefFrame').src = encodeURI(BRIEF_URL) + '?t=' + Date.now();
+    $('dBrief').showModal();
+  }
+  function sediaBrief(f) {
+    const d = $('briefFrame').contentDocument, el = id => d && d.getElementById(id);
+    if (!el('clientBriefForm') || !el('statusBox')) { ralat('briefMsg', 'Borang Client Brief tidak dapat dimuatkan.'); return; }
+    const isi = { noFile: noSite(f.No_Fail), namaClient: f.Tetuan, namaProject: f.Perkara, lokasiSite: f.Lokasi, jenisKerja: f.Jenis_Kerja, picSite: f.Surveyor,
+      bilanganKawasan: f.Kuantiti, unit: f.Unit, tarikhKerja: f.Tarikh_Mula, tarikhJangkaSiap: f.Deadline, tugasan: f.Skop, catatan: f.Catatan };
+    Object.keys(isi).forEach(k => { if (isi[k] && el(k)) el(k).value = isi[k]; });
+    el('noFile').readOnly = true;
+    let hantar = null;
+    // Borang dikosongkan selepas berjaya, jadi ambil nilainya semasa butang hantar ditekan
+    el('clientBriefForm').addEventListener('submit', e => {
+      const v = k => el(k).value.trim();
+      if (v('tarikhJangkaSiap') < v('tarikhKerja')) { e.preventDefault(); e.stopImmediatePropagation(); ralat('briefMsg', 'Deadline tidak boleh sebelum tarikh mula.'); return; }
+      ralat('briefMsg', '');
+      hantar = { no: f.No_Fail, lokasi: v('lokasiSite'), jenis: v('jenisKerja'), surveyor: v('picSite'), kuantiti: v('bilanganKawasan'), unit: v('unit'),
+        mula: v('tarikhKerja'), siap: v('tarikhJangkaSiap'), skop: v('tugasan'), catatan: v('catatan') };
+    }, true);
+    new MutationObserver(() => {
+      if (!hantar || !el('statusBox').classList.contains('success')) return;
+      const b = hantar; hantar = null;
+      simpanTunggu(bacaTunggu().filter(x => x.no !== b.no).concat(b));
+      if (briefNo === b.no) $('dBrief').close();
+      toast('Client Brief ' + b.no + ' dihantar'); hantarTunggu();
+    }).observe(el('statusBox'), { attributes: true, childList: true });
+  }
+  function bacaTunggu() { try { const x = JSON.parse(localStorage.getItem(K_TUNGGU)); return Array.isArray(x) ? x : []; } catch (e) { return []; } }
+  function simpanTunggu(x) { try { x.length ? localStorage.setItem(K_TUNGGU, JSON.stringify(x)) : localStorage.removeItem(K_TUNGGU); } catch (e) {} }
+  let sedang = false;
+  async function hantarTunggu() {
+    if (sedang) return; sedang = true;
+    try {
+      for (const b of bacaTunggu()) {
+        try { ganti(await api('simpanBrief', b)); }
+        catch (e) { ralat('ralat', 'Client Brief ' + b.no + ' sudah dihantar, tetapi Daftar File belum dikemas kini: ' + e.message + ' Tekan Muat semula untuk cuba lagi.'); continue; }
+        simpanTunggu(bacaTunggu().filter(x => JSON.stringify(x) !== JSON.stringify(b)));
+      }
+    } finally { sedang = false; }
+  }
+
+  document.addEventListener('click', async e => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.close !== undefined) t.closest('dialog').close();
+    else if (t.dataset.bidang) { bidang = bidang === t.dataset.bidang ? '' : t.dataset.bidang; lukis(); }
+    else if (t.dataset.no) { pilih = t.dataset.no; lukis(); if (innerWidth <= 860) $('detail').scrollIntoView(); }
+    else if (t.dataset.buat) {
+      const f = failIni();
+      if (t.dataset.buat === 'brief') bukaBrief(f);
+      else if (t.dataset.buat === 'ubah') { ralat('eErr', ''); $('tEdit').textContent = 'Ubah ' + f.No_Fail; $('eTitle').value = f.Perkara; $('eClient').value = f.Tetuan; $('eStatus').value = f.Status; $('dEdit').showModal(); }
+      else { try { await navigator.clipboard.writeText(teksBrief(f)); toast('Teks brief disalin'); } catch (err) { toast('Tak dapat salin. Pilih teks dan salin sendiri.'); } }
+    }
+  });
+  $('q').oninput = lukis; $('fs').onchange = lukis; $('reload').onclick = muat;
+  muat();
+})();
+</script>
+</body>
+</html>
