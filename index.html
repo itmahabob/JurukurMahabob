@@ -517,7 +517,9 @@ const URL_LAPORAN=pubCSV('2PACX-1vSH0LPy0PAc7sxVnTTJkN2hFmMqvzVsCbE7DanW1WVd9RrA
 /* sama dengan CFG.API_URL dalam HOD Pelan/Status Pelan/index.html */
 const API_PELAN='https://script.google.com/macros/s/AKfycbyLhMX5KB5nxe2LWCz_S6k2FbJ-ledwVYVszpkZ3jjvXw9EnBK9NWdxOUxRY19YlP2Fyg/exec';
 
-const S={akaun:{},laporan:{},pelan:{},qc:{},alat:{},tapak:{}};
+/* sama dengan API dalam HOD BIM/index.html */
+const API_BIM='https://script.google.com/macros/s/AKfycbyilczQPBIZTqZo3S4jijqgYEGGCvuNoRdJyDawtjcwbJlSZoc6ylkcoDeUGnaB4MiC/exec';
+const S={bim:{},akaun:{},laporan:{},pelan:{},qc:{},alat:{},tapak:{}};
 let lastLoad=null;
 /* Angka kewangan hanya untuk pengguna yang boleh buka HOD Akaun (auth/firebase-config.js → moduleAccess). */
 let bolehAkaun=!window.JMC;
@@ -637,17 +639,31 @@ window.addEventListener('message',e=>{
   if(!f||e.source!==f.contentWindow||!e.data||!e.data.jmStatusSite)return;
   terimaTapak(e.data.jmStatusSite,true);scheduleRender();
 });
-/* ---- HOD BIM: masih simpan dalam browser masing-masing. Hanya dipapar jika pernah disimpan dalam PC ini. */
-function bacaBIM(){
-  const p=lsGet('jm_bim_projects_v2');if(!Array.isArray(p)||!p.length)return null;
-  const r=p.map(x=>{const t=x.tasks||{},d=Array.isArray(x.disciplines)&&x.disciplines.length?x.disciplines:['arch','struc','mech','elec'];
-    const k=[...(x.includeProsesData?['prosesData']:[]),...d.map(y=>'d3_'+y),...d.map(y=>'d2_'+y),'semakan','exportPdfDwg'];
-    return {siap:k.every(y=>t[y]),due:parseTarikh(x.end)};});
+/* ---- HOD BIM: Google Sheet melalui API_BIM. Selagi API_BIM kosong, ikut data dalam browser PC ini. */
+/* Senarai tugasan mesti sama dengan stages() dalam HOD BIM/index.html */
+const LUKISAN_BIM={arch:['site','floor','roof','elev','sect','doorwin'],struc:['strucplan'],mech:['acmv','fps'],elec:['light','power','ict','pa','cctv']};
+function kiraBIM(p){
+  const r=p.map(x=>{const t=x.tasks||{},ada=Array.isArray(x.disciplines)?x.disciplines:[],skip=x.skip||[],blok=x.blocks||[];
+    const d=ada.length||x.scanning?ada:Object.keys(LUKISAN_BIM);
+    const k=[...(x.scanning?[t.scanning]:[]),...(x.includeProsesData?[t.prosesData]:[]),...d.map(y=>t['d3_'+y]),
+      ...d.flatMap(y=>(LUKISAN_BIM[y]||[]).filter(l=>!skip.includes(l)).map(l=>t['dw_'+l]||t['d2_'+y])),
+      ...(!d.length?[]:blok.length?blok.map(b=>t['sem_'+b.id]):[t.semakan]),t.exportPdfDwg];
+    return {siap:k.every(Boolean),due:parseTarikh(x.end)};});
   const aktif=r.filter(x=>!x.siap);
   return {n:r.length,aktif:aktif.length,lewat:aktif.filter(x=>x.due&&x.due<today()).length};
 }
+function bacaBIM(){
+  if(API_BIM)return S.bim.data||null;
+  const p=lsGet('jm_bim_projects_v2');return Array.isArray(p)&&p.length?kiraBIM(p):null;
+}
+async function loadBIM(){
+  const txt=await fetchT(API_BIM,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:'getData',args:[]})},30000);
+  let j;try{j=JSON.parse(txt);}catch(e){throw new Error('respons bukan JSON');}
+  if(!j||!j.ok)throw new Error((j&&(j.message||j.error))||'ralat pelayan');
+  return kiraBIM(JSON.parse(j.data).projects||[]);
+}
 
-const LOAD={laporan:loadLaporan,pelan:loadPelan,qc:loadQC,alat:loadAlat,akaun:loadAkaun};
+const LOAD={laporan:loadLaporan,pelan:loadPelan,qc:loadQC,alat:loadAlat,akaun:loadAkaun,...(API_BIM?{bim:loadBIM}:{})};
 async function loadAll(){
   try{const w=win('app:site-status');if(w&&typeof w.refreshAllData==='function')w.refreshAllData();}catch(e){}
   await Promise.all(Object.keys(LOAD).map(async k=>{
@@ -718,7 +734,7 @@ function jabatan(X){
   if(X.Q)R.push({s:X.Q.rework?'warn':'ok',n:'Kualiti',go:'app:pelan-qc',d:(X.Q.n?Math.round(X.Q.lulus/X.Q.n*100):0)+'% lulus QC ('+X.Q.lulus+' daripada '+X.Q.n+' fail).'});else tak('qc','Kualiti','app:pelan-qc');
   if(X.K)R.push({s:X.K.tamat.length?'bad':X.K.dekat.length||X.K.rosak?'warn':'ok',n:'Alat',go:'app:inventory',d:X.K.n+' unit. '+X.K.tamat.length+' tamat kalibrasi, '+X.K.rosak+' ada bahagian rosak.'});else tak('alat','Alat','app:inventory');
   if(bolehAkaun){if(X.D)R.push({s:X.D.kritRM?'bad':X.D.tuaRM?'warn':'ok',n:'Akaun',go:'app:akaun',d:(X.D.jual?Math.round(X.D.bayar/X.D.jual*100):0)+'% jualan dah dikutip. '+X.D.nHutang+' invois belum dibayar.'});else tak('akaun','Akaun','app:akaun');}
-  R.push(X.B?{s:X.B.lewat?'bad':'ok',n:'BIM',go:'app:bim',d:X.B.aktif+' projek aktif, '+X.B.lewat+' lewat. Ikut rekod dalam PC ini.'}:{s:'',off:true,n:'BIM',go:'app:bim',d:'Belum bersambung. Data masih dalam PC HOD BIM.'});
+  if(!X.B&&API_BIM)tak('bim','BIM','app:bim');else R.push(X.B?{s:X.B.lewat?'bad':'ok',n:'BIM',go:'app:bim',d:X.B.aktif+' projek aktif, '+X.B.lewat+' lewat.'+(API_BIM?'':' Ikut rekod dalam PC ini.')}:{s:'',off:true,n:'BIM',go:'app:bim',d:'Belum bersambung. Data masih dalam PC HOD BIM.'});
   R.push({s:'',off:true,n:'HR',go:'',d:'Belum bersambung ke dashboard.'});
   return R;
 }
