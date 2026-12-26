@@ -23,6 +23,9 @@ header p{margin:0;color:#C9D8EC;font-size:14px}
 .btn{min-height:42px;padding:8px 16px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:600}
 .btn.p{background:var(--royal);border-color:var(--royal);color:#fff}
 .btn.g{background:var(--gold);border-color:var(--gold);color:var(--navy)}
+.btn.d{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.dl{color:var(--bad)}
+.btn.d:disabled{opacity:.45;cursor:not-allowed}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
 .series{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:18px}
 .series button{text-align:left;background:#12335A;color:#fff;border:2px solid transparent;border-radius:10px;padding:11px 14px}
@@ -108,6 +111,16 @@ label>input,label>select,label>textarea{margin-top:5px;font-weight:400;font-size
   <p class="note">Fail Selesai dan Batal tidak lagi muncul sebagai fail baru dalam Status Pelan dan Laporan Harian Office. Rekod kerja sedia ada kekal.</p>
   <p class="err" id="eErr" role="alert" hidden></p>
   <div class="act"><button type="button" class="btn" data-close>Batal</button><button class="btn p" id="eSave">Simpan</button></div>
+</form></dialog>
+
+<dialog id="dPadam" aria-labelledby="tPadam"><form id="fPadam">
+  <h2 id="tPadam"></h2>
+  <p class="note" id="pInfo"></p>
+  <p class="note">Fail ini akan hilang daripada Daftar File. Rekodnya disimpan dalam tab DAFTAR_PADAM di Google Sheet. Data yang sudah ada dalam Client Brief, Status Pelan, Laporan Harian Office dan Kualiti Pelan tidak dipadam.</p>
+  <p class="note">Kalau ini nombor terakhir dalam sirinya, nombor itu akan diberi kepada fail baru yang seterusnya. Untuk projek sebenar yang dibatalkan, guna Ubah maklumat dan tukar status kepada Batal.</p>
+  <label><span>Taip <b id="pNo"></b> untuk sahkan</span><input id="pSah" autocomplete="off" spellcheck="false"></label>
+  <p class="err" id="pErr" role="alert" hidden></p>
+  <div class="act"><button type="button" class="btn" data-close>Batal</button><button class="btn d" id="pSave" disabled>Padam fail</button></div>
 </form></dialog>
 
 <dialog id="dBrief" aria-labelledby="tBrief">
@@ -202,7 +215,7 @@ label>input,label>select,label>textarea{margin-top:5px;font-weight:400;font-size
     const kv = (k, v) => `<div><small>${k}</small>${esc(v || '–')}</div>`, tulis = D.bolehTulis && f.Status === 'Aktif';
     $('detail').innerHTML = `<div><h2>${esc(f.No_Fail)}</h2><p>${esc(f.Perkara)}</p><span class="st ${lencana(f)[1]}">${esc(lencana(f)[0])}</span>${jenisHtml(f)}</div>
       <div><div class="kv">${kv('Tetuan', f.Tetuan)}${kv('Bidang', f.Bidang)}${kv('Tarikh daftar', dmy(f.Tarikh))}${kv('Didaftar oleh', f.Didaftar_Oleh)}</div>
-        ${D.bolehTulis ? '<div class="btns" style="margin-top:14px"><button class="btn" data-buat="ubah">Ubah maklumat</button></div>' : ''}</div>
+        ${D.bolehTulis ? '<div class="btns" style="margin-top:14px"><button class="btn" data-buat="ubah">Ubah maklumat</button><button class="btn dl" data-buat="padam">Padam fail</button></div>' : ''}</div>
       <div><h3>Client Brief</h3>${f.Brief_Dihantar
         ? `<pre>${esc(teksBrief(f))}</pre><div class="btns"><button class="btn p" data-buat="salin">Salin untuk surveyor</button>${tulis ? '<button class="btn" data-buat="brief">Hantar brief baru</button>' : ''}</div>`
         : `<p class="note">Brief belum diisi. Status Pelan sudah boleh bermula.</p>${tulis ? '<button class="btn p" data-buat="brief">Isi Client Brief</button>' : ''}`}</div>`;
@@ -240,6 +253,26 @@ label>input,label>select,label>textarea{margin-top:5px;font-weight:400;font-size
     simpan('eSave', 'eErr', async () => {
       const r = await api('kemaskini', { no, perkara: $('eTitle').value, tetuan: $('eClient').value, status: $('eStatus').value });
       $('dEdit').close(); ganti(r); toast('Maklumat ' + no + ' disimpan');
+    });
+  };
+
+  /* ---------- Padam ---------- */
+  let padamFail = null;
+  const sahPadam = () => !!padamFail && $('pSah').value.trim().toUpperCase() === padamFail.No_Fail;
+  function bukaPadam(f) {
+    padamFail = f; $('fPadam').reset(); ralat('pErr', ''); $('pSave').disabled = true;
+    $('tPadam').textContent = 'Padam ' + f.No_Fail + '?'; $('pNo').textContent = f.No_Fail; $('pInfo').textContent = f.Perkara + ' (' + f.Tetuan + ')';
+    $('dPadam').showModal();
+  }
+  $('pSah').oninput = () => { $('pSave').disabled = !sahPadam(); };
+  $('fPadam').onsubmit = e => {
+    e.preventDefault(); if (!sahPadam()) return;
+    const f = padamFail;
+    simpan('pSave', 'pErr', async () => {
+      await api('padam', { no: f.No_Fail, perkara: f.Perkara });
+      simpanTunggu(bacaTunggu().filter(x => x.no !== f.No_Fail));
+      D.fail = D.fail.filter(x => x.No_Fail !== f.No_Fail); pilih = '';
+      $('dPadam').close(); lukis(); toast(f.No_Fail + ' dipadam'); muat();
     });
   };
 
@@ -347,6 +380,7 @@ label>input,label>select,label>textarea{margin-top:5px;font-weight:400;font-size
     else if (t.dataset.buat) {
       const f = failIni();
       if (t.dataset.buat === 'brief') bukaBrief(f);
+      else if (t.dataset.buat === 'padam') bukaPadam(f);
       else if (t.dataset.buat === 'ubah') { ralat('eErr', ''); $('tEdit').textContent = 'Ubah ' + f.No_Fail; $('eTitle').value = f.Perkara; $('eClient').value = f.Tetuan; $('eStatus').value = f.Status; $('dEdit').showModal(); }
       else { try { await navigator.clipboard.writeText(teksBrief(f)); toast('Teks brief disalin'); } catch (err) { toast('Tak dapat salin. Pilih teks dan salin sendiri.'); } }
     }
