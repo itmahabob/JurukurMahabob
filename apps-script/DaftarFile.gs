@@ -19,6 +19,7 @@
 var DF_TZ = 'Asia/Kuala_Lumpur';
 var DF_TAB = 'DAFTAR';
 var DF_TAB_SIRI = 'SIRI';
+var DF_TAB_PADAM = 'DAFTAR_PADAM';   // dicipta sendiri bila fail pertama dipadam
 var DF_HDR = ['No_Fail', 'Bidang', 'Tarikh', 'Perkara', 'Tetuan', 'Status', 'Brief_Dihantar', 'Lokasi', 'Jenis_Kerja',
   'Surveyor', 'Kuantiti', 'Unit', 'Tarikh_Mula', 'Deadline', 'Skop', 'Catatan', 'Didaftar_Oleh', 'Dikemaskini', 'Req_ID'];
 var DF_HDR_SIRI = ['Bidang', 'Dari', 'Hingga', 'Tahun_Mula_Sistem', 'No_Terakhir'];
@@ -37,7 +38,7 @@ function doPost(e) {
     var req = JSON.parse((e.postData && e.postData.contents) || '{}');
     var p = req.data || {};
     if (req.fn === 'senarai') return dfJson_({ ok: true, data: dfSenarai_(who.user) });
-    var tulis = { daftar: dfDaftar_, kemaskini: dfKemaskini_, simpanBrief: dfSimpanBrief_ };
+    var tulis = { daftar: dfDaftar_, kemaskini: dfKemaskini_, simpanBrief: dfSimpanBrief_, padam: dfPadam_ };
     if (!Object.prototype.hasOwnProperty.call(tulis, req.fn)) throw new Error('Fungsi tidak dibenarkan.');
     if (!dfBolehTulis_(who.user)) throw new Error('Akaun anda boleh lihat sahaja. Minta admin untuk akses mendaftar.');
     var lock = LockService.getScriptLock();
@@ -204,6 +205,29 @@ function dfKemaskini_(p) {
   if (DF_STATUS.indexOf(p.status) < 0) throw new Error('Status tidak sah.');
   dfTulis_(d, b, { Perkara: dfWajib_(p.perkara, 500, 'Perkara'), Tetuan: dfWajib_(p.tetuan, 300, 'Tetuan'), Status: p.status });
   return dfRekod_(d.rows[b - 2], d.idx);
+}
+
+/**
+ * p = { no, perkara }. Baris dipindahkan ke tab DAFTAR_PADAM, jadi boleh dipulangkan dengan menyalinnya semula ke DAFTAR.
+ * Perkara disemak supaya skrin lama tidak memadam fail lain yang sudah mengambil nombor yang sama.
+ * Data dalam modul lain (Status Pelan, Kualiti Pelan, Client Brief) tidak disentuh.
+ */
+function dfPadam_(p, user) {
+  var d = dfBaca_(), b = dfCari_(d, p.no), r = d.rows[b - 2];
+  if (String(r[d.idx.Perkara]) !== String(p.perkara)) throw new Error('Maklumat fail ini sudah berubah. Muat semula sebelum memadam.');
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), arkib = ss.getSheetByName(DF_TAB_PADAM);
+  if (!arkib) {
+    arkib = ss.insertSheet(DF_TAB_PADAM);
+    var hdr = DF_HDR.concat(['Dipadam_Oleh', 'Dipadam_Pada']);
+    arkib.getRange(1, 1, 1, hdr.length).setValues([hdr]).setFontWeight('bold');
+    arkib.setFrozenRows(1);
+  }
+  var o = { Dipadam_Oleh: dfTeks_(user.name || user.email, 100), Dipadam_Pada: new Date() };
+  DF_HDR.forEach(function (h) { var v = r[d.idx[h]]; o[h] = typeof v === 'string' ? dfTeks_(v, 5000) : v; });
+  arkib.appendRow(arkib.getRange(1, 1, 1, arkib.getLastColumn()).getValues()[0].map(function (h) { return o[h] === undefined ? '' : o[h]; }));
+  SpreadsheetApp.flush();   // salinan mesti selamat dahulu sebelum baris asal dibuang
+  d.sh.deleteRow(b);
+  return { no: String(r[d.idx.No_Fail]).trim() };
 }
 
 /** Dipanggil selepas Digital Client Brief berjaya dihantar. */
