@@ -929,9 +929,15 @@
         <div class="panel">
           <div class="ph">
             <h3>Tapisan &amp; Susunan Rekod</h3>
-            <span class="src">Projek · Drafter · Susunan</span>
+            <span class="src">Bulan ikut tarikh semakan pertama HOD</span>
           </div>
-          <div class="fgrid" style="align-items:end;">
+          <div class="fgrid-5" style="align-items:end;">
+            <div class="field">
+              <label for="filter-bulan">Tapis Ikut Bulan</label>
+              <select id="filter-bulan" class="ctrl bold" onchange="applyDashboardFilters()">
+                <option value="ALL">Semua Bulan</option>
+              </select>
+            </div>
             <div class="field">
               <label for="filter-projek">Tapis Ikut Projek (No. File)</label>
               <select id="filter-projek" class="ctrl bold" onchange="applyDashboardFilters()">
@@ -988,7 +994,7 @@
           </div>
         </div>
 
-        <div class="g11">
+        <div class="g11" style="grid-template-columns:minmax(0,1fr);">
           <div class="panel">
             <div class="ph">
               <h3>Prestasi &amp; Penilaian KPI Mengikut Drafter</h3>
@@ -1000,7 +1006,9 @@
                   <tr>
                     <th>Nama Drafter</th>
                     <th class="tc">Bil. Sheet</th>
-                    <th class="tc">Purata KPI</th>
+                    <th class="tc">Lulus Kali Pertama</th>
+                    <th class="tc">Purata Pusingan 1</th>
+                    <th class="tc">Purata Terkini</th>
                     <th class="tc">G / KK / D</th>
                     <th>Status Pencapaian KPI</th>
                   </tr>
@@ -1022,7 +1030,8 @@
                     <th>Projek (Sheet)</th>
                     <th>Jenis</th>
                     <th>Drafter</th>
-                    <th class="tc">Skor</th>
+                    <th class="tc">Skor P1</th>
+                    <th class="tc">Skor Terkini</th>
                     <th>Status</th>
                   </tr>
                 </thead>
@@ -3564,7 +3573,44 @@
       }, null, 12000);
     }
 
+    const NAMA_BULAN = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
+    function labelBulan(b) { return NAMA_BULAN[Number(b.slice(5)) - 1] + ' ' + b.slice(0, 4); }
+
+    // Keputusan HOD bagi setiap pusingan. Rekod lama belum ada sejarah, jadi dibina daripada baris rekod itu sendiri.
+    function sejarahRekod(r) {
+      if (Array.isArray(r.sejarah) && r.sejarah.length) return r.sejarah;
+      const pend = r.status.indexOf('MENUNGGU SEMAKAN') !== -1;
+      const kedua = String(r.pusingan || '').indexOf('2') !== -1 || r.status.indexOf('KEDUA') !== -1;
+      if (pend && !(kedua && (r.bilL + r.bilG) > 0)) return [];
+      return [{
+        p: (!pend && kedua) ? 2 : 1, tarikh: r.tarikhHod || r.tarikh, skor: r.skor, bilG: r.bilG, bilD: r.bilD,
+        bilKesalahanKecil: r.bilKesalahanKecil || 0, gagalKritikal: r.gagalKritikal, status: pend ? 'RETURNED' : r.status
+      }];
+    }
+
+    // awal = keputusan Pusingan 1, akhir = keputusan HOD terbaru (null jika belum pernah disemak)
+    function nilaiRekod(r) {
+      if (r._nilai) return r._nilai;
+      const s = sejarahRekod(r);
+      const awal = s.find(x => x.p === 1) || null;
+      const m = String((s.length ? s[0].tarikh : '') || r.tarikh || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      r._nilai = {
+        awal: awal,
+        akhir: s.length ? s[s.length - 1] : null,
+        lulusPertama: !!awal && String(awal.status).indexOf('APPROVED') === 0,
+        bulan: m ? m[3] + '-' + m[2].padStart(2, '0') : ''
+      };
+      return r._nilai;
+    }
+
     function populateDashboardFilterDropdowns() {
+      const selBulan = document.getElementById('filter-bulan');
+      const prevBulan = selBulan.value;
+      const bulanSet = new Set(rawDashboardData.rekodSemua.map(r => nilaiRekod(r).bulan).filter(Boolean));
+      selBulan.innerHTML = '<option value="ALL">Semua Bulan</option>' +
+        Array.from(bulanSet).sort().reverse().map(b => `<option value="${escHtml(b)}">${escHtml(labelBulan(b))}</option>`).join('');
+      if (bulanSet.has(prevBulan)) selBulan.value = prevBulan;
+
       const selProjek = document.getElementById('filter-projek');
       const prevProjek = selProjek.value;
 
@@ -3586,6 +3632,7 @@
     }
 
     function resetDashboardFilters() {
+      document.getElementById('filter-bulan').value = 'ALL';
       document.getElementById('filter-projek').value = 'ALL';
       document.getElementById('filter-drafter').value = 'ALL';
       document.getElementById('sort-rekod').value = 'LATEST';
@@ -3606,18 +3653,23 @@
     }
 
     function applyDashboardFilters() {
+      const fBulan = document.getElementById('filter-bulan').value;
       const fProjek = document.getElementById('filter-projek').value;
       const fDrafter = document.getElementById('filter-drafter').value;
       const sortMode = document.getElementById('sort-rekod').value;
 
       let filteredRekod = rawDashboardData.rekodSemua.filter(r =>
+        (fBulan === 'ALL' || nilaiRekod(r).bulan === fBulan) &&
         (fProjek === 'ALL' || r.noFile === fProjek) && (fDrafter === 'ALL' || r.nama === fDrafter)
       );
 
+      const idBulan = new Set(filteredRekod.map(r => r.id));
       let filteredIsu = rawDashboardData.isuSemua.filter(u =>
+        (fBulan === 'ALL' || idBulan.has(u.idSemakan)) &&
         (fProjek === 'ALL' || u.noFile === fProjek) && (fDrafter === 'ALL' || u.nama === fDrafter)
       );
 
+      const skorTerkini = r => { const a = nilaiRekod(r).akhir; return a ? a.skor : 0; };
       filteredRekod = [...filteredRekod];
       if (sortMode === 'PROJEK_ASC') {
         filteredRekod.sort((a, b) => a.noFile.localeCompare(b.noFile, undefined, { numeric: true, sensitivity: 'base' }) || a.noSheet.localeCompare(b.noSheet, undefined, { numeric: true, sensitivity: 'base' }));
@@ -3626,26 +3678,37 @@
       } else if (sortMode === 'DRAFTER_ASC') {
         filteredRekod.sort((a, b) => a.nama.localeCompare(b.nama, undefined, { sensitivity: 'base' }) || a.noFile.localeCompare(b.noFile, undefined, { numeric: true, sensitivity: 'base' }));
       } else if (sortMode === 'SKOR_DESC') {
-        filteredRekod.sort((a, b) => b.skor - a.skor);
+        filteredRekod.sort((a, b) => skorTerkini(b) - skorTerkini(a));
       } else if (sortMode === 'SKOR_ASC') {
-        filteredRekod.sort((a, b) => a.skor - b.skor);
+        filteredRekod.sort((a, b) => skorTerkini(a) - skorTerkini(b));
       }
 
       const reviewedRekod = filteredRekod.filter(r => r.status.indexOf('MENUNGGU SEMAKAN') === -1);
       const pendingCount = filteredRekod.length - reviewedRekod.length;
       const totalReviewed = reviewedRekod.length;
-      let sumSkor = 0, countApproved = 0, totalG = 0, totalD = 0, totalMinor = 0, countKritikal = 0;
+      // Pelan yang dihantar semula kekal dikira dengan keputusan terakhirnya sementara menunggu semakan seterusnya
+      const dinilai = filteredRekod.filter(r => nilaiRekod(r).akhir);
+      const bilDinilai = dinilai.length;
+      const menungguSemula = bilDinilai - totalReviewed;
+      let sumSkor = 0, sumAwal = 0, bilAwal = 0, lulusPertama = 0, countApproved = 0, totalG = 0, totalD = 0, totalMinor = 0, countKritikal = 0;
 
       reviewedRekod.forEach(r => {
-        sumSkor += r.skor;
-        totalG += r.bilG;
-        totalD += r.bilD;
-        totalMinor += (r.bilKesalahanKecil || 0);
         if (r.status.indexOf('APPROVED') !== -1) countApproved++;
-        if (r.gagalKritikal === 'YA') countKritikal++;
+      });
+      dinilai.forEach(r => {
+        const n = nilaiRekod(r);
+        sumSkor += n.akhir.skor;
+        totalG += n.akhir.bilG;
+        totalD += n.akhir.bilD;
+        totalMinor += n.akhir.bilKesalahanKecil;
+        if (n.akhir.gagalKritikal === 'YA') countKritikal++;
+        if (n.awal) { bilAwal++; sumAwal += n.awal.skor; }
+        if (n.lulusPertama) lulusPertama++;
       });
 
-      const purataSkor = totalReviewed > 0 ? Number((sumSkor / totalReviewed).toFixed(2)) : 0;
+      const purataSkor = bilDinilai > 0 ? Number((sumSkor / bilDinilai).toFixed(2)) : 0;
+      const purataAwal = bilAwal > 0 ? Number((sumAwal / bilAwal).toFixed(2)) + '%' : '–';
+      const kadarPertama = bilDinilai > 0 ? Number(((lulusPertama / bilDinilai) * 100).toFixed(1)) : 0;
       const kadarLulus = totalReviewed > 0 ? Number(((countApproved / totalReviewed) * 100).toFixed(1)) : 0;
 
       document.getElementById('kpi-total-pelan').textContent = totalReviewed;
@@ -3670,6 +3733,7 @@
         const subjek = (fProjek !== 'ALL' && fDrafter !== 'ALL')
           ? `Projek ${fProjek} (oleh ${fDrafter})`
           : (fProjek !== 'ALL' ? `Projek ${fProjek}` : (fDrafter !== 'ALL' ? `Drafter ${fDrafter}` : 'Keseluruhan Operasi Teknikal'));
+        const subjekBulan = fBulan !== 'ALL' ? ' · ' + labelBulan(fBulan) : '';
 
         let tahapText = 'cemerlang';
         if (purataSkor >= 90 && countKritikal === 0) {
@@ -3686,26 +3750,27 @@
           tahapText = 'berada di bawah tahap sasaran KPI dan memerlukan tindakan pembetulan segera';
         }
 
-        ayatUtamaEl.innerHTML = `<b>Penilaian KPI [${subjek}]:</b> Daripada <b>${totalReviewed} helaian (sheet)</b> pelan yang telah disahkan HOD, purata pematuhan kualiti ialah <b>${purataSkor}%</b> dengan kadar kelulusan terus sebanyak <b>${kadarLulus}% (${countApproved}/${totalReviewed} sheet lulus)</b> — prestasi dinilai <b>${tahapText}</b>.`;
+        ayatUtamaEl.innerHTML = `<b>Penilaian KPI [${escHtml(subjek + subjekBulan)}]:</b> Daripada <b>${totalReviewed} helaian (sheet)</b> pelan yang telah disahkan HOD, purata pematuhan kualiti ialah <b>${purataSkor}%</b> dengan <b>${kadarLulus}% (${countApproved}/${totalReviewed} sheet)</b> sudah lulus. Lulus kali pertama: <b>${kadarPertama}% (${lulusPertama}/${bilDinilai} sheet)</b> — prestasi dinilai <b>${tahapText}</b>.`;
 
         const notaKritikal = countKritikal > 0 ? ` Terdapat <b>${countKritikal} sheet</b> yang gagal item <b>Kritikal</b>.` : ' Tiada kegagalan item Kritikal.';
         const notaPending = pendingCount > 0 ? ` Sebanyak <b>${pendingCount} sheet</b> lagi masih menunggu semakan HOD.` : '';
-        ayatKeduaEl.innerHTML = `Kesalahan teknikal (Kod G): <b>${totalG} item</b> · Kesalahan kecil (Drafter tidak tick): <b>${totalMinor} item</b> · Data lapangan (Kod D): <b>${totalD} item</b>.${notaKritikal}${notaPending}`;
+        const notaSemula = menungguSemula > 0 ? ` Purata turut mengira <b>${menungguSemula} sheet</b> yang sedang menunggu semakan semula, guna skor terakhirnya.` : '';
+        ayatKeduaEl.innerHTML = `Purata Pusingan 1: <b>${purataAwal}</b> · Kesalahan teknikal (Kod G): <b>${totalG} item</b> · Kesalahan kecil (Drafter tidak tick): <b>${totalMinor} item</b> · Data lapangan (Kod D): <b>${totalD} item</b>.${notaKritikal}${notaPending}${notaSemula}`;
       }
 
       const projekMap = {};
       filteredRekod.forEach(r => {
         const key = r.noFile || 'TIADA NO. FILE';
         if (!projekMap[key]) {
-          projekMap[key] = { noFile: key, sheets: [], totalSheet: 0, reviewedCount: 0, approved: 0, returned: 0, pending: 0, sumSkor: 0 };
+          projekMap[key] = { noFile: key, sheets: [], totalSheet: 0, bilDinilai: 0, approved: 0, returned: 0, pending: 0, sumSkor: 0 };
         }
         projekMap[key].totalSheet++;
+        const akhir = nilaiRekod(r).akhir;
+        if (akhir) { projekMap[key].bilDinilai++; projekMap[key].sumSkor += akhir.skor; }
         const isPend = r.status.indexOf('MENUNGGU SEMAKAN') !== -1;
         if (isPend) {
           projekMap[key].pending++;
         } else {
-          projekMap[key].reviewedCount++;
-          projekMap[key].sumSkor += r.skor;
           if (r.status.indexOf('APPROVED') !== -1) projekMap[key].approved++;
           else projekMap[key].returned++;
         }
@@ -3714,7 +3779,7 @@
 
       const projekList = Object.values(projekMap).sort((a, b) => a.noFile.localeCompare(b.noFile, undefined, { numeric: true, sensitivity: 'base' }));
       document.getElementById('dash-projek-body').innerHTML = projekList.length ? projekList.map(p => {
-        const avgP = p.reviewedCount > 0 ? Number((p.sumSkor / p.reviewedCount).toFixed(1)) + '%' : 'KIV';
+        const avgP = p.bilDinilai > 0 ? Number((p.sumSkor / p.bilDinilai).toFixed(1)) + '%' : 'KIV';
         p.sheets.sort((x, y) => x.sheet.localeCompare(y.sheet, undefined, { numeric: true }));
         const sheetBadges = p.sheets.map(s => {
           const isPend = s.status.indexOf('MENUNGGU SEMAKAN') !== -1;
@@ -3738,16 +3803,19 @@
       }).join('') : '<tr><td colspan="7" class="tc" style="padding:20px;color:var(--muted);">Tiada projek direkodkan untuk tapisan ini.</td></tr>';
 
       const staffMap = {};
-      reviewedRekod.forEach(r => {
+      dinilai.forEach(r => {
+        const n = nilaiRekod(r);
         if (!staffMap[r.nama]) {
-          staffMap[r.nama] = { nama: r.nama, bil: 0, sumSkor: 0, totalG: 0, totalMinor: 0, totalD: 0, hasCrit: false };
+          staffMap[r.nama] = { nama: r.nama, bil: 0, lulusPertama: 0, bilAwal: 0, sumAwal: 0, sumSkor: 0, totalG: 0, totalMinor: 0, totalD: 0, hasCrit: false };
         }
         staffMap[r.nama].bil++;
-        staffMap[r.nama].sumSkor += r.skor;
-        staffMap[r.nama].totalG += r.bilG;
-        staffMap[r.nama].totalMinor += (r.bilKesalahanKecil || 0);
-        staffMap[r.nama].totalD += r.bilD;
-        if (r.gagalKritikal === 'YA') staffMap[r.nama].hasCrit = true;
+        if (n.lulusPertama) staffMap[r.nama].lulusPertama++;
+        if (n.awal) { staffMap[r.nama].bilAwal++; staffMap[r.nama].sumAwal += n.awal.skor; }
+        staffMap[r.nama].sumSkor += n.akhir.skor;
+        staffMap[r.nama].totalG += n.akhir.bilG;
+        staffMap[r.nama].totalMinor += n.akhir.bilKesalahanKecil;
+        staffMap[r.nama].totalD += n.akhir.bilD;
+        if (n.akhir.gagalKritikal === 'YA') staffMap[r.nama].hasCrit = true;
       });
 
       const staffList = Object.values(staffMap).sort((a, b) => (b.sumSkor / b.bil) - (a.sumSkor / a.bil));
@@ -3758,14 +3826,17 @@
           <tr>
             <td style="font-weight:700;">${escHtml(s.nama)}</td>
             <td class="tc num-t">${s.bil}</td>
+            <td class="tc num-t"><b>${Number(((s.lulusPertama / s.bil) * 100).toFixed(1))}%</b> <span style="color:var(--muted);">(${s.lulusPertama}/${s.bil})</span></td>
+            <td class="tc num-t">${s.bilAwal ? Number((s.sumAwal / s.bilAwal).toFixed(2)) + '%' : '–'}</td>
             <td class="tc num-t" style="font-weight:800;color:var(--ind-600);">${avgS}%</td>
             <td class="tc num-t"><span style="color:var(--bad);font-weight:700;">${s.totalG}</span> / <span style="color:#854D0E;font-weight:700;">${s.totalMinor}</span> / <span style="color:var(--warn);font-weight:700;">${s.totalD}</span></td>
             <td><span class="chip ${evalBadge.cls}">${evalBadge.text}</span></td>
           </tr>
         `;
-      }).join('') : '<tr><td colspan="5" class="tc" style="padding:20px;color:var(--muted);">Belum ada rekod yang disahkan HOD.</td></tr>';
+      }).join('') : '<tr><td colspan="7" class="tc" style="padding:20px;color:var(--muted);">Belum ada rekod yang disahkan HOD.</td></tr>';
 
       document.getElementById('dash-rekod-body').innerHTML = filteredRekod.length ? filteredRekod.map(r => {
+        const nilai = nilaiRekod(r);
         const isPend = r.status.indexOf('MENUNGGU SEMAKAN') !== -1;
         const isMinor = r.status.indexOf('KESALAHAN KECIL') !== -1;
         const ok = r.status.indexOf('APPROVED') !== -1;
@@ -3775,11 +3846,12 @@
             <td><b style="color:var(--ink);">${escHtml(r.noFile)}</b> <span style="color:var(--muted);">(Sheet ${escHtml(r.noSheet)})</span></td>
             <td><span class="chip mute">${escHtml(r.jenis)}</span></td>
             <td style="font-weight:600;">${escHtml(r.nama)}</td>
-            <td class="tc num-t" style="font-weight:800;">${isPend ? '–' : r.skor + '%'}</td>
+            <td class="tc num-t">${nilai.awal ? nilai.awal.skor + '%' : '–'}</td>
+            <td class="tc num-t" style="font-weight:800;">${nilai.akhir ? nilai.akhir.skor + '%' : '–'}</td>
             <td><span class="chip ${stCls}">${escHtml(r.status)}</span></td>
           </tr>
         `;
-      }).join('') : '<tr><td colspan="5" class="tc" style="padding:20px;color:var(--muted);">Belum ada rekod semakan.</td></tr>';
+      }).join('') : '<tr><td colspan="6" class="tc" style="padding:20px;color:var(--muted);">Belum ada rekod semakan.</td></tr>';
 
       document.getElementById('dash-isu-body').innerHTML = filteredIsu.length ? filteredIsu.map(u => {
         const isKK = u.kodStatus === 'KK';
@@ -3790,7 +3862,7 @@
         return `
           <tr class="${isKK ? 'row-minor' : ''}">
             <td class="num-t" style="white-space:nowrap;color:var(--muted);">${escHtml(u.tarikh)}</td>
-            <td><b>${escHtml(u.noFile)}</b> (Sheet ${escHtml(u.noSheet)})</td>
+            <td><b>${escHtml(u.noFile)}</b> (Sheet ${escHtml(u.noSheet)})${u.pusingan > 1 ? ` <span class="chip mute">P${escHtml(u.pusingan)}</span>` : ''}</td>
             <td style="font-weight:600;">${escHtml(u.nama)}</td>
             <td><b>${escHtml(u.kodItem)}</b> - ${escHtml(u.perkara)}</td>
             <td class="tc"><span class="chip ${chipCls}">${escHtml(u.kodStatus)}</span>${u.peratus ? `<span class="pct-chip">${escHtml(u.peratus)}%</span>` : ''}</td>
