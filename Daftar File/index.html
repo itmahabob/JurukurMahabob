@@ -84,8 +84,8 @@ label>input,label>select,label>textarea{margin-top:5px;font-weight:400;font-size
 </div></header>
 <main class="w">
   <section>
-    <div class="tools"><input id="q" type="search" placeholder="Cari No. Fail, perkara atau tetuan" aria-label="Cari fail">
-      <select id="fs" aria-label="Tapis status"><option value="">Semua status</option><option value="tiada">Belum ada brief</option><option value="brief">Brief dihantar</option><option>Selesai</option><option>Batal</option></select></div>
+    <div class="tools"><input id="q" type="search" placeholder="Cari No. Fail, projek atau pelanggan" aria-label="Cari fail">
+      <select id="fs" aria-label="Tapis status"><option value="">Semua status</option><option value="tiada">Belum ada Client Brief</option><option value="brief">Client Brief dihantar</option><option>Selesai</option><option>Batal</option></select></div>
     <p class="err" id="ralat" role="alert" hidden></p>
     <div id="list"></div>
   </section>
@@ -97,16 +97,16 @@ label>input,label>select,label>textarea{margin-top:5px;font-weight:400;font-size
   <label>Bidang<select id="nCat"></select></label>
   <label>Tarikh<input id="nDate" type="date" required></label>
   <div class="no"><span id="nInfo"></span><strong id="nNo"></strong></div>
-  <label>Perkara<textarea id="nTitle" rows="3" required maxlength="500"></textarea></label>
-  <label>Tetuan<input id="nClient" required maxlength="300"></label>
+  <label>Perkara/Projek<textarea id="nTitle" rows="3" required maxlength="500"></textarea></label>
+  <label>Tetuan/Pelanggan<input id="nClient" required maxlength="300"></label>
   <p class="err" id="nErr" role="alert" hidden></p>
   <div class="act"><button type="button" class="btn" data-close>Batal</button><button class="btn p" id="nSave">Daftar fail</button></div>
 </form></dialog>
 
 <dialog id="dEdit" aria-labelledby="tEdit"><form id="fEdit">
   <h2 id="tEdit"></h2>
-  <label>Perkara<textarea id="eTitle" rows="3" required maxlength="500"></textarea></label>
-  <label>Tetuan<input id="eClient" required maxlength="300"></label>
+  <label>Perkara/Projek<textarea id="eTitle" rows="3" required maxlength="500"></textarea></label>
+  <label>Tetuan/Pelanggan<input id="eClient" required maxlength="300"></label>
   <label>Status<select id="eStatus"><option>Aktif</option><option>Selesai</option><option>Batal</option></select></label>
   <p class="note">Fail Selesai dan Batal tidak lagi muncul sebagai fail baru dalam Status Pelan dan Laporan Harian Office. Rekod kerja sedia ada kekal.</p>
   <p class="err" id="eErr" role="alert" hidden></p>
@@ -187,7 +187,7 @@ label>input,label>select,label>textarea{margin-top:5px;font-weight:400;font-size
   }
 
   /* ---------- Paparan ---------- */
-  const lencana = f => f.Status !== 'Aktif' ? [f.Status, 'off'] : f.Brief_Dihantar ? ['Brief dihantar', 'ok'] : ['Belum ada brief', 'warn'];
+  const lencana = f => f.Status !== 'Aktif' ? [f.Status, 'off'] : f.Brief_Dihantar ? ['Client Brief dihantar', 'ok'] : ['Belum ada Client Brief', 'warn'];
   const teksBrief = f => ['CLIENT BRIEF', '', 'No. Fail: ' + noSite(f.No_Fail), 'Projek: ' + f.Perkara, 'Client: ' + f.Tetuan, 'Lokasi: ' + (f.Lokasi || '–'),
     'Jenis kerja: ' + (f.Jenis_Kerja || '–'), 'Kuantiti: ' + (f.Kuantiti ? f.Kuantiti + ' ' + f.Unit : '–'), 'Mula: ' + dmy(f.Tarikh_Mula), 'Deadline: ' + dmy(f.Deadline),
     'Surveyor: ' + (f.Surveyor || '–'), 'Skop: ' + (f.Skop || '–'), 'Catatan: ' + (f.Catatan || '–')].join('\n');
@@ -214,11 +214,11 @@ label>input,label>select,label>textarea{margin-top:5px;font-weight:400;font-size
     const f = failIni(); $('detail').hidden = !f; if (!f) return;
     const kv = (k, v) => `<div><small>${k}</small>${esc(v || '–')}</div>`, tulis = D.bolehTulis && f.Status === 'Aktif';
     $('detail').innerHTML = `<div><h2>${esc(f.No_Fail)}</h2><p>${esc(f.Perkara)}</p><span class="st ${lencana(f)[1]}">${esc(lencana(f)[0])}</span>${jenisHtml(f)}</div>
-      <div><div class="kv">${kv('Tetuan', f.Tetuan)}${kv('Bidang', f.Bidang)}${kv('Tarikh daftar', dmy(f.Tarikh))}${kv('Didaftar oleh', f.Didaftar_Oleh)}</div>
+      <div><div class="kv">${kv('Tetuan/Pelanggan', f.Tetuan)}${kv('Bidang', f.Bidang)}${kv('Tarikh daftar', dmy(f.Tarikh))}${kv('Didaftar oleh', f.Didaftar_Oleh)}</div>
         ${D.bolehTulis ? '<div class="btns" style="margin-top:14px"><button class="btn" data-buat="ubah">Ubah maklumat</button><button class="btn dl" data-buat="padam">Padam fail</button></div>' : ''}</div>
       <div><h3>Client Brief</h3>${f.Brief_Dihantar
-        ? `<pre>${esc(teksBrief(f))}</pre><div class="btns"><button class="btn p" data-buat="salin">Salin untuk surveyor</button>${tulis ? '<button class="btn" data-buat="brief">Hantar brief baru</button>' : ''}</div>`
-        : `<p class="note">Brief belum diisi. Status Pelan sudah boleh bermula.</p>${tulis ? '<button class="btn p" data-buat="brief">Isi Client Brief</button>' : ''}`}</div>`;
+        ? `<pre>${esc(teksBrief(f))}</pre><div class="btns"><button class="btn p" data-buat="salin">Salin untuk surveyor</button>${tulis ? '<button class="btn" data-buat="brief">Hantar Client Brief baru</button>' : ''}</div>`
+        : `<p class="note">Client Brief belum diisi. Status Pelan sudah boleh bermula.</p>${tulis ? '<button class="btn p" data-buat="brief">Isi Client Brief</button>' : ''}`}</div>`;
   }
 
   /* ---------- Daftar & ubah ---------- */
@@ -382,7 +382,7 @@ label>input,label>select,label>textarea{margin-top:5px;font-weight:400;font-size
       if (t.dataset.buat === 'brief') bukaBrief(f);
       else if (t.dataset.buat === 'padam') bukaPadam(f);
       else if (t.dataset.buat === 'ubah') { ralat('eErr', ''); $('tEdit').textContent = 'Ubah ' + f.No_Fail; $('eTitle').value = f.Perkara; $('eClient').value = f.Tetuan; $('eStatus').value = f.Status; $('dEdit').showModal(); }
-      else { try { await navigator.clipboard.writeText(teksBrief(f)); toast('Teks brief disalin'); } catch (err) { toast('Tak dapat salin. Pilih teks dan salin sendiri.'); } }
+      else { try { await navigator.clipboard.writeText(teksBrief(f)); toast('Teks Client Brief disalin'); } catch (err) { toast('Tak dapat salin. Pilih teks dan salin sendiri.'); } }
     }
   });
   $('q').oninput = lukis; $('fs').onchange = lukis; $('reload').onclick = muat;
