@@ -147,7 +147,7 @@ button{font-family:inherit;cursor:pointer}
 .proj th{font-size:12.5px;font-weight:600;color:var(--muted);text-align:left;padding:8px 14px 8px 0;border-bottom:1px solid var(--line);white-space:nowrap}
 .proj td{padding:14px 14px 14px 0;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.45}
 .proj tr:last-child td{border-bottom:0;padding-bottom:2px}
-.proj td:first-child{width:27%}.proj td:nth-child(2),.proj td:nth-child(3){width:15%}.proj td:nth-child(4){width:14%}
+.proj td:first-child{width:20%}.proj td:nth-child(2){width:20%;overflow-wrap:anywhere}.proj td:nth-child(3),.proj td:nth-child(4){width:14%}.proj td:nth-child(5){width:12%}
 .proj tbody tr{cursor:pointer}
 .proj tbody tr:hover b.f{color:var(--ind-600)}
 .proj b{font-weight:600}
@@ -257,7 +257,7 @@ button{font-family:inherit;cursor:pointer}
   .proj,.proj tbody,.proj tr,.proj td{display:block}
   .proj tr{padding:14px 0;border-bottom:1px solid var(--line)}.proj tr:last-child{border-bottom:0}
   .proj td,.proj tr:last-child td{border:0;padding:0;width:auto!important}
-  .proj td[data-l]{display:grid;grid-template-columns:104px minmax(0,1fr);margin-top:9px}
+  .proj td[data-l]{display:grid;grid-template-columns:124px minmax(0,1fr);margin-top:9px}
   .proj td[data-l]::before{content:attr(data-l);color:var(--muted);font-size:13px;grid-row:1/4}
   .proj td[data-l]>*{grid-column:2}
 }
@@ -519,7 +519,11 @@ const API_PELAN='https://script.google.com/macros/s/AKfycbyLhMX5KB5nxe2LWCz_S6k2
 
 /* sama dengan API dalam HOD BIM/index.html */
 const API_BIM='https://script.google.com/macros/s/AKfycbyilczQPBIZTqZo3S4jijqgYEGGCvuNoRdJyDawtjcwbJlSZoc6ylkcoDeUGnaB4MiC/exec';
-const S={bim:{},akaun:{},laporan:{},pelan:{},qc:{},alat:{},tapak:{}};
+/* sama dengan API_URL dalam Daftar File/index.html */
+const API_DAFTAR='https://script.google.com/macros/s/AKfycbxbgAVUrwcA67lo1-3Y3Zfd--s2JFGQ9QDn8SWBuB3xe0X1TL3O47d7ZZVpHvEI4OaXAQ/exec';
+/* sama dengan CLIENT_BRIEF_CSV_URL dalam HOD Site/Status Site/index.html */
+const URL_BRIEF=pubCSV('2PACX-1vTiPquW-mu4szQ_bobiFeASM9MFhtx55roSl8QcZj2H7JrKO1s-GBeTID_7zvjokCkIVYjQaMMM92Aq','0');
+const S={bim:{},klien:{},akaun:{},laporan:{},pelan:{},qc:{},alat:{},tapak:{}};
 let lastLoad=null;
 /* Angka kewangan hanya untuk pengguna yang boleh buka HOD Akaun (auth/firebase-config.js → moduleAccess). */
 let bolehAkaun=!window.JMC;
@@ -578,6 +582,25 @@ async function loadAkaun(){
   const gagal=AKAUN_TAB.filter((_,i)=>res[i].status==='rejected').map(x=>x[0]);
   if(gagal.length===AKAUN_TAB.length)throw new Error(res[0].reason.message);
   return {rek:res.flatMap(x=>x.status==='fulfilled'?x.value:[]),gagal:gagal};
+}
+/* ---- Tetuan/Pelanggan ikut No. Fail: Daftar File dahulu, kemudian Client Brief (fail lama belum ada dalam Daftar File) */
+async function bacaDaftar(){
+  const txt=await fetchT(API_DAFTAR,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:'senarai'})},30000);
+  let j;try{j=JSON.parse(txt);}catch(e){throw new Error('respons bukan JSON');}
+  if(!j||!j.ok||!j.data)throw new Error((j&&(j.message||j.error))||'ralat pelayan');
+  return (j.data.fail||[]).map(f=>[f.No_Fail,f.Tetuan]);
+}
+async function bacaBrief(){
+  const rows=await getCSV(URL_BRIEF),h=rows[0].map(nk),f=h.indexOf('NOFILE'),k=h.indexOf('NAMACLIENT');
+  if(f<0||k<0)throw new Error('lajur No File/Nama Client tiada');
+  return rows.slice(1).map(r=>[sel(r,f),sel(r,k)]);
+}
+async function loadKlien(){
+  const res=await Promise.allSettled([bacaBrief(),bacaDaftar()]),peta={};
+  if(res.every(x=>x.status==='rejected'))throw new Error(res[1].reason.message);
+  res.forEach(x=>{if(x.status==='rejected'){console.warn('[Hub] klien:',x.reason.message);return;}
+    x.value.forEach(([no,nama])=>{const k=kunciFail(no),n=String(nama||'').trim();if(k&&/[A-Z0-9]/i.test(n))peta[k]=n;});});
+  return peta;
 }
 /* ---- HOD Site: laporan harian */
 const TIADA_ISU=/^(-*|0|tiada( isu| masalah)?|tak ?ada|takde|none|no|nil|n\/?a)$/i;
@@ -663,7 +686,7 @@ async function loadBIM(){
   return kiraBIM(JSON.parse(j.data).projects||[]);
 }
 
-const LOAD={laporan:loadLaporan,pelan:loadPelan,qc:loadQC,alat:loadAlat,akaun:loadAkaun,...(API_BIM?{bim:loadBIM}:{})};
+const LOAD={laporan:loadLaporan,pelan:loadPelan,qc:loadQC,alat:loadAlat,klien:loadKlien,akaun:loadAkaun,...(API_BIM?{bim:loadBIM}:{})};
 async function loadAll(){
   try{const w=win('app:site-status');if(w&&typeof w.refreshAllData==='function')w.refreshAllData();}catch(e){}
   await Promise.all(Object.keys(LOAD).map(async k=>{
@@ -695,6 +718,7 @@ function kira(){
     (S.tapak.data||[]).forEach(f=>{const p=get(f.kunci||f.id);p.tapak=f;p.id=f.kunci?p.id:f.id;});
     (S.pelan.data||[]).forEach(d=>{if(!d.kunci)return;const p=get(d.kunci);p.pelan=p.pelan||{n:0,siap:0,betul:0,semak:0};p.pelan.n++;if(d.siap)p.pelan.siap++;if(d.betul)p.pelan.betul++;if(d.semak)p.pelan.semak++;});
     const klien={};if(bolehAkaun&&S.akaun.data)S.akaun.data.rek.forEach(r=>{const k=kunciFail(r.fail);if(k)klien[k]=r.klien;});
+    Object.assign(klien,S.klien.data);   // Daftar File/Client Brief mengatasi nama dalam HOD Akaun
     X.P=[...M.values()].map(p=>{const f=p.tapak;
       p.klien=klien[p.kunci]||'';p.due=f?f.due:null;p.hari=p.due?daysTo(p.due):null;
       p.ukur=f?(f.bil===0?null:f.prog):undefined;               // null = bilangan kawasan belum diisi
@@ -783,15 +807,16 @@ function render(){
   </div></section></div>`;
 
   /* projek */
-  const baris=p=>{const u=p.ukur,L=p.pelan,klien=p.klien||(p.tapak?senarai(p.tapak.kaw,2):'');
+  const baris=p=>{const u=p.ukur,L=p.pelan,kaw=p.tapak?senarai(p.tapak.kaw,2):'';
     const ket=[L&&L.betul?L.betul+' pelan perlu pembetulan':'',L&&L.semak?L.semak+' pelan dalam semakan':'',u===null?'Bilangan kawasan belum diisi dalam Status Site':''].filter(Boolean);
-    return `<tr data-go="${p.tapak?'app:site-status':'app:pelan-status'}"><td><b class="f">${esc(p.id)}</b><span class="m">${esc(klien||'–')}</span></td>
+    return `<tr data-go="${p.tapak?'app:site-status':'app:pelan-status'}"><td><b class="f">${esc(p.id)}</b>${kaw?`<span class="m">${esc(kaw)}</span>`:''}</td>
+      <td data-l="Tetuan/Pelanggan">${p.klien?esc(p.klien):`<span class="m">${S.klien.data?'Belum direkod':tunggu('klien')}</span>`}</td>
       <td data-l="Kerja tapak">${u===undefined?'<span class="m">Tiada rekod</span>':u===null?'<span class="m">Tak dapat dikira</span>':`${u}%<div class="bar"><i style="width:${u}%"></i></div>`}</td>
       <td data-l="Lukisan siap">${L?`${L.siap} daripada ${L.n}<div class="bar"><i style="width:${L.siap/L.n*100}%"></i></div>`:'<span class="m">Belum ada</span>'}</td>
       <td data-l="Jangka siap">${p.due?dmy(p.due):'–'}${p.hari!=null?`<span class="m${p.lewat?' bad':''}">${p.lewat?(-p.hari)+' hari lewat':p.hari<0?'':p.hari===0?'Hari ini':p.hari+' hari lagi'}</span>`:''}</td>
       <td data-l="Catatan">${ket.length?esc(ket.join('. '))+'.':p.lewat?'Punca lewat belum direkod.':'<span class="m">–</span>'}</td></tr>`;};
   h+=`<section class="panel"><h3>Projek yang sedang berjalan</h3><div class="sub">Gabungan rekod tapak dan pelan ikut No. Fail</div>
-    ${X.P&&X.P.length?`<table class="proj"><thead><tr><th>Projek</th><th>Kerja tapak</th><th>Lukisan siap</th><th>Jangka siap</th><th>Catatan</th></tr></thead><tbody>${X.P.slice(0,8).map(baris).join('')}</tbody></table>${X.P.length>8?`<p class="note">${X.P.length-8} projek lagi dalam Status Site.</p>`:''}`:`<div class="empty">${X.P?'Semua projek dah siap.':'Memuatkan…'}</div>`}</section>`;
+    ${X.P&&X.P.length?`<table class="proj"><thead><tr><th>Projek</th><th>Tetuan/Pelanggan</th><th>Kerja tapak</th><th>Lukisan siap</th><th>Jangka siap</th><th>Catatan</th></tr></thead><tbody>${X.P.slice(0,8).map(baris).join('')}</tbody></table>${X.P.length>8?`<p class="note">${X.P.length-8} projek lagi dalam Status Site.</p>`:''}`:`<div class="empty">${X.P?'Semua projek dah siap.':'Memuatkan…'}</div>`}</section>`;
 
   /* duit */
   if(bolehAkaun){
