@@ -734,6 +734,9 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
         // Digital Client Brief: CSV "Publish to web" (baca sahaja; Apps Script Client Brief tak diubah).
         // Lajur yang dibaca: No File, Lokasi Site, Bilangan Kawasan, Unit, Tugasan.
         const CLIENT_BRIEF_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTiPquW-mu4szQ_bobiFeASM9MFhtx55roSl8QcZj2H7JrKO1s-GBeTID_7zvjokCkIVYjQaMMM92Aq/pub?gid=0&single=true&output=csv";
+        // Target kad progres & Statistik surveyor diambil dari Client Brief (Bilangan Kawasan + Unit + Tugasan).
+        // Fail yang tiada dalam Client Brief guna tugas Rekod Kerja seperti biasa. false = Rekod Kerja sahaja.
+        const TARGET_DARI_CLIENT_BRIEF = true;
         let clientBriefs = [];          // [{ noFile, key, lokasiSite, kuantiti, unit, tugasan }]
         let clientBriefByKey = new Map(); // normalizeFileId(noFile) → brief terbaru
         let rawRekodRows = [];
@@ -2006,7 +2009,7 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
         function matchScore(lap, task, opts) {
             const a = normText(lap.tugasan);
             const b = normText(task.tugas);
-            if (!a) return 0;
+            if (!a && !task.terimaSemua) return 0;
             const aw = reportWords(lap.tugasan);
             const has = w => aw.some(x => wordMatch(x, w));
             let score = 0;
@@ -2022,6 +2025,8 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
                     if (cats.some(c => a === c || a.includes(c) || c.split(' ').every(has))) score = 20;
                 }
             }
+            // Tugas Client Brief tanpa senarai Tugasan: semua laporan fail itu dikira untuknya
+            if (!score && task.terimaSemua) score = 10;
             if (!score) return 0;
             if (opts && opts.abaikanKawasan) return score;
             const kw = kawasanKey(task.kawasan);
@@ -2355,9 +2360,9 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
 
             // Target fail ini: dari Rekod Kerja (lalai) atau dari sheet target berasingan
             const kiraProgresFail = (grp, laporanForFile) => {
-                const tasks = parsedTarget
+                const tasks = tugasDariBrief(grp.normKey, grp.rekodEntries) || (parsedTarget
                     ? parsedTarget.filter(t => t.idFile && normalizeFileId(t.idFile) === grp.normKey && (t.tugas || t.kuantiti > 0))
-                    : grp.rekodEntries;
+                    : grp.rekodEntries);
                 const { byTask, unmatched } = assignLaporanToTasks(tasks, laporanForFile);
                 const taskProgress = tasks.map((t, i) => ({ ...computeTaskProgress(t, byTask[i]), kawasan: kawasanLabel(t.kawasan), id: t.id || '', siap: t.tugasSiap || '' }));
                 matchedCount += laporanForFile.length - unmatched.length;
@@ -3256,6 +3261,29 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
             return b.tugasan.split(/\r?\n|;/).map(x => x.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, '').trim()).filter(Boolean).slice(0, 10);
         }
 
+        // Tugas target dari Client Brief untuk satu fail (null = guna Rekod Kerja).
+        //   • Satu baris Tugasan = satu tugas. Setiap tugas dapat target = Bilangan Kawasan + Unit keseluruhan
+        //     (tugas ukur biasanya meliputi kawasan yang sama, cth. Topo 10 ekar & Utiliti 10 ekar).
+        //   • Tugasan kosong → satu tugas "Skop Client Brief" yang terima semua laporan fail itu.
+        //   • Kawasan dibiar kosong (Lokasi Site ialah alamat, bukan nama kawasan) supaya padanan tak gagal.
+        //   • Kategori dipinjam dari Rekod Kerja fail sama, untuk padanan "Topo" → Topografi.
+        //   • Brief tanpa kuantiti tak dijadikan target.
+        function tugasDariBrief(normKey, rekodEntries) {
+            if (!TARGET_DARI_CLIENT_BRIEF || !normKey) return null;
+            const b = clientBriefByKey.get(normKey);
+            if (!b) return null;
+            const q = briefKuantiti(b);
+            const kuantiti = Number(q.kuantiti);
+            if (!(kuantiti > 0)) return null;
+            const kategori = [...new Set((rekodEntries || []).flatMap(r => splitMultiValues(r.kategori)))].join(', ');
+            const idFile = splitFileAndKawasan(b.noFile).file || b.noFile;
+            const nama = briefSenaraiTugas(b);
+            const asas = { idFile, kawasan: '', kuantiti, unit: q.unit || b.unit, kategori, sumber: 'brief', sourceType: 'brief' };
+            return nama.length
+                ? nama.map(n => ({ ...asas, tugas: n.slice(0, 200) }))
+                : [{ ...asas, tugas: 'Skop Client Brief', terimaSemua: true }];
+        }
+
         // Baris lokasi di bawah No File pada kad (nampak walaupun kad tertutup)
         function briefTajukKad(idFile) {
             const b = briefUntuk(idFile);
@@ -3271,7 +3299,8 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
         function briefKotakKad(idFile) {
             const b = briefUntuk(idFile);
             if (!b || !(b.lokasiSite || b.kuantiti || b.tugasan)) return '';
-            return `<div class="cb-box"><div class="cb-h"><i data-lucide="clipboard-list" class="i14"></i>Client Brief</div>${briefInfoHtml(b)}</div>`;
+            const sasaran = TARGET_DARI_CLIENT_BRIEF && b.kuantiti ? ' <span class="chip ok">Sumber target progres</span>' : '';
+            return `<div class="cb-box"><div class="cb-h"><i data-lucide="clipboard-list" class="i14"></i>Client Brief${sasaran}</div>${briefInfoHtml(b)}</div>`;
         }
 
         // Kotak dalam borang Tambah kerja bila No File padan dengan Client Brief (mod tambah sahaja)
@@ -3441,7 +3470,7 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
         function senaraiLaporanProduktiviti() {
             const d = window.__processedData;
             if (!d) return [];
-            const stamp = [rawRekodRows, rawLaporanRows, rawTargetRows, d.combinedRecords];
+            const stamp = [rawRekodRows, rawLaporanRows, rawTargetRows, d.combinedRecords, clientBriefByKey];
             if (pkCache && pkCache.stamp.every((x, i) => x === stamp[i])) return pkCache.entries;
 
             const sumberTugas = d.parsedTarget
@@ -3453,6 +3482,18 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
                 const k = normalizeFileId(t.idFile);
                 if (!tugasIkutFail.has(k)) tugasIkutFail.set(k, []);
                 tugasIkutFail.get(k).push(t);
+            });
+            // Target dari Client Brief menggantikan tugas Rekod Kerja (sama seperti kad progres)
+            const rekodIkutFail = new Map();
+            (d.combinedRecords || []).forEach(r => {
+                if (!r.idFile) return;
+                const k = normalizeFileId(r.idFile);
+                if (!rekodIkutFail.has(k)) rekodIkutFail.set(k, []);
+                rekodIkutFail.get(k).push(r);
+            });
+            new Set([...tugasIkutFail.keys(), ...clientBriefByKey.keys()]).forEach(k => {
+                const dariBrief = tugasDariBrief(k, rekodIkutFail.get(k) || []);
+                if (dariBrief) tugasIkutFail.set(k, dariBrief);
             });
             const lapIkutFail = new Map();
             (d.parsedLaporan || []).forEach(l => {
