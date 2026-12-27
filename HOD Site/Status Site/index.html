@@ -446,6 +446,14 @@ html,body{max-width:100%;overflow-x:hidden}
 /* KPI hero: 3 kad (Purata progres dibuang) */
 .hero .kpis{grid-template-columns:repeat(3,minmax(0,1fr))!important}
 
+/* Progres harian */
+tr.pk-hari-baru td{border-top:2px solid var(--line)}
+.pk-sama{color:var(--muted);font-size:12px}
+tr.pk-tak td{background:var(--bg)}
+.pk-kum{min-width:150px}
+.pk-kum .bar{margin-top:4px}
+@media (min-width:641px){.pk-sama{visibility:hidden}}
+
 /* ---------- Integrasi Digital Client Brief ---------- */
 .btn.sm{padding:6px 10px;font-size:12.5px;min-height:0;gap:6px}
 .fc-proj{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;font-weight:500}
@@ -636,13 +644,20 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
     </section>
     <section class="panel">
       <div class="ph">
-        <h3>Butiran tugasan</h3>
+        <h3>Progres harian</h3>
+        <span class="src">Kuantiti siap setiap surveyor, setiap projek, setiap hari</span>
         <div class="sp"></div>
         <div class="tools">
           <select id="pkOrang" class="inp" onchange="renderProduktivitiButiran()" aria-label="Pilih surveyor"></select>
+          <select id="pkFail" class="inp" onchange="renderProduktivitiButiran()" aria-label="Pilih projek"></select>
+          <select id="pkPaparan" class="inp" onchange="renderProduktivitiButiran()" aria-label="Paparan">
+            <option value="harian">Paparan: Harian</option>
+            <option value="projek">Paparan: Jumlah ikut projek</option>
+          </select>
         </div>
+        <p class="ph-sub" id="pkHarianRingkas"></p>
       </div>
-      <div id="pkButiran" class="tw"><div class="empty">Pilih surveyor.</div></div>
+      <div id="pkButiran" class="tw"><div class="empty">Memuatkan…</div></div>
     </section>
   </div>
 
@@ -3553,14 +3568,14 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
                 tile('Laporan dikira', `${pctDikira}%`, `${jumBaris.size - jumDikira.size} tak padan tugas / unit`)
             ].join('');
 
-            // Pilihan surveyor untuk butiran
+            // Pilihan surveyor untuk panel Progres harian ('' = semua)
             const selOrang = document.getElementById('pkOrang');
             const pilih = selOrang.value;
-            selOrang.innerHTML = senarai.length
-                ? senarai.map(o => `<option value="${escapeHtml(o.nama)}">${escapeHtml(o.nama)}</option>`).join('')
-                : '<option value="">Tiada data</option>';
-            if (senarai.some(o => o.nama === pilih)) selOrang.value = pilih;
+            selOrang.innerHTML = '<option value="">Semua surveyor</option>'
+                + senarai.map(o => `<option value="${escapeHtml(o.nama)}">${escapeHtml(o.nama)}</option>`).join('');
+            selOrang.value = senarai.some(o => o.nama === pilih) ? pilih : '';
             window.__pkSenarai = senarai;
+            window.__pkJulat = julat;
 
             if (!senarai.length) {
                 box.innerHTML = `<div class="empty"><i data-lucide="users" class="i24"></i><b>Tiada laporan dalam tempoh ini</b><span>Pilih tempoh lain atau semak lajur Tarikh dalam laporan harian.</span></div>`;
@@ -3591,26 +3606,182 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
             refreshIcons();
         }
 
+        // ---------------------------------------------------------------------
+        // PROGRES HARIAN: kuantiti siap setiap surveyor × projek (tugas) × hari
+        //   • Satu baris = satu tarikh + satu tugas + satu set nama. Laporan pasukan ("Helmi, Badrul")
+        //     jadi SATU baris dengan dua nama, supaya kuantiti tak dikira dua kali dalam jadual ni.
+        //   • % tugas      = kuantiti hari itu ÷ kuantiti target tugas.
+        //   • Kumulatif    = jumlah kuantiti tugas (semua surveyor) sehingga tarikh itu, termasuk sebelum tempoh.
+        // ---------------------------------------------------------------------
+        const HARI_MS = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'];
+        const HAD_BARIS_HARIAN = 300;
+
+        function kunciTugas(t) {
+            return [normalizeFileId(t.idFile), kawasanKey(t.kawasan), normText(t.tugas)].join('|');
+        }
+
+        // Semua laporan → baris harian (tanpa tapisan tempoh). Juga kumulatif setiap tugas ikut tarikh.
+        function binaBarisHarian() {
+            const entries = senaraiLaporanProduktiviti();
+            if (pkCache && pkCache.harian && pkCache.entries === entries) return pkCache.harian;
+            const baris = new Map();
+            const qtyTugasIkutTarikh = new Map(); // kunciTugas → Map(tarikh → qty)
+            entries.forEach(e => {
+                const l = e.lap;
+                const nama = [...new Set(splitNames(l.nama).map(canonicalSurveyorName).filter(Boolean))].sort();
+                if (!nama.length) nama.push('Tiada nama');
+                const t = e.task;
+                const hasil = t ? outputLaporan(l, t) : null;
+                const kT = t ? kunciTugas(t) : `x${l.rowIdx ?? Math.random()}`;
+                const k = [l.tarikhIso || '', kT, nama.join(',')].join('#');
+                if (!baris.has(k)) baris.set(k, {
+                    tarikh: l.tarikhIso || '', nama, kunci: kT,
+                    fileKey: l.idFile ? normalizeFileId(l.idFile) : '',
+                    idFile: t ? t.idFile : (l.idFile ? splitFileAndKawasan(l.idFile).file : ''),
+                    kawasan: t ? kawasanLabel(t.kawasan) : (l.kawasanHint || ''),
+                    tugas: t ? (t.tugas || 'Tanpa tugas') : (l.tugasan || '-'),
+                    target: t && t.kuantiti > 0 ? t.kuantiti : 0,
+                    unit: '', qty: 0, anggaran: false, ditulis: [], sebab: ''
+                });
+                const b = baris.get(k);
+                if (l.progressRaw && !b.ditulis.includes(l.progressRaw)) b.ditulis.push(l.progressRaw);
+                if (!t) { b.sebab = e.sebab || 'tak padan mana-mana tugas'; return; }
+                if (hasil && hasil.tolak) { b.sebab = `unit "${l.qtyUnit || '?'}" tak boleh ditukar ke unit tugas`; return; }
+                if (hasil && hasil.qty > 0) {
+                    b.qty += hasil.qty; b.unit = hasil.unit; b.anggaran = b.anggaran || Boolean(hasil.anggaran);
+                    if (!qtyTugasIkutTarikh.has(kT)) qtyTugasIkutTarikh.set(kT, new Map());
+                    const m = qtyTugasIkutTarikh.get(kT);
+                    m.set(l.tarikhIso || '', (m.get(l.tarikhIso || '') || 0) + hasil.qty);
+                } else if (!b.unit) {
+                    b.unit = matchUnit(t.unit) || unitRasmi(t.unit) || t.unit || '';
+                }
+            });
+            // Kumulatif: jumlah semua tarikh <= tarikh baris (laporan tanpa tarikh dikira paling awal)
+            const kumulatif = (kT, tarikh) => {
+                const m = qtyTugasIkutTarikh.get(kT);
+                if (!m) return 0;
+                let n = 0;
+                m.forEach((q, d) => { if (!d || !tarikh || d <= tarikh) n += q; });
+                return n;
+            };
+            const senarai = [...baris.values()];
+            senarai.forEach(b => { b.kumulatif = b.sebab ? 0 : kumulatif(b.kunci, b.tarikh); });
+            senarai.sort((a, b) => b.tarikh.localeCompare(a.tarikh) || a.nama.join().localeCompare(b.nama.join()) || String(a.idFile).localeCompare(String(b.idFile)));
+            if (pkCache) pkCache.harian = senarai;
+            return senarai;
+        }
+
+        const fmtPct = n => `${Math.round(n * 10) / 10}%`;
+        const labelHari = iso => {
+            if (!iso) return 'Tiada tarikh';
+            const [y, m, d] = iso.split('-').map(Number);
+            return `${HARI_MS[new Date(y, m - 1, d).getDay()]}, ${formatTarikh(iso)}`;
+        };
+
         function renderProduktivitiButiran() {
             const box = document.getElementById('pkButiran');
-            if (!box) return;
-            const nama = document.getElementById('pkOrang')?.value;
-            const o = (window.__pkSenarai || []).find(x => x.nama === nama);
-            if (!o) { box.innerHTML = '<div class="empty">Tiada data untuk tempoh ini.</div>'; return; }
-            const tugas = [...o.tugas.values()].sort((a, b) => b.terakhir.localeCompare(a.terakhir) || String(a.idFile).localeCompare(String(b.idFile)));
-            const tak = o.baris.size - o.barisDikira.size;
-            const notaTak = tak ? `<p class="meta warn-t" style="margin-top:10px">${tak} laporan ${escapeHtml(o.nama)} tak dikira dalam tempoh ini. Semak tab Kad progres / Data sheet untuk ejaan tugasan dan No File.</p>` : '';
-            if (!tugas.length) { box.innerHTML = `<div class="empty">Tiada laporan yang padan dengan tugas Rekod Kerja.</div>${notaTak}`; return; }
-            const rows = tugas.map(t => `<tr>
-                <td class="pk-num">${escapeHtml(splitFileAndKawasan(t.idFile).file)}</td>
-                <td>${escapeHtml(t.kawasan || '-')}</td>
-                <td>${escapeHtml(t.tugas)}${t.kategori ? `<div class="muted sm">${escapeHtml(t.kategori)}</div>` : ''}</td>
-                <td class="pk-num">${t.qty > 0 ? `${t.anggaran ? '~' : ''}${fmtQty(t.qty)} ${escapeHtml(t.unit)}` : '<span class="muted">tiada kuantiti</span>'}</td>
-                <td class="pk-num">${t.hari.size}</td>
-                <td class="pk-num">${t.laporan.size}</td>
-                <td class="pk-num">${t.terakhir ? escapeHtml(formatTarikh(t.terakhir)) : '-'}</td>
-            </tr>`).join('');
-            box.innerHTML = `<table><thead><tr><th>No File</th><th>Kawasan</th><th>Tugas</th><th>Output</th><th>Hari</th><th>Laporan</th><th>Terakhir</th></tr></thead><tbody>${rows}</tbody></table>${notaTak}`;
+            if (!box || !window.__processedData) return;
+            const julat = window.__pkJulat || null;
+            const orang = document.getElementById('pkOrang')?.value || '';
+            const paparan = document.getElementById('pkPaparan')?.value || 'harian';
+            const semua = binaBarisHarian();
+
+            const dalamTempoh = semua.filter(b => !julat || (b.tarikh && b.tarikh >= julat.dari && b.tarikh <= julat.hingga));
+            const ikutOrang = orang ? dalamTempoh.filter(b => b.nama.includes(orang)) : dalamTempoh;
+
+            // Pilihan projek: hanya fail yang ada laporan untuk surveyor & tempoh yang dipilih
+            const selFail = document.getElementById('pkFail');
+            const pilihFail = selFail.value;
+            const fail = new Map();
+            ikutOrang.forEach(b => { if (b.fileKey) fail.set(b.fileKey, b.idFile || b.fileKey); });
+            const failSusun = [...fail.entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1])));
+            selFail.innerHTML = '<option value="">Semua projek</option>'
+                + failSusun.map(([k, v]) => `<option value="${escapeHtml(k)}">${escapeHtml(v)}${briefUntuk(v)?.lokasiSite ? ` · ${escapeHtml(briefUntuk(v).lokasiSite.slice(0, 40))}` : ''}</option>`).join('');
+            selFail.value = fail.has(pilihFail) ? pilihFail : '';
+            const rows = selFail.value ? ikutOrang.filter(b => b.fileKey === selFail.value) : ikutOrang;
+
+            // Ringkasan atas jadual
+            const jumlah = {}, anggaran = new Set();
+            rows.forEach(b => { if (b.qty > 0) { jumlah[b.unit] = (jumlah[b.unit] || 0) + b.qty; if (b.anggaran) anggaran.add(b.unit); } });
+            const hari = new Set(rows.filter(b => b.tarikh).map(b => b.tarikh)).size;
+            const tak = rows.filter(b => b.sebab).length;
+            const ringkas = document.getElementById('pkHarianRingkas');
+            if (ringkas) {
+                const out = Object.entries(jumlah).sort().map(([u, v]) => `${anggaran.has(u) ? '~' : ''}${fmtQty(v)} ${u}`).join(' · ');
+                ringkas.textContent = rows.length
+                    ? `${orang || 'Semua surveyor'} · ${hari} hari · jumlah progres: ${out || 'tiada kuantiti'}${tak ? ` · ${tak} baris tak dikira` : ''}`
+                    : '';
+            }
+
+            if (!rows.length) {
+                box.innerHTML = `<div class="empty"><i data-lucide="calendar-x" class="i24"></i><b>Tiada laporan</b><span>Tiada laporan harian untuk pilihan ini.</span></div>`;
+                refreshIcons();
+                return;
+            }
+
+            const selQty = b => {
+                if (b.sebab) return `<span class="chip warn">Tak dikira</span><div class="muted sm">${escapeHtml(b.sebab)}</div>`;
+                if (!(b.qty > 0)) return '<span class="muted">tiada kuantiti</span>';
+                const tulis = b.ditulis.join(', ');
+                const nilai = `${fmtQty(b.qty)} ${b.unit}`;
+                const beza = tulis && normText(tulis) !== normText(nilai);
+                return `<b class="num">${b.anggaran ? '~' : ''}${escapeHtml(nilai)}</b>${beza ? `<div class="muted sm">ditulis: ${escapeHtml(tulis)}</div>` : ''}`;
+            };
+            const selKum = (cum, target, unit) => {
+                if (!target) return cum > 0 ? `${fmtQty(cum)} ${escapeHtml(unit)}` : '-';
+                const p = Math.min(100, cum / target * 100);
+                return `${fmtQty(cum)} / ${fmtQty(target)} ${escapeHtml(unit)} <b>(${fmtPct(cum / target * 100)})</b><div class="bar sm"><i style="width:${p}%"></i></div>`;
+            };
+            const selProjek = b => `<b>${escapeHtml(b.idFile || '-')}</b>${b.kawasan ? `<div class="muted sm">${escapeHtml(b.kawasan)}</div>` : ''}`;
+
+            if (paparan === 'projek') {
+                // Jumlah dalam tempoh setiap tugas (kumulatif = kedudukan terkini sehingga akhir tempoh)
+                const agg = new Map();
+                rows.filter(b => !b.sebab).forEach(b => {
+                    if (!agg.has(b.kunci)) agg.set(b.kunci, { ...b, nama: new Set(), hari: new Set(), qty: 0, anggaran: false, kumulatif: 0, akhir: '' });
+                    const a = agg.get(b.kunci);
+                    b.nama.forEach(n => a.nama.add(n));
+                    if (b.tarikh) a.hari.add(b.tarikh);
+                    a.qty += b.qty; a.anggaran = a.anggaran || b.anggaran;
+                    if (b.qty > 0) a.unit = b.unit;
+                    if (b.tarikh >= a.akhir) { a.akhir = b.tarikh; a.kumulatif = b.kumulatif; }
+                });
+                const list = [...agg.values()].sort((a, b) => String(a.idFile).localeCompare(String(b.idFile)) || a.tugas.localeCompare(b.tugas));
+                const html = list.map(a => `<tr>
+                    <td>${selProjek(a)}</td>
+                    <td>${escapeHtml(a.tugas)}</td>
+                    <td>${escapeHtml([...a.nama].join(', '))}</td>
+                    <td class="pk-num">${a.hari.size}</td>
+                    <td class="pk-num">${a.qty > 0 ? `<b class="num">${a.anggaran ? '~' : ''}${fmtQty(a.qty)} ${escapeHtml(a.unit)}</b>${a.target ? `<div class="muted sm">${fmtPct(a.qty / a.target * 100)} daripada target</div>` : ''}` : '<span class="muted">tiada kuantiti</span>'}</td>
+                    <td class="pk-num pk-kum">${selKum(a.kumulatif, a.target, a.unit)}</td>
+                </tr>`).join('');
+                box.innerHTML = html
+                    ? `<table><thead><tr><th>Projek</th><th>Tugas</th><th>Surveyor</th><th>Hari</th><th>Progres dalam tempoh</th><th>Kumulatif tugas</th></tr></thead><tbody>${html}</tbody></table>`
+                    : '<div class="empty">Tiada laporan yang padan dengan tugas untuk pilihan ini.</div>';
+                refreshIcons();
+                return;
+            }
+
+            // Paparan harian: tarikh terbaru dahulu, tarikh ditulis sekali bagi setiap kumpulan
+            const papar = rows.slice(0, HAD_BARIS_HARIAN);
+            let tarikhLepas = null;
+            const html = papar.map(b => {
+                const baru = b.tarikh !== tarikhLepas;
+                tarikhLepas = b.tarikh;
+                return `<tr class="${baru ? 'pk-hari-baru' : ''}${b.sebab ? ' pk-tak' : ''}">
+                    <td class="pk-num" data-label="Tarikh">${baru ? `<b>${escapeHtml(labelHari(b.tarikh))}</b>` : `<span class="pk-sama">${escapeHtml(labelHari(b.tarikh))}</span>`}</td>
+                    <td>${escapeHtml(b.nama.join(', '))}</td>
+                    <td>${selProjek(b)}</td>
+                    <td>${escapeHtml(b.tugas)}</td>
+                    <td class="pk-num">${selQty(b)}</td>
+                    <td class="pk-num">${!b.sebab && b.qty > 0 && b.target ? fmtPct(b.qty / b.target * 100) : '-'}</td>
+                    <td class="pk-num pk-kum">${b.sebab ? '-' : selKum(b.kumulatif, b.target, b.unit)}</td>
+                </tr>`;
+            }).join('');
+            const lagi = rows.length > HAD_BARIS_HARIAN
+                ? `<p class="hint" style="margin-top:8px">Papar ${HAD_BARIS_HARIAN} baris terbaru daripada ${rows.length}. Pilih surveyor, projek atau tempoh yang lebih pendek.</p>` : '';
+            box.innerHTML = `<table><thead><tr><th>Tarikh</th><th>Surveyor</th><th>Projek</th><th>Tugas</th><th>Progres hari ini</th><th>% tugas</th><th>Kumulatif tugas</th></tr></thead><tbody>${html}</tbody></table>${lagi}`;
+            refreshIcons();
         }
 
         // Notifikasi gaya toast (sama seperti Dashboard Laporan Harian)
