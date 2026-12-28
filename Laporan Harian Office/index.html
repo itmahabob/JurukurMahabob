@@ -202,7 +202,6 @@
       <datalist id="noJobList"></datalist>
 
       <div class="title mt"><b>LAIN-LAIN</b></div>
-      <label><span class="lbl">Status (nota ringkas)</span><textarea id="statusNota"></textarea></label>
       <label><span class="lbl">Isu</span><textarea id="isu"></textarea></label>
       <label><span class="lbl">Perancangan seterusnya (satu baris satu item)</span><textarea id="plan"></textarea></label>
     </section>
@@ -253,7 +252,7 @@
   const uid = () => Math.random().toString(36).slice(2, 10);
   const todayISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const fmt = iso => iso ? iso.split('-').reverse().join('/') : '';
-  const blankTask = () => ({ id: uid(), nama: '', noJob: '', sheet: '', nas: '', sub: '', category: '', progress: '', status: '', deadline: '', masa: [{ mula: '', tamat: '' }] });
+  const blankTask = () => ({ id: uid(), nama: '', noJob: '', sheet: '', sub: '', category: '', progress: '', status: '', deadline: '', masa: [{ mula: '', tamat: '' }] });
 
   // localStorage boleh gagal (mod private) — bungkus dalam try/catch
   const ls = {
@@ -289,7 +288,7 @@
 
   let staffList = ls.get('lh.senarai', []); // [{ nama, jabatan }] — simpanan terakhir, supaya borang terus sedia
   let jabatanList = ['UKUR', 'BIM'];
-  let state = { nama: ls.get(K_NAMA, ''), jabatan: ls.get(K_JAB, '') || 'UKUR', tarikh: todayISO(), tasks: [blankTask()], statusNota: '', isu: '', plan: '' };
+  let state = { nama: ls.get(K_NAMA, ''), jabatan: ls.get(K_JAB, '') || 'UKUR', tarikh: todayISO(), tasks: [blankTask()], isu: '', plan: '' };
   let errIds = new Set();
   let daftarFail = []; // [{ no, bidang, perkara, deadline }] fail aktif dari Daftar File
   const kunciNo = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -339,15 +338,15 @@
   }
   function simpanDraf() {
     clearTimeout(saveT); saveT = null;
-    ls.set(draftKey(), { tasks: state.tasks, statusNota: state.statusNota, isu: state.isu, plan: state.plan });
+    ls.set(draftKey(), { tasks: state.tasks, isu: state.isu, plan: state.plan });
   }
   const siapkanDraf = () => { if (saveT) simpanDraf(); }; // panggil sebelum tukar nama / tarikh
   function loadDraft() {
     const d = ls.get(draftKey(), null);
     if (d) Object.assign(state, d);
-    else Object.assign(state, { tasks: [blankTask()], statusNota: '', isu: '', plan: '' });
+    else Object.assign(state, { tasks: [blankTask()], isu: '', plan: '' });
     if (!state.tasks.length) state.tasks.push(blankTask());
-    ['statusNota', 'isu', 'plan'].forEach(k => { $(k).value = state[k] || ''; });
+    ['isu', 'plan'].forEach(k => { $(k).value = state[k] || ''; });
     renderTasks(); segarPelan();
     return !!d;
   }
@@ -361,8 +360,8 @@
     dahSemak.add(kunci);
     api('getLaporan', nama, state.tarikh).then(d => {
       if (!d || saveT || kunci !== draftKey() || ls.get(draftKey(), null)) return;
-      Object.assign(state, { tasks: d.tasks && d.tasks.length ? d.tasks.map(t => Object.assign(blankTask(), t, { id: uid() })) : [blankTask()], statusNota: d.statusNota || '', isu: d.isu || '', plan: d.plan || '' });
-      ['statusNota', 'isu', 'plan'].forEach(k => { $(k).value = state[k]; });
+      Object.assign(state, { tasks: d.tasks && d.tasks.length ? d.tasks.map(t => Object.assign(blankTask(), t, { id: uid() })) : [blankTask()], isu: d.isu || '', plan: d.plan || '' });
+      ['isu', 'plan'].forEach(k => { $(k).value = state[k]; });
       renderTasks(); save();
       msg('Laporan yang dah dihantar sebelum ni dimuatkan.', 'ok');
     }).catch(() => { dahSemak.delete(kunci); });
@@ -537,7 +536,6 @@
         el('div', { className: 'row3' }, [
           field('No. job', inNo),
           state.jabatan === 'BIM' ? '' : field('Sheet', inSheet),
-          field('Fail NAS', bind(el('input', { placeholder: 'Contoh: Versi 1', maxLength: 300 }), t, 'nas')),
         ]),
         nota,
         field('Sub-tugasan (satu baris satu item)', bind(el('textarea'), t, 'sub')),
@@ -577,7 +575,6 @@
         L.push('');
         if ((t.noJob || '').trim()) L.push('NO. JOB: ' + U(t.noJob.trim()));
         if (state.jabatan !== 'BIM' && (t.sheet || '').trim()) L.push('SHEET: ' + U(t.sheet.trim()));
-        if ((t.nas || '').trim()) L.push('FAIL NAS: ' + t.nas.trim());
         if (t.category) L.push('CATEGORY: ' + U(t.category));
         if (t.progress !== '') L.push('PROGRESS: ' + t.progress + '%');
         if (STATUS_OUT[t.status]) L.push('STATUS: ' + STATUS_OUT[t.status]);
@@ -589,16 +586,17 @@
     const c = renderCounts();
     L.push('RINGKASAN', '', 'JOB SIAP - ' + c.siap, 'JOB PROGRESS - ' + c.proses);
     if (c.rework) L.push('REWORK - ' + c.rework);
-    L.push('', 'STATUS', U(state.statusNota.trim()), '', 'ISU', U(state.isu.trim()), '', 'PERANCANGAN SETERUSNYA', '');
+    L.push('', 'ISU', U(state.isu.trim()), '', 'PERANCANGAN SETERUSNYA', '');
     state.plan.split('\n').map(p => p.trim()).filter(Boolean).forEach(p => L.push(U(p)));
     return L.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   }
 
   // ---------- HANTAR (dengan queue kalau offline) ----------
   function msg(t, cls) { $('msg').textContent = t; $('msg').className = 'msg ' + (cls || ''); }
+  // statusNota dan nas dah dibuang dari borang. Dihantar kosong sebab Code.gs dan lajur Sheet masih ada.
   function payload(nama, teks) {
-    return { nama, jabatan: state.jabatan, tarikh: state.tarikh, statusNota: state.statusNota, isu: state.isu, plan: state.plan, teks,
-      tasks: aktif().map(t => ({ nama: t.nama, noJob: t.noJob, sheet: state.jabatan === 'BIM' ? '' : t.sheet, nas: t.nas, sub: t.sub, category: t.category, progress: t.progress, status: t.status, deadline: t.deadline, masa: t.masa })) };
+    return { nama, jabatan: state.jabatan, tarikh: state.tarikh, statusNota: '', isu: state.isu, plan: state.plan, teks,
+      tasks: aktif().map(t => ({ nama: t.nama, noJob: t.noJob, sheet: state.jabatan === 'BIM' ? '' : t.sheet, nas: '', sub: t.sub, category: t.category, progress: t.progress, status: t.status, deadline: t.deadline, masa: t.masa })) };
   }
   const hantar = p => api('simpanLaporan', p);
   const isRangkaian = e => !(e && e.tolak); // bukan ditolak server = masalah sambungan, simpan dan cuba lagi
@@ -1033,7 +1031,8 @@
       const blok = [el('div', null, [teks('b', (t.nama || '').trim() || '(tiada nama)'), t.noJob ? ' (' + t.noJob + ')' : isJob(t) ? ' (No. job: ' + BD.toLowerCase() + ')' : '']), garis('Kerja', kerja || BD)];
       if (isJob(t)) {
         const tl = t.deadline ? t.deadline.slice(8) + '/' + t.deadline.slice(5, 7) : BD;
-        blok.push(garis('Deadline', tl), garis('Sheet', bim ? 'Tidak berkaitan' : t.sheet || BD), garis('Fail NAS', t.nas || BD));
+        blok.push(garis('Deadline', tl), garis('Sheet', bim ? 'Tidak berkaitan' : t.sheet || BD));
+        if (t.nas) blok.push(garis('Fail NAS', t.nas)); // laporan lama sahaja
       }
       if (masaStr(t)) blok.push(garis('Masa', masaStr(t)));
       b.append(el('div', { className: 'blok' }, blok));
@@ -1116,7 +1115,7 @@
 
   // ---------- EVENTS ----------
   $('addTask').onclick = () => { state.tasks.push(blankTask()); save(); renderTasks(); };
-  ['statusNota', 'isu', 'plan'].forEach(k => $(k).addEventListener('input', () => { state[k] = $(k).value; save(); }));
+  ['isu', 'plan'].forEach(k => $(k).addEventListener('input', () => { state[k] = $(k).value; save(); }));
   function setJabatan(j) { const tukar = j !== state.jabatan; state.jabatan = j; ls.set(K_JAB, j); if (tukar) { senaraiNo(); renderTasks(); } } // ruang Sheet hanya untuk UKUR
   function ubahNama() {
     siapkanDraf();
