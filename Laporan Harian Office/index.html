@@ -80,6 +80,7 @@
   .actions { display: flex; flex-wrap: wrap; gap: 8px; }
   .nota-pelan { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
   .nota-pelan:empty { display: none; }
+  .nota-pelan.lewat { color: var(--bad); font-weight: 600; }
   input:disabled, select:disabled { background: #F1F5F9; color: var(--ink); opacity: 1; cursor: not-allowed; }
   .msg { font-size: 12.5px; font-weight: 600; margin-top: 8px; min-height: 18px; }
   .msg.err { color: var(--bad); } .msg.ok { color: var(--ok); } .msg.wait { color: var(--warn); }
@@ -246,6 +247,7 @@
   const STATUS = { siap: '✅ Dah siap', proses: '🟡 In progress', rework: '🔴 Rework' };
   const STATUS_OUT = { siap: '✅', proses: '🟡', rework: '🔴' };
   const PROGRESS = ['', '0', '10', '20', '30', '40', '50', '60', '70', '80', '90', '100'];
+  const CATEGORY_BIM = ['MODELLING', '2D DRAWING'];
   const K_NAMA = 'lh.nama', K_JAB = 'lh.jabatan', K_DRAFT = 'lh.draft.', K_QUEUE = 'lh.queue';
 
   const $ = id => document.getElementById(id);
@@ -449,6 +451,33 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden && view === 'borang') segarPelan(true); });
   window.addEventListener('focus', () => { if (view === 'borang') segarPelan(); }); // dalam hub, tukar modul tidak cetuskan visibilitychange
 
+  // ---------- DEADLINE (staf tetapkan sekali, selepas itu HOD sahaja boleh ubah) ----------
+  // Server yang menguatkuasakan. Di sini cuma supaya staf nampak ruang itu terkunci.
+  const kunciJob = s => String(s || '').toUpperCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); // sama dengan kunciJob_ dalam Code.gs
+  const K_DL = 'lh.dl.';
+  let dlVersi = 0; // naik setiap kali laporan disahkan, supaya jawapan getDeadline yang lama tak menimpa
+  let kemasDl = []; // satu fungsi untuk setiap tugasan yang dipaparkan
+  const segarDl = () => kemasDl.forEach(f => f());
+  async function muatDeadline() {
+    const nama = state.nama, v = dlVersi;
+    if (!nama || !apiSedia) return;
+    try {
+      const peta = {}; (await api('getDeadline', nama)).forEach(x => { peta[kunciJob(x.job)] = x.deadline; });
+      if (v !== dlVersi) return;
+      ls.set(K_DL + nama, peta);
+    } catch (e) { return; }
+    if (state.nama === nama) segarDl();
+  }
+  // Selepas hantar: pulangkan nama job yang deadline-nya dikekalkan oleh server
+  function terimaDl(p, senarai) {
+    dlVersi++;
+    const peta = ls.get(K_DL + p.nama, {});
+    (senarai || []).forEach(x => { peta[kunciJob(x.job)] = x.deadline; });
+    ls.set(K_DL + p.nama, peta);
+    if (p.nama === state.nama) segarDl();
+    return p.tasks.filter(t => { const d = peta[kunciJob(t.nama)]; return t.deadline && d && d !== t.deadline; }).map(t => t.nama + ' (' + fmt(peta[kunciJob(t.nama)]) + ')');
+  }
+
   // ---------- RENDER TUGASAN (tiada innerHTML untuk data pengguna) ----------
   function el(tag, props, kids) {
     const e = document.createElement(tag);
@@ -466,7 +495,7 @@
 
   function renderTasks() {
     const box = $('tasks');
-    box.textContent = '';
+    box.textContent = ''; kemasDl = [];
     state.tasks.forEach((t, i) => {
       if (!Array.isArray(t.masa) || !t.masa.length) t.masa = [{ mula: '', tamat: '' }];
       const del = el('button', { className: 'link', type: 'button', textContent: 'Padam' });
@@ -500,11 +529,22 @@
       // Pilih No. job atau nama dari Daftar File: medan lain yang masih kosong diisi sekali
       const inNama = bind(el('input', { list: 'jobList', placeholder: 'Contoh: KPM SK SATAK' }), t, 'nama');
       const inNo = bind(el('input', { list: 'noJobList', placeholder: 'Contoh: MCP0542026', maxLength: 60 }), t, 'noJob');
-      const inDeadline = bind(el('input', { type: 'date' }), t, 'deadline');
+      const inDeadline = bind(el('input', { type: 'date' }), t, 'deadline'), notaDl = el('p', { className: 'nota-pelan' });
+      const kunciDl = () => {
+        const k = kunciJob(t.nama), d = k && state.nama ? ls.get(K_DL + state.nama, {})[k] : '';
+        if (d) { if (t.deadline !== d || !t.dlKunci) { t.deadline = d; t.dlKunci = true; save(); } }
+        else if (t.dlKunci) { t.dlKunci = false; t.deadline = ''; save(); } // nama job ditukar: ini job lain
+        inDeadline.value = t.deadline || ''; inDeadline.disabled = !!d;
+        const lewat = d ? beza(state.tarikh, d) : 0;
+        notaDl.textContent = !d ? 'Deadline boleh diisi sekali sahaja. Selepas laporan dihantar, hanya HOD boleh ubah.'
+          : (lewat > 0 && t.status !== 'siap' ? 'Lewat ' + lewat + ' hari. ' : '') + 'Deadline dah ditetapkan. Hanya HOD boleh ubah.';
+        notaDl.classList.toggle('lewat', lewat > 0 && t.status !== 'siap');
+      };
+      kemasDl.push(kunciDl);
       const isiDaftar = f => {
         if (!f) return;
         [[inNo, 'noJob', f.no], [inNama, 'nama', f.perkara.slice(0, 200)], [inDeadline, 'deadline', f.deadline]].forEach(([inp, k, v]) => { if (v && !t[k]) { t[k] = v; inp.value = v; } });
-        save();
+        save(); kunciDl();
       };
       inNo.addEventListener('change', async () => {
         const f = daftarFail.find(x => kunciNo(x.no) === noPenuh(t.noJob));
@@ -520,7 +560,8 @@
         t.nota = t.auto || !no ? '' : sheetSaya(no).length ? 'Semua sheet ' + state.nama + ' untuk fail ini dah siap sebelum tarikh laporan. Kalau ada kerja lain, isi sendiri.' : 'Tiada sheet atas nama ' + state.nama + ' untuk fail ini dalam Status Pelan. Isi sendiri.';
         save(); renderTasks();
       });
-      inNama.addEventListener('change', () => { const sama = daftarFail.filter(f => f.perkara.slice(0, 200) === t.nama); if (sama.length === 1) isiDaftar(sama[0]); });
+      inNama.addEventListener('change', () => { const sama = daftarFail.filter(f => f.perkara.slice(0, 200) === t.nama); if (sama.length === 1) isiDaftar(sama[0]); kunciDl(); });
+      [pilihProg, pilihStat].forEach(s => s.addEventListener('change', kunciDl));
 
       const inSheet = bind(el('input', { placeholder: 'Bilangan sheet', maxLength: 60 }), t, 'sheet');
       const nota = el('p', { className: 'nota-pelan', textContent: t.auto ? 'Sheet, progress dan status diambil dari Status Pelan. Kalau berubah, kemas kini di sana.' : t.nota || '' });
@@ -540,13 +581,17 @@
         nota,
         field('Sub-tugasan (satu baris satu item)', bind(el('textarea'), t, 'sub')),
         el('div', { className: 'row3' }, [
-          field('Category', bind(el('input', { placeholder: 'Contoh: DRAFTING' }), t, 'category')),
+          field('Category', state.jabatan === 'BIM'
+            ? select(t, 'category', [['', '—']].concat(CATEGORY_BIM.concat(t.category && !CATEGORY_BIM.includes(t.category) ? t.category : []).map(c => [c, c])))
+            : bind(el('input', { placeholder: 'Contoh: DRAFTING' }), t, 'category')),
           field('Progress', pilihProg),
           field('Status', pilihStat),
         ]),
         el('div', { className: 'row3' }, [field('Deadline', inDeadline)]),
+        notaDl,
         masaBox, tambahSesi,
       ]));
+      kunciDl();
     });
     renderCounts();
   }
@@ -625,7 +670,11 @@
           if (err) msg('Laporan ' + k.slice(11) + ' ' + fmt(p.tarikh) + ' ditolak: ' + err.message, 'err');
           else {
             if (ok.semakan) catatStatus(p.nama.toUpperCase(), p.tarikh, ok.semakan);
-            if (k === semasa()) msg('Disimpan dalam Sheet (' + ok.masa + ').', 'ok');
+            const kekal = terimaDl(p, ok.deadline);
+            if (k === semasa()) {
+              if (kekal.length) $('out').textContent = janaTeks(p.nama);
+              msg('Disimpan dalam Sheet (' + ok.masa + ').' + (kekal.length ? ' Deadline asal dikekalkan: ' + kekal.join(', ') + '. Hanya HOD boleh ubah.' : ''), 'ok');
+            }
           }
         }
         dCache.clear(); // dashboard ambil data baru bila dibuka
@@ -648,6 +697,7 @@
       if (gagal && !hantarLama) { hantarLama = true; msg('Status Pelan tidak dapat dibaca. Tekan sekali lagi untuk hantar dengan progress terakhir yang dipaparkan.', 'err'); return; }
       hantarLama = false;
     }
+    segarDl(); // job yang sama guna deadline yang dah ditetapkan
     const kurang = aktif().filter(t => isJob(t) && !t.deadline);
     errIds = new Set(kurang.map(t => t.id));
     if (kurang.length) { renderTasks(); msg('Isi deadline untuk: ' + kurang.map(t => (state.tasks.indexOf(t) + 1) + '. ' + (t.nama || '').trim()).join(', '), 'err'); return; }
@@ -689,6 +739,7 @@
     const nama = state.nama;
     renderStatus();
     if (!nama || !apiSedia) return;
+    muatDeadline(); // sentiasa segar: HOD mungkin baru ubah deadline
     const ada = statusStaf.get(nama);
     if (ada && !paksa && Date.now() - ada.masa < 60000) return;
     try { statusStaf.set(nama, { masa: Date.now(), senarai: await api('getStatus', nama) }); if (state.nama === nama) renderStatus(); } catch (e) {}
@@ -831,13 +882,13 @@
     const tanda = JSON.stringify(c.data);
     dData = c.data;
     // Jangan lukis semula kalau data sama, atau masa HOD tengah menaip komen
-    const menaip = document.activeElement && document.activeElement.tagName === 'TEXTAREA' && $('dBadan').contains(document.activeElement);
+    const menaip = document.activeElement && /TEXTAREA|INPUT/.test(document.activeElement.tagName) && $('dBadan').contains(document.activeElement);
     if (tanda !== dTanda && !menaip) { dTanda = tanda; lukisDash(); }
     tulisSub('');
     return true;
   }
   function tulisSub(t) { $('dSub').textContent = t || (dData ? 'Dikemas kini ' + new Date(dMasa).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : ''); }
-  function lupaDash() { dCache.clear(); dJalan.clear(); dData = null; dTanda = ''; terbuka.clear(); sedangPulang = ''; notaPulang.clear(); $('dBadan').textContent = ''; $('dHod').textContent = ''; }
+  function lupaDash() { dCache.clear(); dJalan.clear(); dData = null; dTanda = ''; terbuka.clear(); sedangPulang = ''; notaPulang.clear(); sedangDl = ''; $('dBadan').textContent = ''; $('dHod').textContent = ''; }
   function rangka() { // bentuk panel semasa muatan pertama
     $('dBadan').replaceChildren(el('div', { className: 'kpis' }, Array.from({ length: 7 }, () => el('div', { className: 'kpi rangka' }))), el('div', { className: 'card rangka tinggi' }));
   }
@@ -887,7 +938,7 @@
       seHari.forEach((list, k) => {
         // Job sama ditulis lebih sekali dalam satu laporan: ikut bahagian yang belum siap
         const belum = list.filter(t => !dah100(t)), src = belum.length ? belum : list, selesai = !belum.length;
-        const dulu = peta.get(k), deadline = src.map(t => t.deadline).filter(Boolean).sort()[0] || '';
+        const dulu = peta.get(k), deadline = src.map(t => dlJob(l.nama, t)).filter(Boolean).sort()[0] || '';
         const mula100 = !selesai ? '' : dulu && dulu.mula100 ? dulu.mula100 : l.tarikh;
         // Kerja yang dah 100% dikira lewat ikut hari ia siap, bukan ikut hari HOD sahkan
         const hariLewat = deadline ? Math.max(0, beza(mula100 || tarikh, deadline)) : 0;
@@ -896,6 +947,31 @@
       });
     });
     return [...peta.values()];
+  }
+
+  // Deadline yang ditetapkan (dan diubah HOD) diutamakan daripada yang tertulis dalam laporan
+  const rekodDl = (nama, t) => (dData.deadline || {})[nama + '|' + kunciJob(t.nama)];
+  const dlJob = (nama, t) => (rekodDl(nama, t) || {}).d || t.deadline;
+  const bolehDl = l => !!dData.deadline && (dData.akses.semua || (!!dData.akses.hod && (dData.staff.find(s => s.nama === l.nama) || {}).hod === dData.akses.hod));
+  let sedangDl = ''; // kunci job yang deadline-nya sedang diubah
+  function borangDl(l, t) {
+    const inp = el('input', { type: 'date', value: dlJob(l.nama, t) || '' }), ralat = teks('div', '', 'msg err'); ralat.setAttribute('role', 'status');
+    const simpan = el('button', { type: 'button', className: 'btn', textContent: 'Simpan deadline' }), batal = el('button', { type: 'button', className: 'ghost', textContent: 'Batal' });
+    simpan.onclick = async () => {
+      if (!inp.value) { ralat.textContent = 'Pilih tarikh dulu.'; return; }
+      simpan.disabled = batal.disabled = true; ralat.textContent = '';
+      simpan.textContent = 'Menyimpan…';
+      try {
+        const r = await api('ubahDeadline', pinHod, l.nama, t.nama, inp.value);
+        dCache.forEach(c => { if (c.data.deadline) c.data.deadline[r.kunci] = r.rekod; });
+        sedangDl = ''; if (dData) lukisDash();
+      } catch (e) {
+        simpan.disabled = batal.disabled = false; simpan.textContent = 'Simpan deadline';
+        ralat.textContent = e.tolak ? e.message : 'Sheet tak dapat dihubungi. Cuba sekali lagi.';
+      }
+    };
+    batal.onclick = () => { sedangDl = ''; lukisDash(); };
+    return el('div', { className: 'pulang' }, [el('label', null, [teks('b', 'Deadline baru untuk ' + t.nama), inp]), el('div', { className: 'aksi kiri' }, [simpan, batal]), ralat]);
   }
 
   function lukisDash() {
@@ -1026,15 +1102,21 @@
     const BD = 'Belum diisi', s = l.semakan, bim = (dData.staff.find(x => x.nama === l.nama) || {}).jabatan === 'BIM';
     const b = el('div', { className: 'butir' });
     const garis = (k, v, tebal) => el('div', null, [k + ': ', tebal ? teks('b', v) : v]);
-    l.tasks.forEach(t => {
+    l.tasks.forEach((t, i) => {
       const kerja = (t.sub || '').split('\n').map(x => x.trim()).filter(Boolean).join(', ');
       const blok = [el('div', null, [teks('b', (t.nama || '').trim() || '(tiada nama)'), t.noJob ? ' (' + t.noJob + ')' : isJob(t) ? ' (No. job: ' + BD.toLowerCase() + ')' : '']), garis('Kerja', kerja || BD)];
       if (isJob(t)) {
-        const tl = t.deadline ? t.deadline.slice(8) + '/' + t.deadline.slice(5, 7) : BD;
+        const hb = x => x.slice(8) + '/' + x.slice(5, 7), dl = dlJob(l.nama, t), rek = rekodDl(l.nama, t);
+        const tl = dl ? hb(dl) + (rek && rek.oleh ? ' (asal ' + hb(rek.asal || dl) + ', diubah oleh ' + rek.oleh + ')' : '') : BD;
         blok.push(garis('Deadline', tl), garis('Sheet', bim ? 'Tidak berkaitan' : t.sheet || BD));
         if (t.nas) blok.push(garis('Fail NAS', t.nas)); // laporan lama sahaja
       }
       if (masaStr(t)) blok.push(garis('Masa', masaStr(t)));
+      if (kunciJob(t.nama) && (isJob(t) || t.deadline) && bolehDl(l)) {
+        const k = kunciLap(l) + '|' + i;
+        if (sedangDl === k) blok.push(borangDl(l, t));
+        else { const x = el('button', { type: 'button', className: 'ghost', textContent: 'Tukar deadline' }); x.dataset.f = 'dl' + k; x.setAttribute('aria-label', 'Tukar deadline ' + t.nama); x.onclick = () => { sedangDl = k; lukisDash(); }; blok.push(x); }
+      }
       b.append(el('div', { className: 'blok' }, blok));
     });
     if (!l.tasks.length) b.append(teks('div', 'Tiada tugasan.', 'blok'));
