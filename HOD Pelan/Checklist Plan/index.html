@@ -517,7 +517,7 @@
           <div>
             <div style="font-weight:800;color:#065F46;font-size:13.5px;">
               <i class="fa-solid fa-circle-check" style="color:var(--ok);margin-right:6px;"></i>
-              Checklist <b id="sent-kod-label"></b> (<span id="sent-pusingan-label">Pusingan 1</span>) Berjaya Dihantar kepada <span id="sent-hod-label">HOD 1</span>!
+              Checklist <b id="sent-kod-label"></b> (<span id="sent-pusingan-label">Pusingan 1</span>) Berjaya Dihantar kepada <span id="sent-hod-label">KAKWA</span>!
             </div>
             <div style="font-size:12px;color:#047857;margin-top:2px;">
               ID Rekod: <b id="sent-id-label"></b> · Rekod kini sedia disemak oleh <b>HOD</b>.
@@ -608,8 +608,8 @@
               <div class="field">
                 <label for="inp-target-hod">Hantar Semakan Kepada *</label>
                 <select id="inp-target-hod" class="ctrl highlight" onchange="saveDrafterDraftToLocal()">
-                  <option value="HOD 1">HOD 1 (PN. SALWA)</option>
-                  <option value="HOD 2">HOD 2 (PN. KHADIJAH)</option>
+                  <option value="HOD 1">KAKWA</option>
+                  <option value="HOD 2">KHADIJAH</option>
                 </select>
               </div>
             </div>
@@ -683,7 +683,7 @@
         <div id="hod-queue-panel" class="panel">
           <div class="ph">
             <h3>Senarai Tugasan Semakan HOD</h3>
-            <span class="src">HOD 1 &amp; HOD 2</span>
+            <span class="src">KAKWA &amp; KHADIJAH</span>
             <div class="sp"></div>
             <button type="button" class="btn" onclick="loadHodQueue()">
               <i class="fa-solid fa-rotate"></i> Segar Semula
@@ -713,15 +713,16 @@
                 <select id="hod-sort-by" class="ctrl bold" onchange="renderHodQueueTable()">
                   <option value="JENIS" selected>Jenis Kerja (TOPO → STATIK)</option>
                   <option value="PROJEK">No. Projek &amp; Sheet</option>
-                  <option value="LATEST">Tarikh Hantar Terkini</option>
+                  <option value="LATEST">Tarikh Hantar: Terbaru</option>
+                  <option value="OLDEST">Tarikh Hantar: Paling lama</option>
                 </select>
               </div>
               <div class="field">
                 <label for="hod-filter-role">Penerima Semakan</label>
                 <select id="hod-filter-role" class="ctrl bold" onchange="renderHodQueueTable()">
-                  <option value="ALL">Semua (HOD 1 &amp; HOD 2)</option>
-                  <option value="HOD 1">Untuk HOD 1 Sahaja</option>
-                  <option value="HOD 2">Untuk HOD 2 Sahaja</option>
+                  <option value="ALL">Semua HOD</option>
+                  <option value="HOD 1">Untuk KAKWA Sahaja</option>
+                  <option value="HOD 2">Untuk KHADIJAH Sahaja</option>
                 </select>
               </div>
               <div class="field">
@@ -790,13 +791,13 @@
               <div class="field">
                 <label for="hod-rev-role">Peranan Pemeriksa</label>
                 <select id="hod-rev-role" class="ctrl bold" onchange="onHodRoleChanged()">
-                  <option value="HOD 1">HOD 1</option>
-                  <option value="HOD 2">HOD 2</option>
+                  <option value="HOD 1">KAKWA</option>
+                  <option value="HOD 2">KHADIJAH</option>
                 </select>
               </div>
               <div class="field">
                 <label for="hod-rev-name">Nama Pemeriksa (HOD) *</label>
-                <input type="text" id="hod-rev-name" class="ctrl highlight upper" placeholder="PN. SALWA / PN. KHADIJAH" oninput="scheduleHodDraftSave()" />
+                <input type="text" id="hod-rev-name" class="ctrl highlight upper" placeholder="KAKWA / KHADIJAH" oninput="scheduleHodDraftSave()" />
               </div>
             </div>
           </div>
@@ -1102,8 +1103,8 @@
       </div>
       <form onsubmit="submitHodPin(event)" style="display:flex;flex-direction:column;gap:10px;">
         <select id="pin-role" class="ctrl bold">
-          <option value="HOD 1">HOD 1 (PN. SALWA)</option>
-          <option value="HOD 2">HOD 2 (PN. KHADIJAH)</option>
+          <option value="HOD 1">KAKWA</option>
+          <option value="HOD 2">KHADIJAH</option>
           <option value="ADMIN">ADMIN</option>
         </select>
         <input type="password" id="pin-value" class="ctrl bold" inputmode="numeric" autocomplete="off" placeholder="Masukkan PIN" required />
@@ -1135,10 +1136,19 @@
     // KONFIGURASI APLIKASI
     const GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxlPUr-OKiOCPbmnfSsCP6yPHiER58R--6sUMlRefz8Hcxu_R8cT-RiLSVi2We7ebPvEA/exec';
 
+    // 'HOD 1' dan 'HOD 2' kekal sebagai kod dalam Sheet dan Code.gs. Skrin tunjuk nama di bawah.
     const HOD_DEFAULT_NAMES = {
-      'HOD 1': 'PN. SALWA',
-      'HOD 2': 'PN. KHADIJAH'
+      'HOD 1': 'KAKWA',
+      'HOD 2': 'KHADIJAH'
     };
+    const NAMA_HOD_LAMA = ['PN. SALWA', 'PN. KHADIJAH']; // nama lalai lama yang mungkin masih ada dalam draf semakan
+    const paparHod = s => String(s == null ? '' : s).replace(/\bHOD [12]\b/g, m => HOD_DEFAULT_NAMES[m]);
+
+    // 'dd/MM/yyyy HH:mm' (atau ISO) kepada nombor untuk susunan. 0 = tarikh tak dapat dibaca.
+    function masaHantar(s) {
+      const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:,?\s+(\d{1,2}):(\d{2}))?/.exec(String(s || '').trim());
+      return m ? new Date(+m[3], m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)).getTime() : (Date.parse(s) || 0);
+    }
 
     const LS_KEYS = {
       API_URL: 'jmc_qc_webapp_url',
@@ -1327,7 +1337,7 @@
     function applyAccessState() {
       const u = currentUserSession;
       const isAdmin = !!u && u.role === 'ADMIN';
-      document.getElementById('current-user-label').textContent = u ? `${u.displayName} · ${u.role}` : 'Drafter';
+      document.getElementById('current-user-label').textContent = u ? (HOD_DEFAULT_NAMES[u.role] || `${u.displayName} · ${u.role}`) : 'Drafter';
       document.getElementById('btn-lock-hod').classList.toggle('hidden', !u);
       document.getElementById('btn-banner-open-hod').classList.toggle('hidden', !u);
       document.getElementById('btn-manage-staff').classList.toggle('hidden', !isAdmin);
@@ -1613,7 +1623,7 @@
           delete idLbl.dataset.queueId;
           lastSentSummary = lastSentSummary.replace(PENDING_ID_TEXT, newId);
         }
-        showToast('Checklist ' + item.label + ' berjaya dihantar ke ' + ((res && res.targetHod) || 'HOD'));
+        showToast('Checklist ' + item.label + ' berjaya dihantar ke ' + paparHod((res && res.targetHod) || 'HOD'));
       } else if (item.kind === 'hod') {
         fetchMySummary(true);
         const skor = res && res.skorKeseluruhan !== undefined ? ' · Skor KPI: ' + res.skorKeseluruhan + '%' : '';
@@ -2256,8 +2266,8 @@
           <td><b>${escHtml(r.noFile)}</b> <span style="color:var(--muted);">(Sheet ${escHtml(r.noSheet)})</span></td>
           <td>${escHtml(r.tarikhHantar)}</td>
           <td>${escHtml(r.pusingan || '-')}</td>
-          <td>${escHtml(r.dihantarKepada)}</td>
-          <td><span class="chip ${r.group === 'return' || r.group === 'queue' ? 'bad' : r.group === 'tunggu' ? 'minor' : 'info'}">${escHtml(r.status)}</span></td>
+          <td>${escHtml(paparHod(r.dihantarKepada))}</td>
+          <td><span class="chip ${r.group === 'return' || r.group === 'queue' ? 'bad' : r.group === 'tunggu' ? 'minor' : 'info'}">${escHtml(paparHod(r.status))}</span></td>
           <td class="tc">${r.group === 'return' ? `<button type="button" class="btn yel" style="padding:4px 10px;font-size:12px;" onclick="openMyReturned('${escHtml(r.idSemakan)}')">Betulkan</button>` : '-'}</td>
         </tr>`).join('');
     }
@@ -2638,7 +2648,7 @@
       syncMyName();
       renderMySubmissions();
       if (navigator.onLine) {
-        showToast('Checklist ' + kodPelan + ' disimpan · sedang dihantar ke ' + targetHod);
+        showToast('Checklist ' + kodPelan + ' disimpan · sedang dihantar ke ' + paparHod(targetHod));
       } else {
         alert('Tiada sambungan internet. Rekod "' + kodPelan + '" disimpan secara OFFLINE dan akan dihantar automatik ke Google Sheets apabila internet pulih.');
       }
@@ -2668,14 +2678,14 @@
       const nama = document.getElementById('inp-nama').value;
       document.getElementById('sent-kod-label').textContent = kodPelan;
       document.getElementById('sent-pusingan-label').textContent = pusinganLabel;
-      document.getElementById('sent-hod-label').textContent = targetHod;
+      document.getElementById('sent-hod-label').textContent = paparHod(targetHod);
       const idLbl = document.getElementById('sent-id-label');
       idLbl.textContent = idSemakan;
       if (queueId) idLbl.dataset.queueId = queueId; else delete idLbl.dataset.queueId;
       document.getElementById('drafter-success-banner').classList.remove('hidden');
       document.querySelector('.content-scroll').scrollTo({ top: 0, behavior: 'smooth' });
 
-      lastSentSummary = `Salam ${targetHod}, mohon semakan QC (${pusinganLabel}):\n*${kodPelan}*\n• Drafter: ${nama}\n• ID Rekod: ${idSemakan}\nSila buka sistem Smart QC -> 2. Semakan HOD.`;
+      lastSentSummary = `Salam ${paparHod(targetHod)}, mohon semakan QC (${pusinganLabel}):\n*${kodPelan}*\n• Drafter: ${nama}\n• ID Rekod: ${idSemakan}\nSila buka sistem Smart QC -> 2. Semakan HOD.`;
 
       drafterItemsState.forEach(r => {
         if (r.type === 'item') {
@@ -2760,6 +2770,13 @@
           if (cmpP !== 0) return cmpP;
           return a.noSheet.localeCompare(b.noSheet, undefined, { numeric: true, sensitivity: 'base' });
         });
+      } else if (sortBy === 'LATEST' || sortBy === 'OLDEST') {
+        const arah = sortBy === 'LATEST' ? -1 : 1;
+        filtered.sort((a, b) => {
+          const ta = masaHantar(a.tarikhHantar), tb = masaHantar(b.tarikhHantar);
+          if (!ta || !tb) return (ta ? 0 : 1) - (tb ? 0 : 1); // tiada tarikh: letak di bawah
+          return (ta - tb) * arah;
+        });
       }
 
       const tbody = document.getElementById('hod-queue-tbody');
@@ -2786,8 +2803,8 @@
             <td><b style="color:var(--ink);">${escHtml(r.noFile)}</b> <span style="color:var(--muted);">(Sheet ${escHtml(r.noSheet)})</span></td>
             <td style="font-weight:650;">${escHtml(r.namaPelukis)}</td>
             <td class="num-t" style="color:var(--muted);white-space:nowrap;">${escHtml(r.tarikhHantar)}</td>
-            <td class="tc"><span class="chip warn">${escHtml(r.dihantarKepada)}</span></td>
-            <td><span class="chip ${chipCls}">${escHtml(r.status)}</span></td>
+            <td class="tc"><span class="chip warn">${escHtml(paparHod(r.dihantarKepada))}</span></td>
+            <td><span class="chip ${chipCls}">${escHtml(paparHod(r.status))}</span></td>
             <td class="tc" style="white-space:nowrap;">
               <div style="display:inline-flex;align-items:center;gap:6px;">
                 <button type="button" class="btn p" style="padding:6px 11px;font-size:12px;" onclick="openHodReview('${r.idSemakan}')">
@@ -2885,11 +2902,9 @@
 
       const selectedRole = (savedHodDraft && savedHodDraft.role) ? savedHodDraft.role : targetRole;
       document.getElementById('hod-rev-role').value = selectedRole;
-      document.getElementById('hod-rev-name').value = (savedHodDraft && savedHodDraft.name)
+      document.getElementById('hod-rev-name').value = (savedHodDraft && savedHodDraft.name && !NAMA_HOD_LAMA.includes(savedHodDraft.name.trim().toUpperCase()))
         ? savedHodDraft.name
-        : ((currentUserSession && currentUserSession.role === selectedRole && currentUserSession.displayName)
-            ? currentUserSession.displayName
-            : (HOD_DEFAULT_NAMES[selectedRole] || ''));
+        : (HOD_DEFAULT_NAMES[selectedRole] || '');
       document.getElementById('hod-rev-ulasan').value = (savedHodDraft && savedHodDraft.ulasan !== undefined) ? savedHodDraft.ulasan : (rec.ulasan || '');
       activeHodRecord.lampiran_url = (savedHodDraft && typeof savedHodDraft.lampiran_url === 'string') ? savedHodDraft.lampiran_url : (rec.lampiranHod || '');
       activeHodRecord.lampiran_baru = [];
@@ -3522,7 +3537,7 @@
       const namaPemeriksa = document.getElementById('hod-rev-name').value.trim().toUpperCase();
       const ulasan = document.getElementById('hod-rev-ulasan').value.trim();
 
-      if (!namaPemeriksa) { alert('Sila masukkan Nama Pemeriksa (' + perananHod + ').'); return; }
+      if (!namaPemeriksa) { alert('Sila masukkan Nama Pemeriksa (' + paparHod(perananHod) + ').'); return; }
 
       const payload = {
         idSemakan: activeHodRecord.idSemakan,
@@ -3786,7 +3801,7 @@
           const isMinor = s.status.indexOf('KESALAHAN KECIL') !== -1;
           const ok = s.status.indexOf('APPROVED') !== -1;
           const bCls = isPend ? 'info' : (isMinor ? 'minor' : (ok ? 'ok' : 'bad'));
-          return `<span title="Drafter: ${escHtml(s.drafter)} | ${escHtml(s.status)}" class="chip ${bCls}" style="margin:1px 3px 1px 0;">Sht ${escHtml(s.sheet)}</span>`;
+          return `<span title="Drafter: ${escHtml(s.drafter)} | ${escHtml(paparHod(s.status))}" class="chip ${bCls}" style="margin:1px 3px 1px 0;">Sht ${escHtml(s.sheet)}</span>`;
         }).join('');
 
         return `
@@ -3848,7 +3863,7 @@
             <td style="font-weight:600;">${escHtml(r.nama)}</td>
             <td class="tc num-t">${nilai.awal ? nilai.awal.skor + '%' : '–'}</td>
             <td class="tc num-t" style="font-weight:800;">${nilai.akhir ? nilai.akhir.skor + '%' : '–'}</td>
-            <td><span class="chip ${stCls}">${escHtml(r.status)}</span></td>
+            <td><span class="chip ${stCls}">${escHtml(paparHod(r.status))}</span></td>
           </tr>
         `;
       }).join('') : '<tr><td colspan="6" class="tc" style="padding:20px;color:var(--muted);">Belum ada rekod semakan.</td></tr>';
