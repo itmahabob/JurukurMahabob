@@ -326,7 +326,7 @@
     tajuk: /tajuk/i, drafter: /drafter|pelukis/i, status: /status\s*drawing/i, prog: /progres/i,
     mula: /tarikh\s*mula/i, siap: /tarikh\s*siap/i, tempoh: /tempoh/i, semak: /status\s*semakan/i, catatan: /catatan/i
   };
-  const MAP_P = { fail: /no\.?\s*fail/i, kod: /kod\s*projek/i, nama: /nama\s*(projek|site)/i, skop: /skop/i, status: /status\s*projek/i, isu: /isu/i };
+  const MAP_P = { fail: /no\.?\s*fail/i, kod: /kod\s*projek/i, nama: /nama\s*(projek|site)/i, skop: /skop/i, status: /status\s*projek/i, isu: /isu/i, pic: /\bpic\b/i };
 
   /* ===================== UTIL ===================== */
   const $ = id => document.getElementById(id);
@@ -414,7 +414,7 @@
       const t = table(raw.projek, MAP_P);
       t.rows.forEach(r => {
         const kod = t.get(r, 'kod'); if (!kod || PRJ.has(kod)) return;
-        PRJ.set(kod, { kod, fail: t.get(r, 'fail') || failFromKod(kod), nama: t.get(r, 'nama'), skop: t.get(r, 'skop'), status: t.get(r, 'status'), isu: t.get(r, 'isu') });
+        PRJ.set(kod, { kod, fail: t.get(r, 'fail') || failFromKod(kod), nama: t.get(r, 'nama'), skop: t.get(r, 'skop'), status: t.get(r, 'status'), isu: t.get(r, 'isu'), pic: t.get(r, 'pic') });
         ORDER.push(kod);
       });
     }
@@ -960,7 +960,7 @@
     const P = activeOrder().map(projInfo), A = archOrder().map(projInfo), withIsu = P.filter(p => p.isu), al = alertsHtml();
     const row = (p, i) => { const [pl, pc] = PHASE[p.phase] || PHASE.active;
       return `<tr><td class="muted">${i + 1}</td>
-        <td><div class="pn">${esc(p.nama || p.kod)}${p.isNew ? ' <span class="pct" style="background:var(--gold);color:var(--navy)">BARU</span>' : ''}</div><div class="sk">${esc(p.kod)} ${skopHtml(p)}</div></td>
+        <td><div class="pn">${esc(p.nama || p.kod)}${p.isNew ? ' <span class="pct" style="background:var(--gold);color:var(--navy)">BARU</span>' : ''}</div><div class="sk">${esc(p.kod)} ${skopHtml(p)}</div><div class="sk">${picHtml(p)}</div></td>
         <td class="sp"><div class="r"><span style="color:${pc}">${esc(p.status || pl)}</span><span>${p.s.done}/${p.s.n} (${p.pct}%)</span></div><div class="bar"><i style="width:${p.pct}%;background:${p.pct === 100 ? 'var(--ok)' : 'var(--royal)'}"></i></div></td>
         <td style="white-space:normal;min-width:200px">${p.isu ? `<span class="isu bad">⚠ Ada Isu</span> ${editIsuBtn(p.kod, 'Kemaskini')}<div class="muted" style="font-size:12px;margin-top:4px">${esc(p.isu)}</div>` : `<span class="isu ok">✓ Tiada Isu</span> ${editIsuBtn(p.kod, '+ Catat Isu')}`}</td>
         <td class="num" style="white-space:nowrap"><button class="btn sm" data-tab="${esc(p.kod)}">Buka Tab →</button> <button class="del" data-delproj="${esc(p.kod)}" title="Padam projek ${esc(p.kod)}">🗑</button></td></tr>`; };
@@ -991,6 +991,7 @@
         <section class="card" style="margin:0"><div class="sechd"><div><h2>⚑ Perlu Tindakan</h2><p>${al.n} item dikesan secara automatik</p></div></div><div class="alerts">${al.html}</div></section></section>
       <div style="height:18px"></div>` + listBlock(true) + perfBlock() + archive;
   }
+  const picHtml = p => `PIC Drafter: <b>${p.pic ? esc(p.pic) : 'Belum ditetapkan'}</b>${p.unregistered ? '' : ` <button class="btn link" data-pic="${esc(p.kod)}">${p.pic ? 'Tukar' : '+ Tetapkan'}</button>`}`;
   const editIsuBtn = (kod, label, solid) => `<button class="btn ${solid ? 'sm primary' : 'link'}" data-isu="${esc(kod)}">${label}</button>`;
 
   /* ---------- PROJEK (TAB) ---------- */
@@ -1001,6 +1002,7 @@
         <div><span class="tagsec">${p.archived ? '📁 Arkib' : 'Tab #' + n}</span> <span class="tagsec alt">${esc(p.fail)}</span>${p.isNew ? ' <span class="pct" style="background:var(--gold);color:var(--navy)">BARU</span>' : ''}
           <h1>${esc(p.nama || kod)}</h1>
           <div class="meta">${esc(kod)} · Skop: ${skopHtml(p) || '–'} · Status Projek: <b style="color:${pc}">${esc(p.status || pl)}</b></div>
+          <div class="meta" style="margin-top:4px">${picHtml(p)}</div>
           <div class="meta" style="margin:4px 0 10px">${p.s.done} daripada ${p.s.n} lukisan telah siap sepenuhnya (${p.pct}%)</div>
           ${p.isu ? `<span class="isu bad">⚠ Ada Isu: ${esc(p.isu)}</span> ${editIsuBtn(kod, 'Kemaskini')}` : `<span class="isu ok">✓ Tiada Isu</span> ${editIsuBtn(kod, '+ Catat Isu')}`}
         </div>
@@ -1096,6 +1098,32 @@
     toast(action === 'add' ? `${name} ditambah.` : `${name} dipadam dari senarai.`);
   }
 
+  // Kolum pilihan dalam PROJEK (Isu, PIC) dicipta oleh pelayan bila perlu; tambah dalam salinan skrin juga
+  function kolumProjek(k, tajuk){
+    const { idx } = table(RAW.projek, MAP_P);
+    if (idx[k] >= 0) return idx;
+    RAW.projek.forEach((g, i) => g.push(i ? '' : tajuk));
+    return table(RAW.projek, MAP_P).idx;
+  }
+  const picOpt = kini => `<option value="">— Belum ditetapkan —</option>${(kini && !OPT.names.some(d => key(d) === key(kini)) ? [kini] : []).concat(OPT.names).map(d => `<option ${kini && key(d) === key(kini) ? 'selected' : ''}>${esc(d)}</option>`).join('')}`;
+  function openPic(kod){
+    const p = projInfo(kod);
+    openModal('PIC Drafter', `<div><b>${esc(p.nama || kod)}</b><div class="hint">${esc(kod)}</div></div>
+      <div><label for="picSel">PIC Drafter</label><select id="picSel">${picOpt(p.pic)}</select></div>
+      <div class="hint">Drafter yang bertanggungjawab untuk projek ini. Pelukis setiap lukisan tidak berubah.</div>`,
+      `<button class="btn" data-m="close">Batal</button><button class="btn primary" data-m="picSave">Simpan</button>`);
+    $('mFoot').dataset.kod = kod;
+  }
+  function savePic(pic){
+    if (!canSave()) return;
+    const kod = $('mFoot').dataset.kod;
+    if (!PRJ.has(kod)) return toast('Kod projek tiada dalam tab PROJEK.', true);
+    if (pic === PRJ.get(kod).pic) return closeModal();
+    const idx = kolumProjek('pic', 'PIC Drafter');
+    RAW.projek.find((g, i) => i && norm(g[idx.kod]) === kod)[idx.pic] = pic;
+    enqueueCall('savePic', { kod, pic });
+    closeModal(); build(RAW); softRender(); toast(pic ? `PIC ditetapkan: ${pic}.` : 'PIC dikosongkan.');
+  }
   function openIsu(kod){
     const p = projInfo(kod);
     openModal('Isu Projek', `<div><b>${esc(p.nama || kod)}</b><div class="hint">${esc(kod)}</div></div>
@@ -1108,8 +1136,7 @@
     if (!canSave()) return;
     const kod = $('mFoot').dataset.kod;
     if (!PRJ.has(kod)) return toast('Kod projek tiada dalam tab PROJEK.', true);
-    let { idx } = table(RAW.projek, MAP_P);
-    if (idx.isu < 0) { RAW.projek.forEach((g, i) => g.push(i ? '' : 'Isu Projek')); idx = table(RAW.projek, MAP_P).idx; }
+    const idx = kolumProjek('isu', 'Isu Projek');
     RAW.projek.find((g, i) => i && norm(g[idx.kod]) === kod)[idx.isu] = text;
     enqueueCall('saveIsu', { kod, isu: text });
     closeModal(); build(RAW); softRender(); toast(text ? 'Isu dicatat.' : 'Isu dikosongkan.');
@@ -1166,6 +1193,7 @@
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <div><label for="npSkop">Skop Kerja</label><select id="npSkop"><option value="">— Pilih skop —</option>${OPTP.skop.map(v => `<option>${esc(v)}</option>`).join('')}</select></div>
         <div><label for="npStatus">Status Projek</label><select id="npStatus">${OPTP.status.map(v => `<option ${/belum/i.test(v) ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div></div>
+      <div><label for="npPic">PIC Drafter (pilihan)</label><select id="npPic">${picOpt('')}</select></div>
       <div style="border-top:1px solid var(--line);padding-top:10px"><label>Lukisan awal (pilihan)</label>
         <div class="hint" id="npLkHint">Pilih Skop Kerja dahulu.</div>
         ${Object.keys(JENIS).map(j => `<div class="lkrow" data-lj="${j}" hidden><span>${tanda(j)}</span>${bil}${pelukis}</div>`).join('')}
@@ -1210,9 +1238,9 @@
     if (!$('npSkop').value) return toast('Pilih Skop Kerja: TOPO, UMAP atau kedua-duanya.', true);
     if (lukisan.some(d => !(d.count >= 1 && d.count <= 50))) return toast('Lukisan awal mesti 0–50.', true);
     if (!canSave()) return;
-    const payload = { fail, kod, nama, skop: $('npSkop').value, status: $('npStatus').value };
+    const payload = { fail, kod, nama, skop: $('npSkop').value, status: $('npStatus').value, pic: $('npPic').value };
     if (count) payload.drawings = lukisan[0];
-    if (RAW.projek && RAW.projek.length) putRows(RAW.projek, table(RAW.projek, MAP_P).idx, ['kod','nama'], [payload]);
+    if (RAW.projek && RAW.projek.length) putRows(RAW.projek, payload.pic ? kolumProjek('pic', 'PIC Drafter') : table(RAW.projek, MAP_P).idx, ['kod','nama'], [payload]);
     else return toast('Tab PROJEK tidak dapat dibaca.', true);
     enqueueCall('addProject', payload);
     // Jenis kedua dihantar selepas projek didaftarkan (barisan simpanan ikut turutan)
@@ -1307,7 +1335,7 @@
   $('mFoot').addEventListener('click', e => {
     const m = e.target.closest('[data-m]'); if (!m) return;
     ({ close: closeModal, add: doAdd, del: doDelete, proj: doProject, delproj: doDelProject,
-       isuSave: () => saveIsu($('isuTxt').value.trim()), isuClear: () => saveIsu('') })[m.dataset.m]();
+       isuSave: () => saveIsu($('isuTxt').value.trim()), isuClear: () => saveIsu(''), picSave: () => savePic($('picSel').value) })[m.dataset.m]();
   });
 
   const main = $('main');
@@ -1316,11 +1344,12 @@
     const d = e.target.closest('[data-del]'); if (d) return openDelete(d.closest('[data-rowbox]'));
     const tb = e.target.closest('[data-tambah]'); if (tb) return openAdd(tb.dataset.tambah);
     const np = e.target.closest('[data-newproj]'); if (np) return openProject(np.dataset.newproj);
-    const t = e.target.closest('[data-tab],[data-isu],[data-semak],[data-mode],[data-tapis],[data-fail],#btnMine,#btnSite,#btnArch'); if (!t) return;
+    const t = e.target.closest('[data-tab],[data-isu],[data-pic],[data-semak],[data-mode],[data-tapis],[data-fail],#btnMine,#btnSite,#btnArch'); if (!t) return;
     if (t.dataset.fail) return setFail(t.dataset.fail);
     if (t.id === 'btnArch') { UI.showArchive = !UI.showArchive; return render(); }
     if (t.dataset.tab) return go(t.dataset.tab);
     if (t.dataset.isu) return openIsu(t.dataset.isu);
+    if (t.dataset.pic) return openPic(t.dataset.pic);
     if (t.dataset.semak !== undefined) { UI.semak = UI.semak === t.dataset.semak ? '' : t.dataset.semak; return render(); }
     if (t.dataset.mode) { UI.mode = t.dataset.mode; main.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b === t)); return renderList(); }
     if (t.dataset.tapis) { UI.drafter = t.dataset.tapis; UI.mine = false; render(); const l = $('listBody'); if (l) l.scrollIntoView({ behavior:'smooth', block:'start' }); return; }
