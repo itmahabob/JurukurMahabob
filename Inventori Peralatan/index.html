@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Log masuk Firebase: mesti dimuat sebelum skrip lain -->
+<script src="../auth/jmc-auth.js"></script>
 <title>Inventori Peralatan Jurukur</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -930,6 +932,12 @@ const PHOTO_QUALITY = 0.82;     // kualiti JPEG
 const PHOTO_MAX_MB = 25;        // had saiz fail asal sebelum dimampatkan
 const PHOTO_TIMEOUT_MS = 60000;
 
+/* ===== Akses =====
+   Tambah / edit / padam: admin, semua HOD dan jabatan Pengurus Operasi (ops). Pengguna aktif lain: lihat sahaja.
+   Ini cuma paparan. Kawalan sebenar: invBolehEdit_() dalam Apps Script "Peralatan" (mesti sama). */
+let CAN_EDIT = false, MY_NAME = '';
+const bolehEdit = p => !!p && p.active===true && (p.role==='admin' || p.role==='hod' || (p.role==='staff' && p.dept==='ops'));
+
 const CATEGORIES = [
   ['GNSS', /gnss/i],
   ['Total Station', /total\s*station/i],
@@ -1172,7 +1180,7 @@ function renderSurv(){
       <div class="pg-foot"><span>Tidak baik: <b class="num">${r}</b> · Catatan: <b class="num">${nota}</b>${HAS_CAL?` · Kalibrasi: <b class="num">${its.filter(calNeedsAction).length}</b>`:''}</span><span>Kemaskini: <b>${esc(latestUpd(comps)||'—')}</b></span></div>
       ${RENAMING===n ? renameForm(n) : `<div class="pg-actions">
         <button type="button" class="btn sm" data-surv="${esc(n)}" aria-pressed="${sel}">${sel?'Buang tapisan':'Tapis daftar'}</button>
-        ${SCRIPT_URL?`<button type="button" class="btn sm" data-pact="add" data-nama="${esc(n)}">+ Tambah alat</button>
+        ${CAN_EDIT?`<button type="button" class="btn sm" data-pact="add" data-nama="${esc(n)}">+ Tambah alat</button>
         <button type="button" class="btn sm" data-pact="rename" data-nama="${esc(n)}">Tukar nama</button>`:''}</div>`}
     </article>`;
   }).join('');
@@ -1293,9 +1301,9 @@ function renderList(){
         ${CHEV}
       </summary>
       ${isEdit ? slot(()=>editorView(it)) : `${photoBox(it)}<ul class="comps">${it.komponen.map(compView).join('')}</ul>
-      ${isDel ? deleteBox(it) : `<div class="item-act">${SCRIPT_URL
+      ${isDel ? deleteBox(it) : `<div class="item-act">${CAN_EDIT
         ? `<button type="button" class="btn sm danger" data-act="del">Padam alat</button><button type="button" class="btn sm" data-act="edit">Edit alat</button>`
-        : `<span class="hint">Edit belum aktif. Isi SCRIPT_URL dalam index.html selepas deploy Apps Script.</span>`}</div>`}`}
+        : `<span class="hint">Lihat sahaja. Hanya Admin, HOD dan Pengurus Operasi boleh tambah atau edit.</span>`}</div>`}`}
     </details>`;
   }).join('');
   $('#list').innerHTML=html;
@@ -1319,7 +1327,7 @@ function setSource(kind){
     : `Data live dari Google Sheets (${kind==='script'?'Apps Script':'CSV'}) · dikemas kini ${fmtTime(loadedAt)} · auto muat semula setiap ${AUTO_REFRESH_MS/60000} minit`;
   const people=new Set(ITEMS.map(i=>i.nama)).size;
   $('#heroChips').innerHTML = (kind==='snap'?'<span class="chip warn">Snapshot</span>':'<span class="chip ok">Live</span>')
-    + `<span class="chip info">${people} pemegang</span>` + (SCRIPT_URL?'<span class="chip mute">Edit aktif</span>':'');
+    + `<span class="chip info">${people} pemegang</span>` + `<span class="chip mute">${CAN_EDIT?'Edit aktif':'Lihat sahaja'}</span>`;
 }
 
 let toastT=null;
@@ -1411,7 +1419,7 @@ function editorView(it){
     <div class="ed-comps">${comps.map(compRow).join('')}</div>
     <p class="ed-hint tpl" aria-live="polite">${isNew?'Taip nama peralatan yang sama dengan alat sedia ada untuk salin senarai komponennya.':''}</p>
     <div class="edit-bar">
-      <input id="eo-${u}" class="e-oleh" type="text" maxlength="60" placeholder="Nama anda" value="${esc(store.get('inv_oleh'))}" aria-label="Nama anda">
+      <input id="eo-${u}" class="e-oleh" type="text" maxlength="60" placeholder="Nama anda" value="${esc(MY_NAME)}" readonly title="Nama diambil daripada akaun log masuk" aria-label="Nama anda">
       <span class="spacer"></span>
       <button type="button" class="btn" data-act="cancel">Batal</button>
       <button type="button" class="btn primary" data-act="save">${isNew?'Tambah alat':'Simpan perubahan'}</button>
@@ -1434,9 +1442,10 @@ function collectEditor(box){
 }
 
 async function postScript(payload, ms=SAVE_TIMEOUT_MS){
+  if(!CAN_EDIT) throw new Error('Akaun anda boleh lihat sahaja.');
   const res=await fetchTimeout(SCRIPT_URL,{method:'POST',body:JSON.stringify(payload)},ms);
   const d=await res.json();
-  if(!d.ok) throw new Error(d.error||'Gagal menyimpan.');
+  if(!d.ok) throw new Error(d.message||d.error||'Gagal menyimpan.');
   return d;
 }
 const errMsg = err => err.name==='AbortError' ? 'Sambungan tamat masa. Semak dalam sheet dulu sebelum cuba lagi.'
@@ -1464,7 +1473,6 @@ async function saveFull(box, btn){
   btn.disabled=true; say('Menyimpan…');
   try{
     const res=await postScript(payload);
-    store.set('inv_oleh',oleh);
     if(it && F.surv===it.nama && data.nama!==it.nama) F.surv=data.nama;
     EDITING=null; NEW_PRESET=null; EDIT_INIT.clear();
     toast(isNew ? `${data.peralatan} ditambah di bawah ${data.nama}. Buka alat tu untuk letak gambar.` : res.updated===0 ? 'Tiada perubahan.' : `${data.peralatan} (${data.nama}) dikemas kini.`);
@@ -1475,7 +1483,7 @@ async function saveFull(box, btn){
 }
 
 function startNew(nama){
-  if(!SCRIPT_URL) return;
+  if(!CAN_EDIT) return;
   if(EDITING!==null && EDITING!=='__new__'){ toast('Simpan atau batal edit yang sedang dibuka dulu.'); return; }
   EDITING='__new__'; NEW_PRESET={nama:nama||''}; EDIT_INIT.clear();
   if(VIEW!=='senarai'){ VIEW='senarai'; store.set('inv_view','senarai'); document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view==='senarai'))); }
@@ -1505,7 +1513,7 @@ function renameForm(n){
   return `<div class="rn-form" data-nama="${esc(n)}">
     <label for="rn-${u}">Nama baru untuk ${esc(n)}<input id="rn-${u}" class="rn-to" maxlength="60" value="${esc(n)}"></label>
     <div class="rn-row">
-      <input id="ro-${u}" class="rn-oleh" maxlength="60" placeholder="Nama anda" value="${esc(store.get('inv_oleh'))}" aria-label="Nama anda">
+      <input id="ro-${u}" class="rn-oleh" maxlength="60" placeholder="Nama anda" value="${esc(MY_NAME)}" readonly title="Nama diambil daripada akaun log masuk" aria-label="Nama anda">
     </div>
     <p class="ed-hint">Semua sel Nama "${esc(n)}" dalam sheet akan ditukar.</p>
     <div class="rn-row"><button type="button" class="btn sm" data-pact="rcancel">Batal</button><button type="button" class="btn sm primary" data-pact="rsave">Simpan nama</button></div>
@@ -1527,7 +1535,6 @@ async function renamePerson(form, btn){
   btn.disabled=true; say('Menyimpan…');
   try{
     await postScript({oleh, action:'renamePerson', from, to});
-    store.set('inv_oleh',oleh);
     RENAMING=null; if(F.surv===from) F.surv=to;
     toast(`${from} ditukar kepada ${to}.`);
     await load();
@@ -1542,7 +1549,7 @@ function deleteBox(it){
     <p id="dt-${u}"><b>Padam ${esc(it.peralatan)}${it.sn?` (S/N <span class="mono">${esc(it.sn)}</span>)`:''} milik ${esc(it.nama)}?</b></p>
     <p class="s">${nRows} baris (${it.komponen.length} komponen) akan dibuang dari sheet, baris ${it.firstRow}${nRows>1?'–'+it.lastRow:''}. Setiap komponen direkod dalam tab "Log Status" kalau perlu pulihkan.${solo?` Ni alat terakhir ${esc(it.nama)}, jadi nama dia akan hilang dari dashboard.`:''}</p>
     <div class="del-row">
-      <input id="do-${u}" class="d-oleh" maxlength="60" placeholder="Nama anda" value="${esc(store.get('inv_oleh'))}" aria-label="Nama anda">
+      <input id="do-${u}" class="d-oleh" maxlength="60" placeholder="Nama anda" value="${esc(MY_NAME)}" readonly title="Nama diambil daripada akaun log masuk" aria-label="Nama anda">
       <span class="spacer"></span>
       <button type="button" class="btn sm" data-act="delcancel">Batal</button>
       <button type="button" class="btn sm danger solid" data-act="delok">Ya, padam</button>
@@ -1564,7 +1571,6 @@ async function deleteItem(box, btn){
   box.querySelectorAll('button').forEach(b=>b.disabled=true); say('Memadam…');
   try{
     await postScript({oleh, action:'deleteItem', expect});
-    store.set('inv_oleh',oleh);
     DELETING=null; OPEN.delete(it.key);
     if(F.surv===it.nama && !ITEMS.some(i=>i!==it && i.nama===it.nama)) F.surv='';
     toast(`${it.peralatan}${it.sn?' ('+it.sn+')':''} milik ${it.nama} dipadam.`);
@@ -1577,8 +1583,8 @@ async function deleteItem(box, btn){
 /* ===== Gambar alat: paparan, upload, buang ===== */
 function photoBox(it){
   const has=hasPhoto(it);
-  if(!SCRIPT_URL && !has) return '';
-  const u=++UID, needOleh=!store.get('inv_oleh');
+  if(!CAN_EDIT && !has) return '';
+  const u=++UID, needOleh=!MY_NAME;
   const pick=(cls,inner)=>`<label class="${cls}">${inner}<input type="file" accept="image/*" class="vh ph-file" aria-label="${has?'Tukar':'Tambah'} gambar ${esc(it.peralatan)}"></label>`;
   const media = has
     ? `<button type="button" class="ph-big" data-zoom="${it.id}" aria-label="Besarkan gambar ${esc(it.peralatan)}">${photoImg(it,600)}</button>`
@@ -1587,8 +1593,8 @@ function photoBox(it){
     ${media}
     <div class="ph-side">
       <p class="t">Gambar alat</p>
-      <p class="s">${has?'Klik gambar untuk besarkan.':'Belum ada gambar untuk alat ni.'}${SCRIPT_URL?' Gambar dikecilkan secara auto sebelum disimpan dalam Google Drive.':''}</p>
-      ${SCRIPT_URL?`<div class="ph-act">
+      <p class="s">${has?'Klik gambar untuk besarkan.':'Belum ada gambar untuk alat ni.'}${CAN_EDIT?' Gambar dikecilkan secara auto sebelum disimpan dalam Google Drive.':''}</p>
+      ${CAN_EDIT?`<div class="ph-act">
         ${needOleh?`<input id="po-${u}" class="p-oleh" maxlength="60" placeholder="Nama anda" aria-label="Nama anda">`:''}
         ${pick('btn sm', has?'Tukar gambar':'Pilih gambar')}
         ${has?'<button type="button" class="btn sm danger" data-act="rmphoto">Buang gambar</button>':''}
@@ -1625,7 +1631,7 @@ function photoCtx(pb){
   const it=ITEMS[+pb.dataset.id], msg=pb.querySelector('.msg');
   const say=(t,bad)=>{ msg.textContent=t; msg.className='msg'+(bad?' bad':''); };
   const oi=pb.querySelector('.p-oleh');
-  const oleh=(oi?oi.value:store.get('inv_oleh')).trim();
+  const oleh=(oi?oi.value:MY_NAME).trim();
   return {it, say, oleh, oi};
 }
 // Lepas load(): kalau sumber data lambat kemas kini (cth. CSV cache), betulkan nilai gambar dalam memori.
@@ -1636,7 +1642,7 @@ function patchPhoto(key, url){
 
 async function uploadPhoto(pb, file){
   const {it, say, oleh, oi}=photoCtx(pb);
-  if(!it || !SCRIPT_URL) return;
+  if(!it || !CAN_EDIT) return;
   if(UPLOADING) return say('Tunggu gambar sebelum ni siap dimuat naik dulu.', true);
   if(isBusy()) return say('Simpan atau batal edit yang sedang dibuka dulu.', true);
   if(!/^image\//i.test(file.type) && !/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name)) return say('Fail ni bukan gambar.', true);
@@ -1648,7 +1654,7 @@ async function uploadPhoto(pb, file){
     say(`Memuat naik ${Math.max(1,Math.round(img.bytes/1024))} KB…`);
     const res=await postScript({oleh, action:'uploadPhoto', expect:photoExpect(it),
       image:{data:img.data, mime:img.mime, name:`${it.nama}_${it.peralatan}${it.sn?'_'+it.sn:''}.jpg`}}, PHOTO_TIMEOUT_MS);
-    store.set('inv_oleh',oleh); OPEN.add(it.key);
+    OPEN.add(it.key);
     UPLOADING=false;
     toast(`Gambar ${it.peralatan} (${it.nama}) disimpan.`);
     await load(); patchPhoto(it.key, res.url);
@@ -1661,7 +1667,7 @@ async function uploadPhoto(pb, file){
 
 async function removePhoto(pb, btn){
   const {it, say, oleh, oi}=photoCtx(pb);
-  if(!it || !SCRIPT_URL || UPLOADING) return;
+  if(!it || !CAN_EDIT || UPLOADING) return;
   if(btn.dataset.confirm!=='1'){
     btn.dataset.confirm='1'; btn.textContent='Klik lagi untuk buang'; btn.classList.add('solid');
     setTimeout(()=>{ if(btn.isConnected){ btn.dataset.confirm=''; btn.textContent='Buang gambar'; btn.classList.remove('solid'); } },4000);
@@ -1671,7 +1677,7 @@ async function removePhoto(pb, btn){
   UPLOADING=true; pb.classList.add('busy'); say('Membuang gambar…');
   try{
     await postScript({oleh, action:'removePhoto', expect:photoExpect(it)});
-    store.set('inv_oleh',oleh); OPEN.add(it.key);
+    OPEN.add(it.key);
     UPLOADING=false;
     toast('Gambar dibuang. Fail asal ada dalam Trash Drive selama 30 hari.');
     await load(); patchPhoto(it.key, '');
@@ -2005,12 +2011,12 @@ $('#list').addEventListener('input',e=>{ if(e.target.classList.contains('f-sn'))
 // Seret & lepas gambar ke kotak gambar (desktop)
 const hasFiles = e => [...((e.dataTransfer&&e.dataTransfer.types)||[])].includes('Files');
 ['dragenter','dragover'].forEach(ev=>$('#list').addEventListener(ev,e=>{
-  const pb=e.target.closest('.ph-box'); if(!pb || !SCRIPT_URL || !hasFiles(e)) return;
+  const pb=e.target.closest('.ph-box'); if(!pb || !CAN_EDIT || !hasFiles(e)) return;
   e.preventDefault(); pb.classList.add('drag');
 }));
 $('#list').addEventListener('dragleave',e=>{ const pb=e.target.closest('.ph-box'); if(pb && !pb.contains(e.relatedTarget)) pb.classList.remove('drag'); });
 $('#list').addEventListener('drop',e=>{
-  const pb=e.target.closest('.ph-box'); if(!pb || !SCRIPT_URL) return;
+  const pb=e.target.closest('.ph-box'); if(!pb || !CAN_EDIT) return;
   e.preventDefault(); pb.classList.remove('drag');
   const f=e.dataTransfer.files&&e.dataTransfer.files[0]; if(f) uploadPhoto(pb,f);
 });
@@ -2026,7 +2032,7 @@ document.querySelectorAll('[data-view]').forEach(b=>{
 });
 $('#exportPdf').addEventListener('click',exportPDF);
 $('#exportPdf2').addEventListener('click',exportPDF);
-if(!SCRIPT_URL) $('#addItem').hidden=true;
+$('#addItem').hidden=true; // dibuka selepas log masuk disahkan (rujuk hujung skrip)
 $('#addItem').addEventListener('click',()=>startNew(F.surv||''));
 $('#kal').addEventListener('click',e=>{ const g=e.target.closest('[data-goto]'); if(g) goTo(+g.dataset.goto); });
 { const dl=document.createElement('datalist'); dl.id='calSuggest'; dl.innerHTML=CAL_STATUS_SUGGEST.map(v=>`<option value="${v}">`).join(''); document.body.appendChild(dl); }
@@ -2044,7 +2050,13 @@ $('#kpis').addEventListener('click',e=>{
   F.st=k.dataset.st||''; $('#fSt').value=F.st; renderList(); goSection('daftar');
 });
 
-load();
+// Tunggu log masuk disahkan, tetapkan akses, baru muat data. Jika gagal, jmc-auth.js papar mesej sendiri.
+if(window.JMC) JMC.ready.then(({user,profile})=>{
+  CAN_EDIT = !!SCRIPT_URL && bolehEdit(profile);
+  MY_NAME = String(profile.name || user.email || '').trim().slice(0,60);
+  $('#addItem').hidden = !CAN_EDIT;
+  load();
+},()=>{});
 </script>
 
 <script>
