@@ -282,7 +282,12 @@
         throw new Error("Gagal menghantar data: " + (result.message || "Google Sheet menolak rekod ini."));
       }
       form.reset();
-      paparStatus("success", "Berjaya! Rekod projek (" + payload.noFile + " - " + payload.namaProject + ") telah masuk ke Google Sheet.");
+      const rekod = "Rekod projek (" + payload.noFile + " - " + payload.namaProject + ")";
+      // changed = senarai medan yang diganti dalam rekod sedia ada; null bagi rekod baharu
+      const ubah = result.changed;
+      paparStatus("success", !Array.isArray(ubah) ? "Berjaya! " + rekod + " telah masuk ke Google Sheet."
+        : ubah.length ? "Berjaya! " + rekod + " sudah ada dan telah dikemas kini: " + ubah.join(", ") + "."
+        : rekod + " sudah ada dalam Google Sheet dan tiada perubahan.");
     } catch (err) {
       paparStatus("error", err.message);
     } finally {
