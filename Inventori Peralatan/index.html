@@ -920,9 +920,9 @@ const FETCH_TIMEOUT_MS = 10000;
 const SAVE_TIMEOUT_MS = 25000;
 const SNAPSHOT_DATE = '10/11/2026';
 const STATUS_OPTIONS = ['Baik', 'Tidak Baik'];
-// Kalibrasi: Tarikh Kalibrasi dianggap tarikh TERAKHIR dikalibrasi, sah selama CAL_VALID_MONTHS.
-// Kalau lajur tu sebenarnya tarikh TAMAT, tukar CAL_VALID_MONTHS kepada 0.
-const CAL_VALID_MONTHS = 12;
+// Kalibrasi: Tarikh Kalibrasi dalam sheet ialah tarikh TAMAT (sama dengan Dashboard Utama), jadi 0 bulan ditambah.
+// Kalau lajur tu ditukar kepada tarikh TERAKHIR dikalibrasi, isi tempoh sah (cth. 12) dan ubah juga loadAlat() dalam index.html di root.
+const CAL_VALID_MONTHS = 0;
 const CAL_WARN_DAYS = 30;
 const CAL_STATUS_SUGGEST = ['Sah', 'Tamat', 'Dalam kalibrasi', 'Tidak perlu'];
 // Gambar alat: fail disimpan dalam Google Drive (folder dibina auto oleh Apps Script),
@@ -1249,7 +1249,7 @@ function renderKal(){
   const need=ITEMS.filter(i=>!i.cal && (i.kategori==='GNSS'||i.kategori==='Total Station'));
   $('#kalSub').textContent=`${list.length} unit direkod`;
   $('#kalStats').innerHTML=`<span class="pill p-rosak">${cnt('tamat')} tamat</span><span class="pill p-semak">${cnt('hampir')} hampir tamat</span><span class="pill p-baik">${cnt('sah')} sah</span>`;
-  $('#kal').innerHTML = list.length ? list.map(it=>`<li><button type="button" data-goto="${it.id}"><span class="pill p-${CAL_PILL[it.cal.state]}">${esc(it.cal.label)}</span><span><span class="t">${esc(it.peralatan)}</span><span class="s">${esc(it.nama)}${it.sn?' · '+esc(it.sn):''}${it.calDate?' · Kalibrasi '+esc(it.calDate):''}${it.cal.due?' · '+(it.cal.state==='tamat'?'tamat ':'sah hingga ')+fmtDate(it.cal.due):''}</span></span></button></li>`).join('')
+  $('#kal').innerHTML = list.length ? list.map(it=>`<li><button type="button" data-goto="${it.id}"><span class="pill p-${CAL_PILL[it.cal.state]}">${esc(it.cal.label)}</span><span><span class="t">${esc(it.peralatan)}</span><span class="s">${esc(it.nama)}${it.sn?' · '+esc(it.sn):''}${it.calDate&&(CAL_VALID_MONTHS||!it.cal.due)?' · Kalibrasi '+esc(it.calDate):''}${it.cal.due?' · '+(it.cal.state==='tamat'?'tamat ':'sah hingga ')+fmtDate(it.cal.due):''}</span></span></button></li>`).join('')
     : '<li class="kal-empty">Belum ada data kalibrasi dalam sheet. Isi lajur Status Kalibrasi dan Tarikh Kalibrasi pada baris pertama setiap alat.</li>';
   $('#kalNote').innerHTML = need.length ? `<div class="chk"><div><p>${need.length} unit GNSS / Total Station tiada rekod kalibrasi</p><p class="s">${need.map(i=>esc(i.peralatan)+' – '+esc(i.nama)).join('; ')}</p></div></div>` : '';
 }
@@ -1408,7 +1408,7 @@ function editorView(it){
         <input id="fs-${u}" class="f-sn" maxlength="60" value="${esc(it?it.sn:'')}"><span class="warn-sn" aria-live="polite"></span></label>
       ${HAS_CAL?`<label for="fk-${u}">Status Kalibrasi
         <input id="fk-${u}" class="f-kst" maxlength="40" list="calSuggest" value="${esc(it?it.calStatus:'')}"></label>
-      <label for="ft-${u}">Tarikh Kalibrasi
+      <label for="ft-${u}">Tarikh Kalibrasi (tamat)
         <input id="ft-${u}" class="f-ktg" type="date" value="${iso}" data-keep="${badDate?'1':''}"></label>`:''}
     </div>
     ${badDate?`<p class="ed-hint">Tarikh kalibrasi asal "${esc(it.calDate)}" bukan format DD/MM/YYYY. Biarkan kosong untuk kekalkan nilai asal.</p>`:''}

@@ -508,9 +508,8 @@ const pubCSV=(id,gid)=>'https://docs.google.com/spreadsheets/d/e/'+id+'/pub?'+(g
 const AKAUN_ID='2PACX-1vRhfZUc5cKXNfZb9SRhDrgtYZx5EDzm_EKUyO8ikZr_597FLfbunhBUSzCziL0_yp_bNysL6Z3MCiAg';
 /* gid mesti sama dengan DEPARTMENT_TABS dalam HOD Akaun/index.html */
 const AKAUN_TAB=[['Engineering',null],['Utility','1414262541'],['Laser Scanning','1718144234'],['Cadastral','1905156815']];
-const QC_ID='2PACX-1vSu5gATXzC5n6KzCNO5mk54h2EORGalqNs0XrGcxEeUXdIINtUZZfA2f7kNhAnFVPFnWFYXumEnx4FC';
-/* gid mesti sama dengan QC_TABS dalam HOD Pelan/Kualiti Pelan/index.html */
-const QC_TAB=['399274151','1201764382','421455856','1388053727'];
+/* sama dengan WEB_APP_URL dalam HOD Pelan/Kualiti Pelan/index.html. Perlu log masuk staf. */
+const API_QC='https://script.google.com/macros/s/AKfycbzQnaETdF91va_0MYUjtKBgh3geIQMbjEvlfSXtFgRwpDW30lSVvkHxU9U9pj1TxPAR/exec';
 const URL_ALAT=pubCSV('2PACX-1vTo5oCD7Wd6vTJNFs1WZti8ZKgkHjp869JylM1NbJwFll8rQ6VoHtgkNSoFHnAjON77i9xZC4QwnA91','0');
 /* sama dengan currentSheetUrl dalam HOD Site/Laporan Harian/index.html */
 const URL_LAPORAN=pubCSV('2PACX-1vSH0LPy0PAc7sxVnTTJkN2hFmMqvzVsCbE7DanW1WVd9RrAkOeW06xiRYt7RdOPJ2ZFTGbtScHyms6m','0');
@@ -622,15 +621,19 @@ async function loadPelan(){
     .map(r=>{const s=sel(r,c.s),q=sel(r,c.q);return {kunci:kunciFail(sel(r,c.k)),siap:/siap|selesai/i.test(s),mula:!/belum/i.test(s)&&s!=='',
       betul:/pembetulan|pindaan|tolak/i.test(q),semak:/dalam semakan|menunggu/i.test(q)};});
 }
-/* ---- Kualiti Pelan (QC) */
+/* ---- Kualiti Pelan (QC): data terus dari Sheet melalui API modul. Peraturan status & rework mesti sama dengan cleanData() dalam modul itu. */
 async function loadQC(){
-  const res=await Promise.allSettled(QC_TAB.map(g=>getCSV(pubCSV(QC_ID,g))));
-  const ok=res.filter(x=>x.status==='fulfilled');if(!ok.length)throw new Error(res[0].reason.message);
+  if(!window.JMC)throw new Error('perlu log masuk');
+  const txt=await fetchT(API_QC,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({method:'getQcRecords',idToken:await JMC.token()})},35000);
+  let j;try{j=JSON.parse(txt);}catch(e){throw new Error('respons bukan JSON');}
+  if(!j||!j.ok||!Array.isArray(j.data))throw new Error((j&&j.error)||'ralat pelayan');
+  const ok=j.data.filter(t=>!t.error);if(!ok.length)throw new Error(j.data.length?j.data[0].error:'tiada data');
   let n=0,lulus=0,rework=0;
-  ok.forEach(({value:rows})=>{const h=rows[0].map(nk),i=h.findIndex(x=>['STATUS','STATUSQC','KEPUTUSAN'].includes(x));if(i<0)return;
-    rows.slice(1).forEach(r=>{if(r.filter(x=>String(x).trim()).length<2)return;const s=sel(r,i);n++;
-      if(/rework|tolak|baiki|reject|gagal|(tidak|tak) lulus/i.test(s))rework++;else if(/lul|siap|pass|selesai|approved/i.test(s))lulus++;});});
-  return {n:n,lulus:lulus,rework:rework,gagal:res.length-ok.length};
+  ok.forEach(t=>{const h=t.headers.map(nk),i=h.findIndex(x=>['STATUS','STATUSQC','STATUSSEMAKANQC','KEPUTUSAN','STATE'].includes(x)),w=h.findIndex(x=>['REWORK','SEMAKSEMULA','BAIKI'].includes(x));
+    t.rows.forEach(r=>{const s=sel(r,i),k=sel(r,w),gagal=/rework|tolak|baiki|reject|gagal|tidak lulus|tak lulus|not\s*pass/i.test(s);n++;
+      if(gagal||(!/^(tiada|tidak|tak|no|none|false|n|nil)\b|^[-–0]+$/i.test(k)&&/\bada\b|\bya\b|yes|true|\d/i.test(k)))rework++;
+      if(!gagal&&!/belum|pending|menunggu/i.test(s)&&/lul|siap|pass|selesai|approved/i.test(s))lulus++;});});
+  return {n:n,lulus:lulus,rework:rework,gagal:j.data.length-ok.length};
 }
 /* ---- Inventori. Lajur "Tarikh Kalibrasi" berisi tarikh TAMAT (ada tarikh tahun depan), jadi tiada tambahan 12 bulan. */
 async function loadAlat(){
@@ -755,7 +758,7 @@ function jabatan(X){
   const R=[],tak=(k,n,go)=>R.push({s:'',n:n,go:go,off:true,d:S[k].err?'Data tak dapat dibaca. Tekan Refresh.':'Memuatkan…'});
   if(X.H){const l=(X.lewat||[]).length;R.push({s:l?'bad':X.H.senyap>=HAD.senyapHari?'warn':'ok',n:'Tapak',go:'app:site',d:(l?l+' projek lewat. ':'')+X.H.n+' laporan daripada '+X.H.orang+' orang minggu ini. Terakhir '+(X.H.senyap===0?'hari ini':X.H.senyap===1?'semalam':X.H.akhir?dmy(X.H.akhir):'tiada')+'.'});}else tak('laporan','Tapak','app:site');
   if(X.L)R.push({s:X.L.betul?'warn':'ok',n:'Pelan',go:'app:pelan-status',d:X.L.siap+' daripada '+X.L.n+' lukisan siap. '+(X.L.betul+X.L.semak)+' belum lulus semakan.'});else tak('pelan','Pelan','app:pelan-status');
-  if(X.Q)R.push({s:X.Q.rework?'warn':'ok',n:'Kualiti',go:'app:pelan-qc',d:(X.Q.n?Math.round(X.Q.lulus/X.Q.n*100):0)+'% lulus QC ('+X.Q.lulus+' daripada '+X.Q.n+' fail).'});else tak('qc','Kualiti','app:pelan-qc');
+  if(X.Q)R.push({s:X.Q.rework?'warn':'ok',n:'Kualiti',go:'app:pelan-qc',d:(X.Q.n?Math.round(X.Q.lulus/X.Q.n*100):0)+'% lulus QC ('+X.Q.lulus+' daripada '+X.Q.n+' fail).'+(X.Q.gagal?' '+X.Q.gagal+' bidang tak dapat dibaca.':'')});else tak('qc','Kualiti','app:pelan-qc');
   if(X.K)R.push({s:X.K.tamat.length?'bad':X.K.dekat.length||X.K.rosak?'warn':'ok',n:'Alat',go:'app:inventory',d:X.K.n+' unit. '+X.K.tamat.length+' tamat kalibrasi, '+X.K.rosak+' ada bahagian rosak.'});else tak('alat','Alat','app:inventory');
   if(bolehAkaun){if(X.D)R.push({s:X.D.kritRM?'bad':X.D.tuaRM?'warn':'ok',n:'Akaun',go:'app:akaun',d:(X.D.jual?Math.round(X.D.bayar/X.D.jual*100):0)+'% jualan dah dikutip. '+X.D.nHutang+' invois belum dibayar.'});else tak('akaun','Akaun','app:akaun');}
   if(!X.B&&API_BIM)tak('bim','BIM','app:bim');else R.push(X.B?{s:X.B.lewat?'bad':'ok',n:'BIM',go:'app:bim',d:X.B.aktif+' projek aktif, '+X.B.lewat+' lewat.'+(API_BIM?'':' Ikut rekod dalam PC ini.')}:{s:'',off:true,n:'BIM',go:'app:bim',d:'Belum bersambung. Data masih dalam PC HOD BIM.'});
