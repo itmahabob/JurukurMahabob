@@ -459,6 +459,7 @@ tr.pk-tak td{background:var(--bg)}
 .fc-proj{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;font-weight:500}
 .cb-box,.cb-form{border:1px solid var(--line);border-left:3px solid var(--yel);border-radius:12px;padding:10px 12px;background:var(--bg)}
 .cb-form{margin:4px 0 16px}
+.cb-luar{border-left-color:var(--ind-600)}
 .cb-h{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--ind-950);margin-bottom:6px;flex-wrap:wrap}
 .cb-form .cb-h{font-size:13px}
 .cb-h .sp{flex:1}
@@ -731,8 +732,10 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
         const NAV_ACTIVE = "tab on";
         const NAV_INACTIVE = "tab";
 
-        // Digital Client Brief: CSV "Publish to web" (baca sahaja; Apps Script Client Brief tak diubah).
-        // Lajur yang dibaca: No File, Lokasi Site, Bilangan Kawasan, Unit, Tugasan.
+        // DATABASE UTAMA: Digital Client Brief, CSV "Publish to web" (baca sahaja; Apps Script Client Brief tak diubah).
+        // Senarai fail, target progres, client, projek & status datang dari sini. Rekod Kerja (CSV_REKOD_URL +
+        // APPS_SCRIPT_URL) kekal sebagai maklumat tambahan: surveyor, kategori, jangka siap, tick siap & edit.
+        // Lajur yang dibaca: No File, Nama Client, Nama Project, Lokasi Site, Bilangan Kawasan, Unit, Tugasan, Status.
         const CLIENT_BRIEF_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTiPquW-mu4szQ_bobiFeASM9MFhtx55roSl8QcZj2H7JrKO1s-GBeTID_7zvjokCkIVYjQaMMM92Aq/pub?gid=0&single=true&output=csv";
         // Target kad progres & Statistik surveyor diambil dari Client Brief (Bilangan Kawasan + Unit + Tugasan).
         // Fail yang tiada dalam Client Brief guna tugas Rekod Kerja seperti biasa. false = Rekod Kerja sahaja.
@@ -2372,6 +2375,27 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
                 return { taskProgress, unmatchedLaporan: unmatched, progress: Math.round(progress * 10) / 10, hasAnyTarget: counted.length > 0 };
             };
 
+            // No File yang belum ada dalam Rekod Kerja tetap dapat kad:
+            //   'brief'   = ada dalam Client Brief (target dari Client Brief)
+            //   'laporan' = hanya ada laporan harian (tiada target)
+            const tambahKumpulanLuar = (rawFileId, sumber) => {
+                const normKey = rawFileId ? normalizeFileId(rawFileId) : '';
+                if (!normKey || fileGroupsMap.has(normKey)) return;
+                fileGroupsMap.set(normKey, {
+                    normKey, idFile: rawFileId, tarikhMula: '', jangkaSiap: '',
+                    surveyors: new Set(), categories: new Set(), rekodEntries: [], quantitiesByUnit: {},
+                    isNewlyAdded: false, sumberKad: sumber
+                });
+            };
+            if (TARGET_DARI_CLIENT_BRIEF) {
+                clientBriefByKey.forEach(b => tambahKumpulanLuar(splitFileAndKawasan(b.noFile).file || b.noFile, 'brief'));
+            }
+            // Laporan sahaja: hanya No File yang berbentuk nombor fail (cth. MCP 071/26), elak kad dari teks rawak
+            laporanAll.forEach(l => {
+                const f = l.idFile ? (splitFileAndKawasan(l.idFile).file || l.idFile) : '';
+                if (/\d+\s*\/\s*\d+/.test(f)) tambahKumpulanLuar(f, 'laporan');
+            });
+
             let fileGroups = Array.from(fileGroupsMap.values()).map(grp => {
                 if (fileSurveyorBackupMap && fileSurveyorBackupMap[grp.normKey]) {
                     fileSurveyorBackupMap[grp.normKey].forEach(s => addUniqueCaseInsensitive(grp.surveyors, s));
@@ -2396,6 +2420,17 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
 
                 const laporanForFile = laporanAll.filter(r => r.idFile && normalizeFileId(r.idFile) === grp.normKey);
                 const lastAll = laporanForFile.map(r => r.tarikhIso).filter(Boolean).sort();
+                if (grp.sumberKad) {
+                    // Kad tanpa Rekod Kerja: tarikh mula & surveyor dari laporan, sasaran dari Client Brief
+                    if (lastAll.length) grp.tarikhMula = lastAll[0];
+                    laporanForFile.forEach(r => splitNames(r.nama).map(canonicalSurveyorName)
+                        .filter(isKnownSurveyor).forEach(n => addUniqueCaseInsensitive(grp.surveyors, n)));
+                    const b = clientBriefByKey.get(grp.normKey);
+                    if (b) {
+                        const q = briefKuantiti(b);
+                        if (Number(q.kuantiti) > 0) grp.quantitiesByUnit[q.unit || b.unit || 'Unit'] = Number(q.kuantiti);
+                    }
+                }
                 const newest = grp.rekodEntries.slice()
                     .sort((a, b) => tarikhToIso(b.tarikh).localeCompare(tarikhToIso(a.tarikh)))[0];
 
@@ -2642,6 +2677,7 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
                         <div class="fc-more">
                         <div class="fc-sub"><span>${subtitle}</span><span class="chip ${st[1]}">${st[0]}</span></div>
                         ${briefKotakKad(grp.idFile)}
+                        ${kadLuarRekodHtml(grp)}
 
                         <div class="tags">${kategoriDisplay}</div>
 
@@ -3212,6 +3248,9 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
             const iBil = cari('bilangan kawasan', 'kuantiti');
             const iUnit = cari('unit');
             const iTugas = cari('tugasan', 'tugasan skop kerja', 'skop kerja');
+            const iClient = cari('nama client', 'nama klien', 'client', 'klien');
+            const iProjek = cari('nama project', 'nama projek', 'project', 'projek');
+            const iStatus = cari('status');
             if (iFile === -1) throw new Error('lajur "No File" tiada');
             const sel = (r, i) => i === -1 ? '' : briefNilai(r.__rawValues[i]);
 
@@ -3224,7 +3263,10 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
                     lokasiSite: sel(r, iLokasi),
                     kuantiti: sel(r, iBil), // dalam borang Client Brief medan ni ialah KUANTITI
                     unit: sel(r, iUnit),
-                    tugasan: sel(r, iTugas)
+                    tugasan: sel(r, iTugas),
+                    namaClient: sel(r, iClient),
+                    namaProject: sel(r, iProjek),
+                    status: sel(r, iStatus)
                 };
             }).filter(b => b.key);
             // No File berulang: guna baris paling bawah (terbaru)
@@ -3238,7 +3280,7 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
 
         function briefTeksCarian(idFile) {
             const b = briefUntuk(idFile);
-            return b ? [b.lokasiSite, b.tugasan].join(' ').toLowerCase() : '';
+            return b ? [b.namaClient, b.namaProject, b.lokasiSite, b.tugasan, b.status].join(' ').toLowerCase() : '';
         }
 
         // Kuantiti + unit Client Brief dalam unit Status Site
@@ -3287,20 +3329,50 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
         // Baris lokasi di bawah No File pada kad (nampak walaupun kad tertutup)
         function briefTajukKad(idFile) {
             const b = briefUntuk(idFile);
-            return b && b.lokasiSite ? `<p class="fc-proj" title="${escapeHtml(b.lokasiSite)}">${escapeHtml(b.lokasiSite)}</p>` : '';
+            const t = b && (b.namaProject || b.lokasiSite);
+            return t ? `<p class="fc-proj" title="${escapeHtml(t)}">${escapeHtml(t)}</p>` : '';
         }
 
         function briefInfoHtml(b) {
-            const baris = [['Lokasi site', b.lokasiSite], ['Kuantiti', briefTeksKuantiti(b)], ['Tugasan', b.tugasan]].filter(([, v]) => v);
+            const baris = [['Client', b.namaClient], ['Projek', b.namaProject], ['Lokasi site', b.lokasiSite],
+                ['Kuantiti', briefTeksKuantiti(b)], ['Tugasan', b.tugasan]].filter(([, v]) => v);
             return `<dl>${baris.map(([l, v]) => `<dt>${l}</dt><dd>${escapeHtml(v)}</dd>`).join('')}</dl>`;
         }
 
         // Kotak Client Brief dalam butiran kad
         function briefKotakKad(idFile) {
             const b = briefUntuk(idFile);
-            if (!b || !(b.lokasiSite || b.kuantiti || b.tugasan)) return '';
+            if (!b) return '';
+            const status = b.status ? ` <span class="chip ${/selesai|siap/i.test(b.status) ? 'ok' : /batal|cancel/i.test(b.status) ? 'bad' : 'info'}">${escapeHtml(b.status)}</span>` : '';
             const sasaran = TARGET_DARI_CLIENT_BRIEF && b.kuantiti ? ' <span class="chip ok">Sumber target progres</span>' : '';
-            return `<div class="cb-box"><div class="cb-h"><i data-lucide="clipboard-list" class="i14"></i>Client Brief${sasaran}</div>${briefInfoHtml(b)}</div>`;
+            return `<div class="cb-box"><div class="cb-h"><i data-lucide="clipboard-list" class="i14"></i>Client Brief${status}${sasaran}</div>${briefInfoHtml(b)}</div>`;
+        }
+
+        // Nota pada kad yang No File-nya belum ada dalam Rekod Kerja
+        function kadLuarRekodHtml(grp) {
+            if (!grp.sumberKad) {
+                // Ada dalam Rekod Kerja tapi tiada dalam Client Brief (database utama)
+                if (!TARGET_DARI_CLIENT_BRIEF || clientBriefByKey.has(grp.normKey) || !clientBriefByKey.size) return '';
+                return `<div class="cb-box cb-luar"><div class="cb-h"><i data-lucide="alert-circle" class="i14"></i>Tiada dalam Client Brief</div>
+                    <p class="meta" style="margin:0">No File ni hanya ada dalam Rekod Kerja. Target dikira dari Rekod Kerja. Hantar Client Brief untuk fail ni supaya client, projek &amp; target ikut database utama.</p></div>`;
+            }
+            const b = clientBriefByKey.get(grp.normKey);
+            const teks = grp.sumberKad === 'brief'
+                ? 'Maklumat tambahan (surveyor, kategori, jangka siap, tick siap &amp; edit) belum ada dalam Rekod Kerja. Progres tetap dikira dari Client Brief.'
+                : 'Hanya ada laporan harian. No File ni tiada dalam Rekod Kerja atau Client Brief, jadi tiada target untuk kira peratus.';
+            const butang = b
+                ? `<button type="button" class="btn sm p" onclick="tambahDariBrief('${escapeHtml(b.key)}')"><i data-lucide="plus" class="i14"></i><span>Tambah ke Rekod Kerja</span></button>`
+                : `<button type="button" class="btn sm" onclick="tambahFailKeRekod('${escapeHtml(grp.idFile)}')"><i data-lucide="plus" class="i14"></i><span>Tambah ke Rekod Kerja</span></button>`;
+            return `<div class="cb-box cb-luar"><div class="cb-h"><i data-lucide="info" class="i14"></i>${grp.sumberKad === 'brief' ? 'Dari Client Brief' : 'Dari laporan harian'}</div>
+                <p class="meta" style="margin:0 0 8px">${teks}</p>${butang}</div>`;
+        }
+
+        function tambahFailKeRekod(idFile) {
+            if (editingRecord) exitEditMode(); else resetFieldWorkForm();
+            switchTab('tambah');
+            document.getElementById('idFile').value = idFile;
+            updateKawasanSuggestions();
+            paparBriefBorang();
         }
 
         // Kotak dalam borang Tambah kerja bila No File padan dengan Client Brief (mod tambah sahaja)
@@ -3356,7 +3428,8 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
             const box = document.getElementById('briefBelumAda');
             if (!panel || !box) return;
             const ada = new Set((window.__processedData?.combinedRecords || []).map(r => r.idFile ? normalizeFileId(r.idFile) : '').filter(Boolean));
-            const senarai = [...clientBriefByKey.values()].filter(b => !ada.has(b.key)).sort((a, b) => b.rowNumber - a.rowNumber);
+            // Bila target dari Client Brief, fail ni dah keluar sebagai kad sendiri → panel tak perlu
+            const senarai = TARGET_DARI_CLIENT_BRIEF ? [] : [...clientBriefByKey.values()].filter(b => !ada.has(b.key)).sort((a, b) => b.rowNumber - a.rowNumber);
             if (!senarai.length) { panel.classList.add('hidden'); box.innerHTML = ''; return; }
             panel.classList.remove('hidden');
             const HAD = 20;
