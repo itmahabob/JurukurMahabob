@@ -156,11 +156,7 @@
   .no{display:inline-grid;place-items:center;min-width:30px;height:30px;padding:0 6px;border-radius:8px;background:var(--panel2);font-weight:700;color:var(--navy)}
   .ed{padding:5px 8px;border-radius:999px;font-size:12.5px;font-weight:600;max-width:190px}
   .ed.date{border-radius:10px;font-weight:500;width:140px}
-  .ed.txt{border-radius:10px;font-weight:500;width:220px}
   .pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid currentColor;background:#fff;white-space:nowrap}
-  .pg{display:flex;align-items:center;gap:8px;min-width:150px}
-  .pg .b{flex:1;height:6px;border-radius:3px;background:var(--panel2);overflow:hidden;min-width:50px}
-  .pg .b i{display:block;height:100%}
   .auto{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:6px;background:var(--light);color:var(--royal);margin-left:6px}
   .late{color:var(--bad);font-weight:700}
   .tfoot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--muted);padding:10px 4px 0}
@@ -175,7 +171,7 @@
   .dc .hd b{color:var(--navy)}
   .dc .row{display:grid;grid-template-columns:96px 1fr;gap:8px;align-items:center;font-size:12.5px}
   .dc .row>span:first-child{color:var(--muted)}
-  .dc .ed,.dc .ed.date,.dc .ed.txt{width:100%;max-width:none}
+  .dc .ed,.dc .ed.date{width:100%;max-width:none}
 
   /* ---------- Portfolio ---------- */
   .stathd{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
@@ -774,7 +770,7 @@
       <div class="sechd"><div><h2><span class="tagsec">BAHAGIAN A</span> Senarai Lukisan</h2>
         <p>Semua lukisan boleh dikemaskini terus dalam jadual — disimpan ke Google Sheets serta-merta.${ME ? ` Anda: <b>${esc(ME)}</b> (lukisan anda bertanda kuning).` : ' Pilih nama di header <b>"Saya:"</b> untuk tanda lukisan anda.'}</p></div></div>
       <div class="toolbar">
-        <input type="search" id="q" placeholder="Cari no. pelan, pelukis, status atau catatan…" value="${esc(UI.q)}">
+        <input type="search" id="q" placeholder="Cari no. pelan, pelukis atau status…" value="${esc(UI.q)}">
         <select id="fStatus">${opt('', 'Semua Status', UI.status)}${OPT.status.map(v => opt(v, v, UI.status)).join('')}</select>
         <select id="fDrafter">${opt('', 'Semua Pelukis', UI.drafter)}${OPT.drafter.map(v => opt(v, v, UI.drafter)).join('')}${opt('__none', 'Belum Assign', UI.drafter)}</select>
         <select id="fSemak">${opt('', 'Semua Semakan', UI.semak)}${OPT.semak.map(v => opt(v, v, UI.semak)).join('')}</select>
@@ -794,7 +790,7 @@
       (!UI.semak || (UI.semak === '__none' ? !r.semak : r.semak === UI.semak)) &&
       (!UI.jenis || jenisRec(r) === UI.jenis) &&
       (!UI.mine || !ME || key(r.drafter) === key(ME)) &&
-      (!q || [r.kod, r.nama, r.sheet, r.dwg, r.tajuk, r.drafter, r.status, r.semak, r.catatan].join(' ').toLowerCase().includes(q)));
+      (!q || [r.kod, r.nama, r.sheet, r.dwg, r.tajuk, r.drafter, r.status, r.semak].join(' ').toLowerCase().includes(q)));
     const by = {
       sheet: (a, b) => cmp(a.kod, b.kod) || (toNum(a.sheet) || 0) - (toNum(b.sheet) || 0),
       sheetDesc: (a, b) => cmp(b.kod, a.kod) || (toNum(b.sheet) || 0) - (toNum(a.sheet) || 0),
@@ -818,9 +814,8 @@
       case 'status':
         return selectHtml(r, 'status', OPT.status, r.status, ST[r.sk].c);
       case 'prog': {
-        const bar = `<span class="b"><i style="width:${r.prog}%;background:${r.prog === 100 ? 'var(--ok)' : 'var(--royal)'}"></i></span>`;
         const vals = OPT.prog.includes(r.prog) ? OPT.prog : [...OPT.prog, r.prog].sort((a, b) => a - b);
-        return `<div class="pg"><select class="ed" data-row="${r.row}" data-f="prog">${vals.map(v => `<option value="${v}" ${v === r.prog ? 'selected' : ''}>${v}%</option>`).join('')}</select>${bar}</div>`;
+        return `<select class="ed" data-row="${r.row}" data-f="prog">${vals.map(v => `<option value="${v}" ${v === r.prog ? 'selected' : ''}>${v}%</option>`).join('')}</select>`;
       }
       case 'tempoh':
         return `${r.tempoh !== null ? r.tempoh + ' Hari' : (r.tempohRaw ? esc(r.tempohRaw) : '—')}<span class="auto" title="Dikira oleh formula dalam Sheet">⏱ Auto</span>`;
@@ -832,8 +827,6 @@
         const c = r.semak ? semakColor(r.semak) : 'var(--wait)';
         return selectHtml(r, 'semak', OPT.semak, r.semak, c);
       }
-      case 'catatan':
-        return `<input class="ed txt" data-row="${r.row}" data-f="catatan" value="${esc(r.catatan)}" maxlength="1000" placeholder="Tambah catatan…">`;
     }
     return '';
   }
@@ -866,25 +859,26 @@
     host.innerHTML = (rs.length ? rowsHtml(rs, withProject) : kosong) + foot;
   }
   function rowsHtml(rs, withProject){
+    // Tajuk cuma perlu bila senarai campur projek, atau ada tajuk selain nama jenis (TOPO/UMAP dah ada di atas jadual)
+    const adaTajuk = withProject || rs.some(r => key(r.tajuk) !== key(JENIS[jenisRec(r)]));
     const mineCls = r => ME && key(r.drafter) === key(ME) ? 'mine' : '';
     const delBtn = r => `<button class="del" data-del="${r.row}" title="Padam ${esc(r.dwg)}" aria-label="Padam ${esc(r.dwg)}">🗑</button>`;
     if (UI.mode === 'card') {
       return `<div class="dcards">${rs.map(r => { return `<div class="dc ${mineCls(r)}" data-rowbox="${r.row}" data-dwg="${esc(r.dwg)}" data-kod="${esc(r.kodRaw)}">
-        <div class="hd"><div><span class="no">${esc(r.sheet || '—')}</span> <b>${esc(r.dwg)}</b><div class="muted" style="font-size:12px">${withProject ? esc(r.kod) + ' · ' : ''}${tajukHtml(r)}</div></div>${delBtn(r)}</div>
+        <div class="hd"><div><span class="no">${esc(r.sheet || '—')}</span> <b>${esc(r.dwg)}</b>${adaTajuk ? `<div class="muted" style="font-size:12px">${withProject ? esc(r.kod) + ' · ' : ''}${tajukHtml(r)}</div>` : ''}</div>${delBtn(r)}</div>
         <div class="row"><span>Pelukis</span><span>${cell(r, 'drafter')}</span></div>
         <div class="row"><span>Status</span><span>${cell(r, 'status')}</span></div>
         <div class="row"><span>Peratus</span><span>${cell(r, 'prog')}</span></div>
         <div class="row"><span>Tempoh</span><span>${cell(r, 'tempoh')}</span></div>
         <div class="row"><span>Tarikh Mula</span><span>${cell(r, 'mula')}</span></div>
         <div class="row"><span>Tarikh Siap</span><span>${cell(r, 'siap')}</span></div>
-        <div class="row"><span>Semakan</span><span>${cell(r, 'semak')}</span></div>
-        <div class="row"><span>Catatan</span><span>${cell(r, 'catatan')}</span></div></div>`; }).join('')}</div>`;
+        <div class="row"><span>Semakan</span><span>${cell(r, 'semak')}</span></div></div>`; }).join('')}</div>`;
     }
-    return `<div class="tbl"><table><thead><tr>${withProject ? '<th>Projek</th>' : ''}<th># Pelan</th><th>No. Drawing</th><th>Tajuk</th><th>Pelukis Pelan</th><th>Status Kemajuan</th><th>Peratus Siap (%)</th><th>Tempoh Masa</th><th>Tarikh Mula</th><th>Tarikh Siap</th><th>Status Semakan</th><th>Catatan</th><th class="act"></th></tr></thead>
+    return `<div class="tbl"><table><thead><tr>${withProject ? '<th>Projek</th>' : ''}<th># Pelan</th><th>No. Drawing</th>${adaTajuk ? '<th>Tajuk</th>' : ''}<th>Pelukis Pelan</th><th>Status Kemajuan</th><th>Peratus Siap (%)</th><th>Tempoh Masa</th><th>Tarikh Mula</th><th>Tarikh Siap</th><th>Status Semakan</th><th class="act"></th></tr></thead>
       <tbody>${rs.map(r => { return `<tr class="${mineCls(r)}" data-rowbox="${r.row}" data-dwg="${esc(r.dwg)}" data-kod="${esc(r.kodRaw)}">
-        ${withProject ? `<td><b>${esc(r.kod)}</b></td>` : ''}<td><span class="no">${esc(r.sheet || '—')}</span></td><td>${esc(r.dwg)}</td><td>${tajukHtml(r)}</td>
+        ${withProject ? `<td><b>${esc(r.kod)}</b></td>` : ''}<td><span class="no">${esc(r.sheet || '—')}</span></td><td>${esc(r.dwg)}</td>${adaTajuk ? `<td>${tajukHtml(r)}</td>` : ''}
         <td>${cell(r, 'drafter')}</td><td>${cell(r, 'status')}</td><td>${cell(r, 'prog')}</td><td>${cell(r, 'tempoh')}</td>
-        <td>${cell(r, 'mula')}</td><td>${cell(r, 'siap')}</td><td>${cell(r, 'semak')}</td><td>${cell(r, 'catatan')}</td><td class="act">${delBtn(r)}</td></tr>`; }).join('')}</tbody></table></div>`;
+        <td>${cell(r, 'mula')}</td><td>${cell(r, 'siap')}</td><td>${cell(r, 'semak')}</td><td class="act">${delBtn(r)}</td></tr>`; }).join('')}</tbody></table></div>`;
   }
 
   /* ---------- Prestasi pelukis (Bahagian B) ---------- */
