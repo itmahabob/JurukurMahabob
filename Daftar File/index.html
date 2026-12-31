@@ -136,8 +136,8 @@ label>input,label>select,label>textarea{margin-top:5px;font-weight:400;font-size
   /* URL Web App (hujung /exec) dari Apps Script Daftar File. Lihat apps-script/DaftarFile.gs. */
   const API_URL = 'https://script.google.com/macros/s/AKfycbxbgAVUrwcA67lo1-3Y3Zfd--s2JFGQ9QDn8SWBuB3xe0X1TL3O47d7ZZVpHvEI4OaXAQ/exec';
   const BRIEF_URL = '../Digital Client Brief/client-brief.html';
-  /* Borang DCB (Google AI Studio) untuk kerja TOPO & UMAP. Data dihantar balik melalui postMessage. */
-  const DCB_URL = 'https://sistem-penjana-client-brief-ukur-topo-umap.ai.studio/';
+  /* Borang 4 langkah untuk kerja TOPO & UMAP. Data dihantar balik melalui postMessage. */
+  const DCB_URL = new URL('../Digital Client Brief/index.html', location.href).href;
   const DCB_BIDANG = ['ENGINEERING'];
   const K_TUNGGU = 'jmc_daftar_brief';   // brief yang sudah dihantar tetapi belum ditanda dalam Daftar File
 
@@ -339,7 +339,12 @@ label>input,label>select,label>textarea{margin-top:5px;font-weight:400;font-size
     if (!el('clientBriefForm') || !el('statusBox')) { ralat('briefMsg', 'Borang Client Brief tidak dapat dimuatkan.'); return; }
     const isi = { noFile: noSite(f.No_Fail), namaClient: f.Tetuan, namaProject: f.Perkara, lokasiSite: f.Lokasi, jenisKerja: f.Jenis_Kerja, picSite: f.Surveyor,
       bilanganKawasan: f.Kuantiti, unit: f.Unit, tarikhKerja: f.Tarikh_Mula, tarikhJangkaSiap: f.Deadline, tugasan: f.Skop, catatan: f.Catatan };
-    Object.keys(isi).forEach(k => { if (isi[k] && el(k)) el(k).value = isi[k]; });
+    // Jadikan nilai awal borang juga, supaya butang Reset tidak mengosongkan No. File yang dikunci
+    Object.keys(isi).forEach(k => {
+      const m = el(k); if (!isi[k] || !m) return;
+      m.value = isi[k];
+      if (m.options) [...m.options].forEach(o => { o.defaultSelected = o.selected; }); else m.defaultValue = isi[k];
+    });
     el('noFile').readOnly = true;
     let hantar = null;
     // Borang dikosongkan selepas berjaya, jadi ambil nilainya semasa butang hantar ditekan
@@ -358,18 +363,18 @@ label>input,label>select,label>textarea{margin-top:5px;font-weight:400;font-size
       toast('Client Brief ' + b.no + ' dihantar'); hantarTunggu();
     }).observe(el('statusBox'), { attributes: true, childList: true });
   }
-  function bacaTunggu() { try { const x = JSON.parse(localStorage.getItem(K_TUNGGU)); return Array.isArray(x) ? x : []; } catch (e) { return []; } }
-  function simpanTunggu(x) { try { x.length ? localStorage.setItem(K_TUNGGU, JSON.stringify(x)) : localStorage.removeItem(K_TUNGGU); } catch (e) {} }
-  let sedang = false;
-  async function hantarTunggu() {
-    if (sedang) return; sedang = true;
-    try {
-      for (const b of bacaTunggu()) {
-        try { ganti(await api('simpanBrief', b)); }
-        catch (e) { ralat('ralat', 'Client Brief ' + b.no + ' sudah dihantar, tetapi Daftar File belum dikemas kini: ' + e.message + ' Tekan Muat semula untuk cuba lagi.'); continue; }
-        simpanTunggu(bacaTunggu().filter(x => JSON.stringify(x) !== JSON.stringify(b)));
-      }
-    } finally { sedang = false; }
+  let tungguRam = null;   // sandaran bila localStorage penuh, supaya brief tidak hilang senyap
+  function bacaTunggu() { if (tungguRam) return tungguRam; try { const x = JSON.parse(localStorage.getItem(K_TUNGGU)); return Array.isArray(x) ? x : []; } catch (e) { return []; } }
+  function simpanTunggu(x) { try { x.length ? localStorage.setItem(K_TUNGGU, JSON.stringify(x)) : localStorage.removeItem(K_TUNGGU); tungguRam = null; } catch (e) { tungguRam = x; } }
+  // Beratur: brief yang masuk semasa penghantaran lain berjalan tetap dihantar selepasnya
+  let giliran = Promise.resolve();
+  function hantarTunggu() { giliran = giliran.then(prosesTunggu, prosesTunggu); return giliran; }
+  async function prosesTunggu() {
+    for (const b of bacaTunggu()) {
+      try { ganti(await api('simpanBrief', b)); }
+      catch (e) { ralat('ralat', 'Client Brief ' + b.no + ' sudah dihantar, tetapi Daftar File belum dikemas kini: ' + e.message + ' Tekan Muat semula untuk cuba lagi.'); continue; }
+      simpanTunggu(bacaTunggu().filter(x => JSON.stringify(x) !== JSON.stringify(b)));
+    }
   }
 
   document.addEventListener('click', async e => {
