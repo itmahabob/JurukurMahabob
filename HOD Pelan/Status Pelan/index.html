@@ -572,9 +572,9 @@
       const row = grid[0].map(() => ''); setCells(row, idx, ch); grid[last + 1 + i] = row;
     });
   }
-  // Siri nombor: UMAP ada siri sendiri (KOD-UMAP-1, 2, …), yang lain KOD-1, 2, … Mesti sama dengan siriLukisan_ dalam Code.gs
+  // Siri nombor: UMAP ada siri sendiri (KOD-U1, U2, …), yang lain KOD-1, 2, … Mesti sama dengan siriLukisan_ dalam Code.gs
   function siriLukisan(kod, tajuk){
-    const umap = jenisRec({ tajuk }) === 'UMAP', awal = `${kod}-UMAP-`;
+    const umap = jenisRec({ tajuk }) === 'UMAP', awal = `${kod}-U`;      // rekod lama KOD-UMAP-1 pun bermula dengan KOD-U
     const max = Math.max(0, ...REC.filter(r => r.kod === kod && (umap ? jenisRec(r) === 'UMAP' : !r.dwg.startsWith(awal))).map(r => parseInt(r.sheet, 10) || 0));
     return { awal: umap ? awal : kod + '-', max };
   }
@@ -1172,7 +1172,7 @@
     const { awal } = siriLukisan(payload.kod, payload.tajuk), from = localAddDrawings(payload), to = from + payload.count - 1;
     enqueueCall('addDrawings', Object.assign(payload, { expectFrom: from }));
     closeModal(); view = payload.kod; UI.mine = false; build(RAW); render();      // UI.mine: tapisan "Tugasan Saya" akan sorok lukisan baru
-    toast(`${payload.count} lukisan ditambah (${awal}${from}${payload.count > 1 ? ' hingga -' + to : ''}).`);
+    toast(`${payload.count} lukisan ditambah (${awal}${from}${payload.count > 1 ? ' hingga ' + awal.slice(payload.kod.length) + to : ''}).`);
   }
 
   function openProject(prefFail){
