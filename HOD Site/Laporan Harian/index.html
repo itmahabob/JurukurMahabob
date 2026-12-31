@@ -2178,6 +2178,7 @@
                             <span id="submitBtnText">Hantar Laporan</span>
                         </button>
                     </div>
+                    <p class="text-[11px] text-slate-500 -mt-3 text-center"><i class="fa-solid fa-circle-info text-jm-blue mr-1"></i>Laporan Penghantaran Data (bawah jadual) dihantar sekali jika diisi.</p>
                 </form>
             </div>
 
@@ -2281,7 +2282,7 @@
                 </div>
 
                 <!-- Borang -->
-                <form id="phForm" onsubmit="submitPenghantaran(event)" novalidate class="p-5 border-b border-slate-200 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <form id="phForm" onsubmit="event.preventDefault(); submitBothReports();" novalidate class="p-5 border-b border-slate-200 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     <div class="space-y-1">
                         <label for="ph_tarikh" class="text-xs font-semibold text-jm-navy">Tarikh <span class="text-red-600">*</span></label>
                         <input type="date" id="ph_tarikh" class="w-full rounded-lg bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-jm-blue focus:border-jm-blue text-sm text-slate-700 px-3 py-2 transition-all" />
@@ -2296,18 +2297,19 @@
                         <p id="ph_clientHint" class="text-[11px] text-slate-500" style="min-height: 1rem;"></p>
                     </div>
                     <div class="space-y-1">
-                        <label for="ph_jobFile" class="text-xs font-semibold text-jm-navy">Job File</label>
+                        <label for="ph_jobFile" class="text-xs font-semibold text-jm-navy">Job File <span class="text-red-600">*</span> <span class="font-normal text-slate-400">(atau Maklumat)</span></label>
                         <input type="text" id="ph_jobFile" placeholder="Contoh: nama fail / folder kerja" class="w-full rounded-lg bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-jm-blue focus:border-jm-blue text-sm text-slate-700 px-3 py-2 transition-all" />
                     </div>
                     <div class="space-y-1">
-                        <label for="ph_maklumat" class="text-xs font-semibold text-jm-navy">Maklumat <span class="font-normal text-slate-400">(bullet point)</span></label>
+                        <label for="ph_maklumat" class="text-xs font-semibold text-jm-navy">Maklumat <span class="text-red-600">*</span> <span class="font-normal text-slate-400">(atau Job File • bullet point)</span></label>
                         <textarea id="ph_maklumat" rows="4" placeholder="• Satu perkara satu baris (tekan Enter untuk point baru)" onfocus="phBulletFocus(this)" onkeydown="phBulletKey(event)" onblur="phBulletBlur(this)" class="w-full rounded-lg bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-jm-blue focus:border-jm-blue text-sm text-slate-700 px-3 py-2 transition-all"></textarea>
                     </div>
                     <div class="space-y-1">
-                        <label for="ph_nota" class="text-xs font-semibold text-jm-navy">Nota</label>
+                        <label for="ph_nota" class="text-xs font-semibold text-jm-navy">Nota <span class="font-normal text-slate-400">(pilihan)</span></label>
                         <textarea id="ph_nota" rows="2" placeholder="Nota tambahan (pilihan)" class="w-full rounded-lg bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-jm-blue focus:border-jm-blue text-sm text-slate-700 px-3 py-2 transition-all"></textarea>
                     </div>
                     <div class="flex flex-wrap items-center justify-end gap-2" style="grid-column: 1 / -1;">
+                        <p class="text-[11px] text-slate-500 mr-auto"><i class="fa-solid fa-circle-info text-jm-blue mr-1"></i>Tarikh, Nama &amp; No File ikut Laporan Harian. Butang Hantar hantar kedua-dua laporan sekali.</p>
                         <button type="button" onclick="resetPenghantaranForm()" class="px-4 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-600 border border-slate-300 text-sm font-semibold transition-colors">Reset</button>
                         <button type="submit" id="phSubmitBtn" class="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-jm-navy hover:bg-jm-blue text-white text-sm font-bold shadow transition-colors">
                             <i class="fa-solid fa-paper-plane"></i> <span>Hantar Laporan</span>
@@ -3641,7 +3643,7 @@ function checkSetup() {
 
         // Senarai No File & Kawasan (sheet master, published CSV)
         const MASTER_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTiPquW-mu4szQ_bobiFeASM9MFhtx55roSl8QcZj2H7JrKO1s-GBeTID_7zvjokCkIVYjQaMMM92Aq/pub?gid=0&single=true&output=csv";
-        const MASTER_CACHE_KEY = 'drafter_master_files_v7';
+        const MASTER_CACHE_KEY = 'drafter_master_files_v8';
         const NAMA_PREF_KEY = 'drafter_last_nama';
         let masterRows = [];      // [{ noFile, kawasan, tugas, kuantiti, unit, client, status }]
 
@@ -3684,7 +3686,11 @@ function checkSetup() {
         // Pilihan Unit dalam dropdown tugas
         const UNITS = ['m', 'km', 'm²', 'ekar', 'stesen', 'point'];
         // Ejaan lain untuk unit yang sama (sheet master / laporan lama) -> unit dalam UNITS
-        const UNIT_ALIASES = { 'm²': ['meter persegi', 'meterpersegi', 'm persegi', 'm2', 'm^2', 'sqm', 'sq m', 'meter2', 'mpersegi'] };
+        const UNIT_ALIASES = {
+            'm²': ['meter persegi', 'meterpersegi', 'm persegi', 'm2', 'm^2', 'sqm', 'sq m', 'meter2', 'mpersegi'],
+            'm': ['meter', 'meters', 'metre', 'mtr'],
+            'km': ['kilometer', 'kilometre', 'kilometers']
+        };
         function canonUnit(u) {
             const s = String(u || '').trim();
             const k = s.replace(/\s+/g, '').toLowerCase();
@@ -3958,7 +3964,7 @@ function checkSetup() {
             noFile:   ['no file', 'no fail', 'nombor file', 'file no'],
             kawasan:  ['lokasi site', 'kawasan', 'lokasi', 'site', 'tapak'],
             tugas:    ['tugasan', 'tugas', 'tugasan output', 'skop kerja', 'skop'],
-            kuantiti: ['kuantiti', 'kuantiti kerja', 'kuantiti skop', 'target', 'sasaran', 'qty', 'quantity'],
+            kuantiti: ['kuantiti', 'kuantiti kerja', 'kuantiti skop', 'bilangan kawasan', 'bilangan', 'target', 'sasaran', 'qty', 'quantity'],
             unit:     ['unit'],
             client:   ['nama client', 'client', 'nama klien', 'klien', 'nama pelanggan', 'pelanggan'],
             status:   ['status tugas', 'tugas siap', 'status']
@@ -4020,12 +4026,53 @@ function checkSetup() {
                 lastNoFile = row.noFile;
                 if (row.kawasan) lastKawasan = row.kawasan;
                 if (!row.noFile) return;   // baris tanpa No File langsung (di atas fail pertama): abaikan
-                const key = [row.noFile, row.kawasan, row.tugas].join('||').toUpperCase();
-                if (seen.has(key)) return;
-                seen.add(key);
-                out.push(row);
+                // Satu sel boleh ada beberapa tugas (satu baris setiap tugas): pecahkan jadi tugas berasingan,
+                // padankan dengan Kuantiti & Unit ikut susunan
+                splitMasterTasks(row).forEach(t => {
+                    const key = [t.noFile, t.kawasan, t.tugas].join('||').toUpperCase();
+                    if (seen.has(key)) return;
+                    seen.add(key);
+                    out.push(t);
+                });
             });
             return out;
+        }
+
+        // "- Topo\n• Umap" / "Topo; Umap" -> ['Topo', 'Umap']
+        function splitCellList(v) {
+            return String(v || '').split(/\r?\n|;/)
+                .map(x => x.replace(/^\s*(?:[•\-*–·]|\d+[.)])\s+/, '').trim())
+                .filter(x => x && x !== '-');
+        }
+        const isKnownUnit = u => UNITS.includes(canonUnit(u));
+
+        function splitMasterTasks(row) {
+            let tasks = splitCellList(row.tugas);
+            let units = splitCellList(row.unit);
+            let qtys = splitCellList(row.kuantiti);
+
+            // Tiada baris baru tapi Unit ada beberapa unit dipisah jarak ("Meter Meter") dan bilangan
+            // perkataan Tugas sama: anggap satu perkataan satu tugas ("Topo Umap" -> Topo, Umap)
+            if (tasks.length === 1 && units.length <= 1) {
+                const uw = String(row.unit || '').trim().split(/\s+/).filter(Boolean);
+                const tw = tasks[0].split(/\s+/).filter(Boolean);
+                if (uw.length > 1 && uw.every(isKnownUnit) && tw.length === uw.length) { tasks = tw; units = uw; }
+            }
+            if (tasks.length <= 1) return [{ ...row, tugas: tasks[0] || row.tugas }];
+
+            // Kuantiti "10, 20" / "10 20" untuk beberapa tugas
+            if (qtys.length === 1) {
+                const nums = qtys[0].split(/\s*[,\s]\s*/).filter(Boolean);
+                if (nums.length === tasks.length && nums.every(n => Number.isFinite(parseQty(n)))) qtys = nums;
+            }
+            const pick = (list, i) => list.length === tasks.length ? list[i] : (list.length === 1 ? list[0] : '');
+            return tasks.map((tugas, i) => ({
+                ...row,
+                tugas,
+                unit: pick(units, i),
+                // Satu kuantiti untuk beberapa tugas: tak tahu milik tugas mana, jadi tak diagihkan
+                kuantiti: qtys.length === tasks.length ? qtys[i] : ''
+            }));
         }
 
         function uniqueSorted(arr) {
@@ -4879,7 +4926,8 @@ function checkSetup() {
             ['ph_noFile', 'ph_jobFile', 'ph_maklumat', 'ph_nota'].forEach(id => { document.getElementById(id).value = ''; });
             document.getElementById('ph_tarikh').value = toInputDate(new Date());
             document.querySelectorAll('#phForm .is-invalid').forEach(el => el.classList.remove('is-invalid'));
-            phShowClient();
+            PH_MIRROR.forEach(([, to]) => { delete document.getElementById(to).dataset.touched; });
+            phMirror();
         }
 
         // POST satu rekod. true = sah masuk Sheet.
@@ -4903,9 +4951,14 @@ function checkSetup() {
             return !!(json && Array.isArray(json.data) && json.data.some(r => r.id === rec.id));
         }
 
-        async function submitPenghantaran(event) {
-            event.preventDefault();
-            if (phSending) return;
+        // Ada isi untuk dihantar? (Tarikh/Nama/No File sahaja = kosong)
+        function phHasContent() {
+            return ['ph_jobFile', 'ph_maklumat', 'ph_nota'].some(id => phBulletItems(document.getElementById(id).value).length
+                || (id !== 'ph_maklumat' && document.getElementById(id).value.trim()));
+        }
+
+        // Kumpul & semak borang Penghantaran Data -> { rec, errors }
+        function phCollect() {
             const get = id => document.getElementById(id).value.trim();
             const rec = {
                 id: generateId(),
@@ -4916,30 +4969,127 @@ function checkSetup() {
                 maklumat: phBulletText(get('ph_maklumat')),
                 nota: get('ph_nota')
             };
-            const missing = [['ph_tarikh', rec.tarikh, 'Tarikh'], ['ph_nama', rec.nama, 'Nama'], ['ph_noFile', rec.noFile, 'No File']]
-                .filter(([, v]) => !v);
             document.querySelectorAll('#phForm .is-invalid').forEach(el => el.classList.remove('is-invalid'));
-            if (missing.length) {
-                missing.forEach(([id]) => document.getElementById(id).classList.add('is-invalid'));
-                showToast('warning', 'Maklumat Tak Lengkap', `Sila isi: ${missing.map(m => m[2]).join(', ')}.`);
-                return;
-            }
+            const errors = [['ph_tarikh', rec.tarikh, 'Tarikh'], ['ph_nama', rec.nama, 'Nama'], ['ph_noFile', rec.noFile, 'No File']]
+                .filter(([, v]) => !v).map(([id, , label]) => ({ id, label }));
             if (!rec.maklumat && !rec.jobFile) {
-                showToast('warning', 'Maklumat Tak Lengkap', 'Isi sekurang-kurangnya Job File atau Maklumat.');
+                errors.push({ id: 'ph_jobFile', label: 'Job File atau Maklumat (isi salah satu)' });
                 document.getElementById('ph_maklumat').classList.add('is-invalid');
-                return;
             }
-            if (!phMacroReady()) {
-                showToast('info', 'Belum Disambung', 'Apps Script sheet "Laporan Data" belum disambung. Tampal PENGHANTARAN_MACRO_URL dalam index.html.');
-                return;
-            }
-            try { localStorage.setItem(NAMA_PREF_KEY, rec.nama); } catch (e) {}
+            errors.forEach(e => document.getElementById(e.id).classList.add('is-invalid'));
+            return { rec, errors };
+        }
 
+        // Masukkan ke senarai pending, kosongkan borang, hantar
+        async function phEnqueue(rec) {
+            try { localStorage.setItem(NAMA_PREF_KEY, rec.nama); } catch (e) {}
             phPending.push(rec);
             phSavePending();
             renderPenghantaran();
             resetPenghantaranForm();
+            if (!phMacroReady()) {
+                showToast('info', 'Belum Disambung', 'Laporan Penghantaran Data disimpan dalam pelayar. Tampal PENGHANTARAN_MACRO_URL dalam index.html.');
+                return;
+            }
             await resendPenghantaran(true);
+        }
+
+        // Tarikh / Nama / No File borang Penghantaran ikut Laporan Harian, selagi pengguna tak ubah sendiri
+        const PH_MIRROR = [['f_tarikh', 'ph_tarikh'], ['f_nama', 'ph_nama'], ['f_noFile', 'ph_noFile']];
+        function phMirror() {
+            PH_MIRROR.forEach(([from, to]) => {
+                const src = document.getElementById(from), dst = document.getElementById(to);
+                if (!src || !dst || dst.dataset.touched) return;
+                if (!src.value) { if (to !== 'ph_tarikh') dst.value = ''; return; }   // tarikh kekal hari ini
+                if (dst.tagName === 'SELECT') setSelectValue(dst, src.value); else dst.value = src.value;
+            });
+            phShowClient();
+        }
+        function initPhMirror() {
+            PH_MIRROR.forEach(([from, to]) => {
+                document.getElementById(from).addEventListener('change', phMirror);
+                const dst = document.getElementById(to);
+                dst.addEventListener('change', () => { dst.dataset.touched = '1'; });
+            });
+            phMirror();
+        }
+
+        // Laporan Harian ada kerja diisi? No File / Kawasan sahaja, dan tugas yang terisi sendiri
+        // dari senarai (belum disentuh, tiada kuantiti) tak dikira.
+        function harianHasWork() {
+            return ['f_maklumatData', 'f_isu', 'f_perancangan', 'f_waktuMula', 'f_waktuTamat'].some(id => getField(id))
+                || taskRows().some(r => { const v = rowValue(r); return v.kuantiti || (v.tugas && !r.dataset.auto); })
+                || attachedImages.length > 0;
+        }
+
+        // ============================================================================
+        // HANTAR KEDUA-DUA LAPORAN (Laporan Harian + Laporan Penghantaran Data)
+        // Butang Hantar di kedua-dua borang panggil fungsi ini. Borang kosong dilangkau.
+        // Kedua-dua disemak DULU: jika satu tak lengkap, tiada apa dihantar.
+        // ============================================================================
+        let bothBusy = false;
+        async function submitBothReports() {
+            if (bothBusy || document.getElementById('submitReportBtn').disabled) return;
+            const harianHas = harianHasWork();
+            const harianPartial = !harianHas && formHasContent();   // contoh No File dipilih je
+            const phHas = phHasContent();
+
+            if (!harianHas && !phHas) {
+                showToast('warning', 'Tiada Laporan', harianPartial
+                    ? 'Laporan Harian belum lengkap: isi Tugas dan Masa.'
+                    : 'Isi Laporan Harian atau Laporan Penghantaran Data dahulu.');
+                if (harianPartial) validateReportForm();
+                return;
+            }
+            if (!harianHas && harianPartial &&
+                !confirm('Laporan Harian belum diisi (tiada tugas / masa). Hantar Laporan Penghantaran Data SAHAJA?')) {
+                return;
+            }
+
+            bothBusy = true;
+            try {
+                // Gambar Laporan Harian mesti siap diproses dulu
+                if (harianHas && imageJobs.size) {
+                    setSubmitting(true, 'Memproses gambar...');
+                    try { await waitImageJobs(imageJobs); } finally { setSubmitting(false); }
+                }
+                if (harianHas && imageFailed && !confirm(`${imageFailed} gambar gagal diproses dan TIDAK akan dihantar. Teruskan hantar laporan${attachedImages.length ? ` dengan ${attachedImages.length} gambar yang berjaya` : ' tanpa gambar'}?`)) {
+                    return;
+                }
+
+                const hErr = harianHas ? validateReportForm().map(e => ({ ...e, label: `Laporan Harian: ${e.label}` })) : [];
+                const ph = phHas ? phCollect() : null;
+                const pErr = ph ? ph.errors.map(e => ({ ...e, label: `Penghantaran Data: ${e.label}` })) : [];
+                const errors = [...hErr, ...pErr];
+                if (errors.length) {
+                    const first = errors[0].el || document.getElementById(errors[0].id);
+                    if (first) { first.scrollIntoView({ behavior: 'smooth', block: 'center' }); first.focus({ preventScroll: true }); }
+                    showToast('warning', 'Borang Belum Lengkap', `Tiada laporan dihantar. Semak: ${errors.map(e => e.label).join(', ')}.`);
+                    return;
+                }
+
+                const jobs = [];
+                if (ph) jobs.push(phEnqueue(ph.rec));
+                if (harianHas) jobs.push(sendHarianReport());
+                const [r1, r2] = await Promise.all(jobs);
+                // Dua-dua dihantar: satu mesej gabungan (mesej masing-masing boleh bertindih)
+                if (ph && harianHas) {
+                    const harianId = r2;
+                    const hRec = reportsData.find(r => r.id === harianId);
+                    const hOk = !!hRec && !isPendingLocal(hRec);
+                    const pOk = !phPending.some(r => r.id === ph.rec.id);
+                    if (hOk && pOk) {
+                        showToast('success', '2 Laporan Dihantar', 'Laporan Harian dan Laporan Penghantaran Data dah masuk Google Sheet.');
+                    } else if (hOk || pOk) {
+                        showToast('warning', 'Sebahagian Dihantar',
+                            `${hOk ? 'Laporan Harian' : 'Laporan Penghantaran Data'} dah masuk Sheet. ` +
+                            `${hOk ? 'Laporan Penghantaran Data' : 'Laporan Harian'} disimpan dalam pelayar dan akan dihantar semula automatik.`);
+                    }
+                }
+            } finally {
+                bothBusy = false;
+                phMirror();   // borang Penghantaran ikut semula Laporan Harian yang dah dikosongkan
+            }
         }
 
         // Hantar semua rekod pending satu-satu
@@ -5076,6 +5226,7 @@ function checkSetup() {
             loadMasterData(false);
             initDraftAutosave();
             initPenghantaran();
+            initPhMirror();
         }
 
         // ============================================================================
@@ -5773,26 +5924,13 @@ function checkSetup() {
             icon.className = isBusy ? 'fa-solid fa-circle-notch fa-spin text-jm-gold' : 'fa-solid fa-paper-plane text-jm-gold';
         }
 
+        // Butang Hantar Laporan Harian: hantar kedua-dua laporan (lihat submitBothReports)
         async function submitReportForm() {
-            if (document.getElementById('submitReportBtn').disabled) return;
+            return submitBothReports();
+        }
 
-            // Gambar besar dari kamera phone ambil beberapa saat untuk diproses: tunggu dulu,
-            // jangan hantar laporan tanpa gambar
-            if (imageJobs.size) {
-                setSubmitting(true, 'Memproses gambar...');
-                try { await waitImageJobs(imageJobs); } finally { setSubmitting(false); }
-            }
-            if (imageFailed && !confirm(`${imageFailed} gambar gagal diproses dan TIDAK akan dihantar. Teruskan hantar laporan${attachedImages.length ? ` dengan ${attachedImages.length} gambar yang berjaya` : ' tanpa gambar'}?`)) {
-                return;
-            }
-
-            const errors = validateReportForm();
-            if (errors.length) {
-                (errors[0].el || document.getElementById(errors[0].id)).focus();
-                showToast('warning', 'Borang Belum Lengkap', `Semak: ${errors.map(e => e.label).join(', ')}.`);
-                return;
-            }
-
+        // Hantar Laporan Harian (borang dah disemak oleh submitBothReports)
+        async function sendHarianReport() {
             const record = collectReportForm();
             record.images = attachedImages.map(x => x.data);
             record.image = record.images[0] || '';
@@ -5815,7 +5953,7 @@ function checkSetup() {
 
             if (!isMacroConfigured()) {
                 showToast('info', 'Disimpan (Mod Tempatan)', `Laporan ${record.nama} ditambah. Masukkan MACRO_URL dalam index.html untuk simpan ke Google Sheet.`);
-                return;
+                return record.id;
             }
 
             resendingIds.add(record.id);
@@ -5829,6 +5967,7 @@ function checkSetup() {
                 filterReports();
                 scheduleAutoResend();
             }
+            return record.id;
         }
 
         // ============================================================================
