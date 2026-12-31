@@ -117,13 +117,16 @@
   .setakat button { background: none; border: 0; padding: 3px 5px; font-size: 12px; color: var(--ind-600); } .setakat button:hover { text-decoration: underline; }
   .dhod { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; } .dhod span { font-size: 12px; color: var(--muted); margin-right: 3px; }
   .dhod button[aria-pressed="true"] { background: var(--ind-950); border-color: var(--ind-950); color: #fff; }
-  .kpis { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 10px; margin-bottom: 16px; }
-  .kpi { display: block; text-align: left; white-space: normal; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 13px 14px; box-shadow: var(--sh-sm); color: var(--ink); }
-  button.kpi:hover { border-color: var(--ind-600); } .kpi[aria-pressed="true"] { background: #FEF0B8; border-color: var(--ind-950); }
+  .kpis { display: grid; grid-template-columns: repeat(8, minmax(0,1fr)); gap: 8px; margin-bottom: 16px; }
+  .kpi { display: block; text-align: left; white-space: normal; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 13px 10px; box-shadow: var(--sh-sm); color: var(--ink); }
+  button.kpi:hover { border-color: var(--ind-600); } .kpi[aria-pressed="true"] { border-color: var(--ind-950); box-shadow: 0 0 0 2px var(--surface), 0 0 0 5px var(--ind-950); }
   .kpi span { display: block; font-size: 12px; color: var(--ink2); font-weight: 500; }
   .kpi b { display: block; font-size: 24px; font-weight: 750; line-height: 1.3; }
   .kpi em { display: block; font-style: normal; font-size: 11.5px; font-weight: 500; color: var(--ink2); }
-  @media (max-width: 860px) { .kpis { grid-template-columns: repeat(4, minmax(0,1fr)); } }
+  .kpi.k-kuning { background: var(--yel); border-color: var(--yel); } .kpi.k-kuning span, .kpi.k-kuning em { color: var(--yel-ink); }
+  .kpi.k-merah { background: var(--bad); border-color: var(--bad); } .kpi.k-hijau { background: #15803D; border-color: #15803D; }
+  .kpi.k-merah, .kpi.k-merah span, .kpi.k-merah em, .kpi.k-hijau, .kpi.k-hijau span, .kpi.k-hijau em { color: #fff; }
+  @media (max-width: 1000px) { .kpis { grid-template-columns: repeat(4, minmax(0,1fr)); } }
   @media (max-width: 520px) { .kpis { grid-template-columns: repeat(2, minmax(0,1fr)); } }
   .dgrid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
   @media (max-width: 720px) { .dgrid { grid-template-columns: minmax(0,1fr); } }
@@ -1128,7 +1131,7 @@
   function tulisSub(t) { $('dSub').textContent = t || (dData ? 'Dikemas kini ' + new Date(dMasa).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : ''); }
   function lupaDash() { dCache.clear(); dJalan.clear(); dData = null; dTanda = ''; terbuka.clear(); sedangPulang = ''; notaPulang.clear(); sedangDl = ''; $('dBadan').textContent = ''; $('dHod').textContent = ''; }
   function rangka() { // bentuk panel semasa muatan pertama
-    $('dBadan').replaceChildren(el('div', { className: 'kpis' }, Array.from({ length: 7 }, () => el('div', { className: 'kpi rangka' }))), el('div', { className: 'card rangka tinggi' }));
+    $('dBadan').replaceChildren(el('div', { className: 'kpis' }, Array.from({ length: 8 }, () => el('div', { className: 'kpi rangka' }))), el('div', { className: 'card rangka tinggi' }));
   }
   function mintaPin(t) {
     $('dPin').hidden = false; $('dIsi').hidden = true;
@@ -1261,18 +1264,20 @@
     const tunggu = hariIni.filter(menunggu), tungguLama = semuaLap.filter(l => l.tarikh < tarikh && menunggu(l));
     const jobs = kiraJob(semuaLap, tarikh, ketua);
     const aktifJ = jobs.filter(j => !j.siap), lewatJ = jobs.filter(j => j.hariLewat > 0), reworkJ = jobs.filter(j => j.rework), siapJ = jobs.filter(j => j.siap && j.lap.tarikh === tarikh);
+    const isu = hariIni.filter(adaIsu);
 
     const KOTAK = [
       ['hantar', 'Dah hantar', dahHantar.size + '/' + staf.length, labelHari],
-      ['belum', 'Belum hantar', belum.length, belum.length ? 'Perlu diingatkan' : 'Semua dah hantar'],
+      ['belum', 'Belum hantar', belum.length, belum.length ? 'Perlu diingatkan' : 'Semua dah hantar', 'kuning'],
       ['tunggu', 'Belum disahkan', tunggu.length, tunggu.length ? 'Menunggu HOD' : 'Tiada'],
       ['aktif', 'Job aktif', aktifJ.length, new Set(aktifJ.map(j => j.staff)).size + ' staf'],
-      ['lewat', 'Lewat deadline', lewatJ.length, lewatJ.length ? 'Perlu tindakan' : 'Tiada'],
-      ['rework', 'Rework', reworkJ.length, reworkJ.length ? 'Belum selesai' : 'Tiada'],
-      ['siap', 'Job siap', siapJ.length, labelHari],
+      ['lewat', 'Lewat deadline', lewatJ.length, lewatJ.length ? 'Perlu tindakan' : 'Tiada', 'merah'],
+      ['rework', 'Rework', reworkJ.length, reworkJ.length ? 'Belum selesai' : 'Tiada', 'kuning'],
+      ['siap', 'Job siap', siapJ.length, labelHari, 'hijau'],
+      ['isu', 'Ada isu', isu.length, isu.length ? labelHari : 'Tiada', 'kuning'],
     ];
-    const kpis = el('div', { className: 'kpis' }, KOTAK.map(([id, l, v, nota]) => {
-      const b = el('button', { type: 'button', className: 'kpi' }, [teks('span', l), teks('b', String(v)), teks('em', nota)]);
+    const kpis = el('div', { className: 'kpis' }, KOTAK.map(([id, l, v, nota, warna]) => {
+      const b = el('button', { type: 'button', className: 'kpi' + (warna ? ' k-' + warna : '') }, [teks('span', l), teks('b', String(v)), teks('em', nota)]);
       b.dataset.f = 'k' + id; b.setAttribute('aria-pressed', String(pilih.kotak === id));
       b.onclick = () => { pilih.kotak = pilih.kotak === id ? '' : id; lukisDash(); };
       return b;
@@ -1299,7 +1304,7 @@
         butang('sah', 'Sahkan', 'btn', () => semak(l, 'sah', '')));
       else aksi.push(teks('span', info.get(l.nama).hod ? 'Menunggu ' + cantik(info.get(l.nama).hod) : 'Belum ada HOD', 'st'));
       const isi = [el('div', { className: 'lr' }, [
-        el('div', { className: 'li' }, [el('div', { className: 'ln' }, [teks('b', nama + ', ' + fmt(l.tarikh))].concat(tanda.map(t => teks('span', t, 'kuning')), s.status === 'Dihantar semula' ? [teks('span', 'Dihantar semula', 'biru')] : []))].concat(kerja.length ? kerja : [teks('p', 'Tiada tugasan')])),
+        el('div', { className: 'li' }, [el('div', { className: 'ln' }, [teks('b', nama + ', ' + fmt(l.tarikh))].concat(tanda.map(t => teks('span', t, 'kuning')), s.status === 'Dihantar semula' ? [teks('span', 'Dihantar semula', 'biru')] : []))].concat(kerja.length ? kerja : [teks('p', 'Tiada tugasan')], pilih.kotak === 'isu' ? [el('p', { className: 'ip' }, [teks('b', 'Isu: '), l.isu.trim()])] : [])),
         el('div', { className: 'aksi' }, aksi)])];
       if (buka) isi.push(butiran(l, boleh(l)));
       if (sedangPulang === k && menunggu(l) && boleh(l)) isi.push(borangPulang(l, kunciLap(l)));
@@ -1337,6 +1342,7 @@
       lewat: ['Lewat deadline', () => barisJob(lewatJ), 'Tiada job lewat.'],
       rework: ['Rework', () => barisJob(reworkJ), 'Tiada rework.'],
       siap: ['Job siap', () => barisJob(siapJ), 'Belum ada job siap yang disahkan.'],
+      isu: ['Ada isu', () => barisLap(isu), 'Tiada isu dilaporkan.'],
     }[pilih.kotak];
     const kanan = [];
     if (pilih.kotak === 'belum' && belum.length) {
@@ -1368,7 +1374,7 @@
     }
 
     // Isu hari ini & perancangan esok
-    const isu = hariIni.filter(adaIsu), hari = tarikh === todayISO();
+    const hari = tarikh === todayISO();
     const kecil = (tajuk, arr) => el('section', { className: 'card' }, [el('div', { className: 'title' }, [teks('b', tajuk)])].concat(arr.map(([n, t]) => el('p', { className: 'ip' }, [teks('b', n + ': '), t]))));
     const tiada = [['Semua', 'Belum ada laporan']];
     badan.replaceChildren(kpis, panelLap, el('div', { className: 'dgrid' }, [
