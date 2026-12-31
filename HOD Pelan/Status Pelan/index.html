@@ -431,11 +431,13 @@
       const progEff = prog !== null ? Math.max(0, Math.min(100, Math.round(prog))) : (sk === 'done' ? 100 : 0);
       const mula = toDate(t.get(r,'mula')), siap = toDate(t.get(r,'siap')), drafter = t.get(r,'drafter');
       const age = mula ? Math.floor((today() - mula) / DAY) : null;
+      // Formula Sheet = Tarikh Siap tolak Tarikh Mula. Di sini hari mula dan hari siap dua-dua dikira: siap hari sama = 1, siap esok = 2.
+      const beza = toNum(t.get(r,'tempoh'));
       const p = PRJ.get(kod);
       REC.push({
         row: i + 2, kodRaw: kod, kod: kod || '(Tiada kod)', nama: t.get(r,'nama') || (p && p.nama) || '', sheet: t.get(r,'sheet'), dwg, tajuk: t.get(r,'tajuk'),
         drafter, assigned: !!drafter, status: status || 'Belum Mula', sk, prog: progEff, progRaw: prog,
-        mula, siap, tempoh: toNum(t.get(r,'tempoh')), tempohRaw: t.get(r,'tempoh'),
+        mula, siap, tempoh: beza === null ? null : beza + 1, tempohRaw: t.get(r,'tempoh'),
         semak: t.get(r,'semak'), catatan: t.get(r,'catatan'),
         late: (sk === 'prog' || sk === 'wait') && age !== null && age > CFG.SLA_DAYS, age
       });
@@ -619,13 +621,13 @@
       assigned: rs.filter(r => r.assigned).length, late: rs.filter(r => r.late).length,
       fix: rs.filter(r => isFix(r.semak)).length, approved: rs.filter(r => isApproved(r.semak)).length };
   }
-  // Hari bekerja unik bagi lukisan siap: julat [Tarikh Mula, Tarikh Siap), minimum 1 hari
+  // Hari bekerja unik bagi lukisan siap: dari Tarikh Mula hingga Tarikh Siap, kedua-dua hari dikira
   function workDays(rs){
     const set = new Set();
     rs.forEach(r => {
       if (r.sk !== 'done' || !r.mula) return;
-      const end = r.siap && r.siap > r.mula ? r.siap : new Date(r.mula.getTime() + DAY);
-      for (let d = new Date(r.mula), i = 0; d < end && i < 366; d = new Date(d.getTime() + DAY), i++) set.add(iso(d));
+      const end = r.siap && r.siap > r.mula ? r.siap : r.mula;
+      for (let d = new Date(r.mula), i = 0; d <= end && i < 366; d = new Date(d.getTime() + DAY), i++) set.add(iso(d));
     });
     return set.size;
   }
@@ -904,7 +906,7 @@
     return `<section class="card" id="secPerf">
       <div class="sechd"><div><div style="display:flex;gap:6px;margin-bottom:6px"><span class="tagsec">BAHAGIAN B</span><span class="tagsec alt">${isP ? 'Keseluruhan Portfolio' : 'Tapak #' + (tabs().indexOf(view))}</span></div>
         <h2>〰 Perbandingan Prestasi Pelukis Pelan — <span class="hl">${title}</span></h2>
-        <p>Kapasiti Harian (pelan/hari) dan Purata Tempoh Siap (hari/pelan). Hari = hari bekerja unik antara Tarikh Mula dan Tarikh Siap bagi lukisan yang siap.</p></div>
+        <p>Kapasiti Harian (pelan/hari) dan Purata Tempoh Siap (hari/pelan). Hari = hari bekerja unik dari Tarikh Mula hingga Tarikh Siap (kedua-dua hari dikira) bagi lukisan yang siap.</p></div>
         <div style="display:grid;gap:8px;justify-items:end"><div style="display:flex;gap:8px;align-items:center"><span class="muted" style="font-size:12px">Skop:</span><select id="perfScope">${projOpts}</select></div>
         <button class="btn sm ${UI.siteCompare ? 'navy' : ''}" id="btnSite">▥ Perbandingan Antara Tapak</button></div></div>
       ${site}
