@@ -649,7 +649,7 @@
             const normalizedStatus = sheetStatus.toUpperCase().replace(/\s+/g, ' ');
             let status = 'DALAM PROSES QC';
             if (maklumat === 'TITLE' && TITLE_STATUSES.includes(normalizedStatus)) status = normalizedStatus;
-            else if (/rework|tolak|baiki|reject|gagal|tidak lulus|tak lulus/i.test(sheetStatus)) status = 'REWORK REQUIRED';
+            else if (/rework|tolak|baiki|reject|gagal|tidak lulus|tak lulus|not\s*pass/i.test(sheetStatus)) status = 'REWORK REQUIRED';
             else if (!/belum|pending|menunggu/i.test(sheetStatus) && /lul|siap|pass|selesai|approved/i.test(sheetStatus)) status = 'LULUS';
 
             let rework = getVal(['REWORK', 'SEMAK SEMULA', 'BAIKI']);
