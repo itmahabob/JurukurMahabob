@@ -135,6 +135,7 @@
   .li { min-width: 0; font-size: 13px; } .li p { margin: 2px 0 0; color: var(--ink2); overflow-wrap: anywhere; }
   .ln { display: flex; flex-wrap: wrap; gap: 5px 8px; align-items: center; } .malap { color: var(--muted); } .st { font-size: 12.5px; font-weight: 700; }
   @media (max-width: 620px) { .lap .lr:has(.btn) { flex-direction: column; align-items: stretch; } .lap .lr:has(.btn) .aksi { justify-content: flex-start; } }
+  .tukar:not(:empty) { margin-top: 10px; padding: 10px 12px; border-radius: var(--r-md); background: #FEF3C7; color: #422006; font-size: 12.5px; } .tukar p { margin: 0 0 8px; }
   .kj { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; } .kat { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ind-600); }
   .kumpul h3 { margin: 14px 0 0; padding: 7px 10px; border-radius: 6px; background: var(--bg); color: var(--ink); font-size: 12.5px; font-weight: 750; } .kumpul h3 span { color: var(--muted); font-weight: 600; }
   #dash .title .aksi button[aria-pressed="true"] { background: var(--ind-950); border-color: var(--ind-950); color: #fff; }
@@ -451,9 +452,11 @@
   const sheetSaya = no => (pelan || []).filter(r => r.drafter === kemasNama(state.nama) && kunciNo(r.fail) === noPenuh(no));
   // Sheet yang siap sebelum tarikh laporan tak dilaporkan lagi, kecuali perlu pembetulan
   const perluLapor = r => !(r.st === 'siap' && !r.pinda && r.siap && r.siap < state.tarikh);
+  // Kerja kedua untuk fail yang sama: sheet dari Status Pelan dah masuk dalam tugasan pertama, jangan kira dua kali
+  const sheetDipakai = t => !t.auto && !!failPenuh(t) && state.tasks.some(o => o !== t && o.auto && failPenuh(o) === failPenuh(t));
   // Pulangkan true kalau tugasan berubah. Baris yang staf tambah sendiri dalam Sub-tugasan dikekalkan.
   function isiPelan(t) {
-    const semua = sheetSaya(t.noJob).filter(perluLapor), dulu = JSON.stringify(t);
+    const semua = sheetDipakai(t) ? [] : sheetSaya(t.noJob).filter(perluLapor), dulu = JSON.stringify(t);
     const lama = new Set((t.autoSub || '').split('\n').filter(Boolean));
     const sendiri = (t.sub || '').split('\n').filter(b => !lama.has(b)).join('\n').trim();
     if (!semua.length) {
@@ -495,9 +498,13 @@
   // ---------- DEADLINE (staf tetapkan sekali, selepas itu HOD sahaja boleh ubah) ----------
   // Server yang menguatkuasakan. Di sini cuma supaya staf nampak ruang itu terkunci.
   const kunciJob = s => String(s || '').toUpperCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); // sama dengan kunciJob_ dalam Code.gs
-  // Team BIM: job sama tapi category berbeza dikira dua job, jadi deadline masing-masing
-  const kunciKerja = t => { const j = kunciJob(t.nama), c = kunciJob(t.category); return j && CATEGORY_BIM.includes(c) ? j + '|' + c : j; };
-  const cariDl = (peta, t, awal) => peta[(awal || '') + kunciKerja(t)] || peta[(awal || '') + kunciJob(t.nama)];
+  // Satu fail boleh ada beberapa kerja (UTILITI, TOPO, PA...). Setiap category dikira kerja sendiri, dengan deadline sendiri.
+  // UKUR: No. fail + category. BIM: nama job + category. Laporan lama tanpa category dalam senarai: nama job.
+  const CAT_UKUR = senaraiCat('UKUR').map(kunciJob);
+  const adaCat = t => CAT_UKUR.includes(kunciJob(t.category)) || CATEGORY_BIM.includes(kunciJob(t.category));
+  const failPenuh = t => { const n = kunciNo(t.noJob); return /^MCP\d{3,4}20\d{2}$/.test(n) ? n : ''; };
+  const kunciKerja = t => { const j = kunciJob(t.nama), c = kunciJob(t.category); return j && adaCat(t) ? (CAT_UKUR.includes(c) && failPenuh(t) || j) + '|' + c : j; };
+  const cariDl = (peta, t, awal) => { const a = awal || '', j = kunciJob(t.nama); return peta[a + kunciKerja(t)] || peta[a + j + '|' + kunciJob(t.category)] || peta[a + j]; };
   const K_DL = 'lh.dl.';
   let dlVersi = 0; // naik setiap kali laporan disahkan, supaya jawapan getDeadline yang lama tak menimpa
   let kemasDl = []; // satu fungsi untuk setiap tugasan yang dipaparkan
@@ -637,9 +644,10 @@
         [[inNo, 'noJob', f.no], [inNama, 'nama', f.perkara.slice(0, 200)], [inDeadline, 'deadline', f.deadline]].forEach(([inp, k, v]) => { if (v && !t[k]) { t[k] = v; inp.value = v; } });
         save(); kunciDl();
       };
+      inNo.addEventListener('change', () => kunciDl());
       inNo.addEventListener('change', async () => {
         const fail = noFail(t.noJob), f = daftarFail.find(x => kunciNo(x.no) === fail);
-        if (fail) { t.noJob = inNo.value = fail; save(); } // "001/26" jadi MCP0012026
+        if (fail) { t.noJob = inNo.value = fail; save(); kunciDl(); } // "001/26" jadi MCP0012026
         semakNo();
         if (f) { t.noJob = inNo.value = f.no; isiDaftar(f); }
         const no = t.noJob;
@@ -650,9 +658,27 @@
         try { await muatPelan(); } catch (e) { nota.textContent = 'Status Pelan tidak dapat dibaca. Isi sendiri dulu.'; return; }
         if (t.noJob !== no || tugas !== state.tasks) return;
         isiPelan(t);
-        t.nota = t.auto || !noFail(no) ? '' : sheetSaya(no).length ? 'Semua sheet ' + state.nama + ' untuk fail ini dah siap sebelum tarikh laporan. Kalau ada kerja lain, isi sendiri.' : 'Tiada sheet atas nama ' + state.nama + ' untuk fail ini dalam Status Pelan. Semak No. job, dan pastikan Drafter dalam Status Pelan ialah ' + state.nama + '. Kalau dah betul, isi sendiri.';
+        t.nota = t.auto || !noFail(no) ? '' : sheetDipakai(t) ? 'Sheet fail ini dari Status Pelan dah masuk dalam tugasan lain di atas. Untuk kerja ini, isi sendiri.' : sheetSaya(no).length ? 'Semua sheet ' + state.nama + ' untuk fail ini dah siap sebelum tarikh laporan. Kalau ada kerja lain, isi sendiri.' : 'Tiada sheet atas nama ' + state.nama + ' untuk fail ini dalam Status Pelan. Semak No. job, dan pastikan Drafter dalam Status Pelan ialah ' + state.nama + '. Kalau dah betul, isi sendiri.';
         save(); renderTasks();
       });
+      // Tukar category pada kerja yang dah dihantar akan buang kerja lama dari laporan. Tawarkan tugasan baru.
+      let catLama = t.category;
+      const kotakTukar = el('div', { className: 'tukar' });
+      const lukisTukar = () => {
+        kotakTukar.textContent = ''; if (!t.tukarDari) return;
+        const b = el('button', { className: 'ghost', type: 'button', textContent: 'Asingkan jadi tugasan baru' });
+        b.onclick = () => {
+          const baru = Object.assign(blankTask(), { nama: t.nama, noJob: t.noJob, category: t.category });
+          t.category = t.tukarDari; delete t.tukarDari; state.tasks.splice(i + 1, 0, baru); save(); renderTasks();
+        };
+        kotakTukar.append(el('p', { textContent: t.tukarDari + ' untuk job ini dah dihantar. Kalau ' + t.category + ' ialah kerja lain untuk fail yang sama, asingkan supaya ' + t.tukarDari + ' tak hilang. Kalau cuma betulkan category, abaikan.' }), b);
+      };
+      inCat.addEventListener('change', () => {
+        const asal = t.tukarDari || catLama; catLama = t.category; delete t.tukarDari;
+        if (asal && t.category && asal !== t.category && senaraiCat(state.jabatan).includes(asal) && ls.get(K_DL + state.nama, {})[kunciKerja(Object.assign({}, t, { category: asal }))]) t.tukarDari = asal;
+        save(); lukisTukar();
+      });
+      lukisTukar();
       const bantuNo = el('p', { className: 'bantu' });
       const semakNo = () => {
         const v = (t.noJob || '').trim(), fail = noFail(v);
@@ -694,6 +720,7 @@
           field('Status', pilihStat, true, ralat.status),
           field('Deadline', inDeadline, true, ralat.deadline),
         ]),
+        akt ? '' : kotakTukar,
         akt ? '' : notaDl,
         masaBox, tambahSesi,
       ]));
@@ -904,6 +931,7 @@
       $('plan').scrollIntoView({ block: 'center' }); $('plan').focus({ preventScroll: true });
       return;
     }
+    state.tasks.forEach(t => { delete t.tukarDari; });
     renderTasks();
 
     const teks = janaTeks(nama);
@@ -1142,7 +1170,7 @@
       const seHari = new Map();
       l.tasks.filter(isJob).forEach(t => {
         const asas = l.nama + '|' + kunciJob(t.nama), k = l.nama + '|' + kunciKerja(t);
-        if (k !== asas) peta.delete(asas); // laporan lama job ini belum pilih category
+        if (k !== asas) { peta.delete(asas); if (failPenuh(t)) peta.delete(l.nama + '|' + failPenuh(t)); } // laporan lama job ini belum pilih category, atau No. fail ditulis sebagai nama
         if (!seHari.has(k)) seHari.set(k, []);
         seHari.get(k).push(t);
       });
@@ -1179,7 +1207,7 @@
       simpan.disabled = batal.disabled = true; ralat.textContent = '';
       simpan.textContent = 'Menyimpan…';
       try {
-        const r = await api('ubahDeadline', pinHod, l.nama, t.nama, inp.value, t.category || '');
+        const r = await api('ubahDeadline', pinHod, l.nama, t.nama, inp.value, t.category || '', t.noJob || '');
         dCache.forEach(c => { if (c.data.deadline) c.data.deadline[r.kunci] = r.rekod; });
         sedangDl = ''; if (dData) lukisDash();
       } catch (e) {
@@ -1188,7 +1216,7 @@
       }
     };
     batal.onclick = () => { sedangDl = ''; lukisDash(); };
-    return el('div', { className: 'pulang' }, [el('label', null, [teks('b', 'Deadline baru untuk ' + t.nama + (CATEGORY_BIM.includes(kunciJob(t.category)) ? ' (' + t.category + ')' : '')), inp]), el('div', { className: 'aksi kiri' }, [simpan, batal]), ralat]);
+    return el('div', { className: 'pulang' }, [el('label', null, [teks('b', 'Deadline baru untuk ' + t.nama + (adaCat(t) ? ' (' + t.category + ')' : '')), inp]), el('div', { className: 'aksi kiri' }, [simpan, batal]), ralat]);
   }
 
   function lukisDash() {
@@ -1244,7 +1272,7 @@
       if (lewat) tanda.push('Lewat ' + lewat + ' hari');
       if (jobL.some(j => j.rework)) tanda.push('Rework');
       if (adaIsu(l)) tanda.push('Ada isu');
-      const kerja = (khas || l.tasks).map(t => el('p', { className: 'kj' }, [((t.nama || '').trim() || '(tiada nama)') + (t.progress !== '' && t.progress != null ? ' (' + t.progress + '%)' : ''), kat ? '' : teks('span', katKerja(t) === TIADA_CAT ? 'Tiada category' : katKerja(t), 'kat')].filter(Boolean)));
+      const kerja = (khas || l.tasks).map(t => el('p', { className: 'kj' }, [((t.nama || '').trim() || '(tiada nama)') + (failPenuh(t) && kunciNo(t.nama) !== failPenuh(t) ? ', ' + failPenuh(t) : '') + (t.progress !== '' && t.progress != null ? ' (' + t.progress + '%)' : ''), kat ? '' : teks('span', katKerja(t) === TIADA_CAT ? 'Tiada category' : katKerja(t), 'kat')].filter(Boolean)));
       const butang = (id, t, cls, fn) => { const b = el('button', { type: 'button', className: cls, textContent: t }); b.dataset.f = id + k; b.setAttribute('aria-label', t + ' laporan ' + nama + ' ' + fmt(l.tarikh)); b.onclick = fn; return b; };
       const baca = butang('baca', buka ? 'Tutup' : 'Baca', 'ghost', () => { buka ? terbuka.delete(k) : terbuka.add(k); lukisDash(); });
       baca.setAttribute('aria-expanded', String(buka));
@@ -1274,7 +1302,7 @@
         dalamL.forEach((x, c) => { if (!m.has(c)) m.set(c, []); m.get(c).push([l, x]); });
       });
       return [...m.keys()].sort((a, b) => nilaiCat(a) - nilaiCat(b) || (a < b ? -1 : 1)).map(c => el('div', { className: 'kumpul' }, [
-        el('h3', null, [c === TIADA_CAT ? 'Tiada category' : c, teks('span', ' (' + m.get(c).length + ')')])].concat(m.get(c).map(([l, x]) => baris(l, x, c)))));
+        el('h3', null, [c === TIADA_CAT ? 'Tiada category' : c, teks('span', ' (' + m.get(c).reduce((n, [, x]) => n + x.length, 0) + ')')])].concat(m.get(c).map(([l, x]) => baris(l, x, c)))));
     };
     const barisLap = arr => lukisBaris(arr.map(l => [l, l.tasks]));
     const barisJob = arr => { // satu laporan satu baris, walaupun ada beberapa job terlibat
