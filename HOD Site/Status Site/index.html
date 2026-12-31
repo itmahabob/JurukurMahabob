@@ -530,14 +530,6 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
         <div class="empty full"><div class="spin"></div>Memuatkan kad kerja…</div>
       </div>
     </section>
-    <section class="panel hidden" id="rekodLamaPanel">
-      <div class="ph">
-        <h3>Fail belum ada Client Brief</h3>
-        <span class="src">Dari Rekod Kerja lama &amp; laporan harian</span>
-        <p class="ph-sub">Fail ni ada dalam Rekod Kerja lama atau laporan harian tapi tiada Client Brief, jadi tak dikira dalam progres. Isi Client Brief untuk fail yang masih aktif, dan kad dia akan keluar di atas. Data dalam Rekod Kerja tak diubah.</p>
-      </div>
-      <div id="rekodLama" class="tw"></div>
-    </section>
   </div>
 
   <!-- TAB: PRODUKTIVITI SURVEYOR -->
@@ -611,11 +603,7 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
         //    Tarikh Kerja, Tarikh Jangka Siap, PIC Site, Tugasan.
         const CLIENT_BRIEF_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTiPquW-mu4szQ_bobiFeASM9MFhtx55roSl8QcZj2H7JrKO1s-GBeTID_7zvjokCkIVYjQaMMM92Aq/pub?gid=0&single=true&output=csv";
 
-        // 2. Rekod Kerja lama: hanya untuk senarai "Fail belum ada Client Brief".
-        //    Tak masuk dalam kad, target atau peratus.
-        const CSV_REKOD_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSW5BxrFQw07_bCiTfbARTgXh8qYvbMnLo4Uur7iM6ROw42DMmluHxrxXd3bKxVADyj_dLu_pCoEob8/pub?gid=1800236702&single=true&output=csv";
-
-        // 3. URL CSV 2: Laporan Harian = sumber PERATUS (Progress Hari Ini)
+        // 2. Laporan Harian = sumber PERATUS (Progress Hari Ini)
         //    Header: Tarikh | Nama | No File | Tugasan / Output | Progress Hari Ini
         const CSV_LAPORAN_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSH0LPy0PAc7sxVnTTJkN2hFmMqvzVsCbE7DanW1WVd9RrAkOeW06xiRYt7RdOPJ2ZFTGbtScHyms6m/pub?gid=0&single=true&output=csv"; // sheet Laporan Harian baru (sama dengan page Laporan Harian)
 
@@ -653,7 +641,6 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
         let briefDimuat = false;        // true selepas Client Brief berjaya dibaca sekurang-kurangnya sekali
         let briefBarisSalah = [];       // baris Sheet yang tersalah lajur, ditunjuk sebagai amaran
         let briefRalat = '';            // sebab gagal muat terakhir ('' = okay)
-        let rawRekodRows = [];
         let rawLaporanRows = [];
         let isRefreshing = false;
         let toastTimer = null;
@@ -724,13 +711,17 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
         function splitFileAndKawasan(value) {
             let s = String(value || '').trim().replace(/\s+/g, ' ');
             if (/^\d+\s*\//.test(s)) s = FILE_PREFIX + ' ' + s; // "001/26" -> "MCP 001/26"
-            const m = s.match(/^([A-Za-z]{2,6})\s*(\d+)\s*\/\s*(\d+)\s*[-–·,:|]?\s*(.*)$/);
+            // "MCP 058/26", "MCP-058/2026", "MCP 058-26" dan "MCP0582026" (tanpa "/", tahun penuh) = fail yang sama
+            const m = s.match(/^([A-Za-z]{2,6})[\s\-_.]*(\d+)\s*\/\s*(\d+)\s*[-–·,:|]?\s*(.*)$/)
+                || s.match(/^([A-Za-z]{2,6})[\s\-_.]*(\d{1,5})\s*[-_.]\s*(20\d{2}|\d{2})(?!\d)\s*[-–·,:|]?\s*(.*)$/)
+                || s.match(/^([A-Za-z]{2,6})[\s\-_.]*(\d{1,5})\s*(20\d{2})(?!\d)\s*[-–·,:|]?\s*(.*)$/);
             if (!m) return { file: s, kawasan: '' };
             return { file: canonicalPrefix(m[1]) + ' ' + m[2].padStart(3, '0') + '/' + shortYear(m[3]), kawasan: m[4].trim() };
         }
 
         function kawasanKey(value) {
-            return String(value || '').trim().replace(/\s+/g, ' ').toLowerCase();
+            // Koma, titik dan sengkang diabaikan: "Lot 1, Jalan A." = "LOT 1 JALAN A"
+            return normText(value);
         }
 
         function kawasanLabel(value) {
@@ -751,11 +742,6 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
         function isKnownSurveyor(value) {
             const s = String(value || '').trim().toLowerCase();
             return DEFAULT_SURVEYORS.some(n => n.toLowerCase() === s);
-        }
-
-        // Nama surveyor/kategori bukan No File walaupun corak "huruf+nombor"
-        function isSurveyorOrCategoryName(str) {
-            return isKnownSurveyor(str) || isOfficialKategori(str);
         }
 
         window.addEventListener('DOMContentLoaded', () => {
@@ -794,10 +780,9 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
             try {
                 const cacheBuster = `&_t=${Date.now()}`;
                 // allSettled: satu sumber gagal tak padam data sumber yang lain
-                const [resBrief, resLaporan, resRekod] = await Promise.allSettled([
+                const [resBrief, resLaporan] = await Promise.allSettled([
                     fetchCsvText(CLIENT_BRIEF_CSV_URL + cacheBuster),
-                    fetchCsvText(CSV_LAPORAN_URL + cacheBuster),
-                    fetchCsvText(CSV_REKOD_URL + cacheBuster)
+                    fetchCsvText(CSV_LAPORAN_URL + cacheBuster)
                 ]);
                 const failed = [];
                 const sebab = r => r.reason && r.reason.message ? ` (${r.reason.message})` : '';
@@ -812,8 +797,6 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
                 }
                 if (resLaporan.status === 'fulfilled') rawLaporanRows = parseCSV(resLaporan.value);
                 else failed.push('Laporan Harian' + sebab(resLaporan));
-                if (resRekod.status === 'fulfilled') rawRekodRows = parseCSV(resRekod.value);
-                else failed.push('Rekod Kerja lama' + sebab(resRekod));
 
                 syncDynamicOptionsAndRender();
                 if (failed.length) {
@@ -940,7 +923,7 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
         // "MCP 001/26 Bangi" dan "MCP 1/26" dianggap fail yang sama
         function normalizeFileId(idStr) {
             if (!idStr) return '';
-            const s = String(idStr).toUpperCase().replace(/^["']+|["']+$/g, '').trim();
+            const s = splitFileAndKawasan(String(idStr).replace(/^["']+|["']+$/g, '')).file.toUpperCase();
             // Kunci perbandingan: buang sifar di depan supaya "MCP 13/26" == "MCP 013/26"
             const m = s.match(/^([A-Z]{2,6})\s*(\d+)\s*\/\s*(\d+)/);
             if (m) return canonicalPrefix(m[1]) + String(parseInt(m[2], 10)) + '/' + String(parseInt(shortYear(m[3]), 10));
@@ -951,12 +934,6 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
         function tambahNama(set, nama) {
             const v = String(nama || '').trim();
             if (v && v !== '-' && ![...set].some(x => x.toLowerCase() === v.toLowerCase())) set.add(v);
-        }
-
-        // Nilai sel Status Checklist → '' (belum) atau teks masa siap. "Belum"/"false"/"-" dikira belum.
-        function normStatusSiap(v) {
-            const s = String(v ?? '').trim();
-            return !s || /^(belum|false|tidak|0|-|☐)$/i.test(s) ? '' : s;
         }
 
         function syncDynamicOptionsAndRender() {
@@ -986,7 +963,6 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
 
             renderDashboardCards();
             renderRawTables();
-            renderRekodLama();
             renderBriefBarisSalah();
             // Tab produktiviti dikira semula hanya bila sedang dibuka (elak kerja berat di latar)
             if (!document.getElementById('view-produktiviti')?.classList.contains('hidden')) {
@@ -1002,187 +978,6 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
             if (UNIT_ALIASES[s]) return UNIT_ALIASES[s];
             return UNIT_OPTIONS.find(u => u.toLowerCase() === s) || '';
         }
-        function extractNormalizedRows(rows, sourceType = 'rekod') {
-            let lastContext = { idFile: '', tarikh: '', surveyor: '', jangkaSiap: '' };
-            const normalizedList = [];
-
-            (rows || []).forEach(row => {
-                const headers = row.__headers || Object.keys(row);
-                const vals = row.__rawValues || headers.map(h => row[h]);
-                const hasHeaders = row.__hasExplicitHeaders !== false;
-
-                const findIndexByHeaderKeywords = (keywords, excludeKeywords = []) => {
-                    if (!hasHeaders) return -1;
-                    for (let i = 0; i < headers.length; i++) {
-                        const hLower = String(headers[i] || '').toLowerCase().trim();
-                        if (excludeKeywords.some(ex => hLower.includes(ex))) continue;
-                        if (keywords.some(kw => hLower === kw || hLower.includes(kw))) return i;
-                    }
-                    return -1;
-                };
-
-                const findAllValuesByHeaderKeywords = (keywords, excludeKeywords = []) => {
-                    if (!hasHeaders) return [];
-                    const collected = [];
-                    for (let i = 0; i < headers.length; i++) {
-                        const hLower = String(headers[i] || '').toLowerCase().trim();
-                        if (excludeKeywords.some(ex => hLower.includes(ex))) continue;
-                        if (keywords.some(kw => hLower === kw || hLower.includes(kw))) {
-                            const v = (vals[i] || '').trim();
-                            if (v && v.toLowerCase() !== 'false' && v !== '-') {
-                                if (v.toLowerCase() === 'true' || v === '✓' || v === '✔') {
-                                    if (!isMetadataHeader(headers[i])) collected.push(headers[i].trim());
-                                } else {
-                                    collected.push(v);
-                                }
-                            }
-                        }
-                    }
-                    return collected;
-                };
-
-                const fileColIdx = findIndexByHeaderKeywords(['no file', 'no fail', 'no. fail', 'no. file', 'id file', 'no rujukan', 'rujukan', 'fail', 'file'], ['tarikh', 'masa', 'timestamp']);
-                let idFile = fileColIdx !== -1 ? (vals[fileColIdx] || '').trim() : '';
-
-                // Teka No File hanya jika sheet TIADA lajur No File. Jika lajur wujud tapi kosong (sel bergabung),
-                // biar ia warisi No File baris sebelumnya di bawah, jangan ambil nama surveyor sebagai No File.
-                if (fileColIdx === -1) {
-                    for (let i = 0; i < vals.length; i++) {
-                        const candidate = (vals[i] || '').trim();
-                        if (candidate && !isLikelyDateOrNumberOrUnit(candidate) && !isMetadataHeader(candidate) && !isSurveyorOrCategoryName(candidate)) {
-                            if (/[A-Za-z]+[\s\-_/]*\d+/i.test(candidate)) {
-                                idFile = candidate;
-                                break;
-                            }
-                        }
-                    }
-                    if (!idFile && vals[0] && !isLikelyDateOrNumberOrUnit(vals[0]) && !isMetadataHeader(vals[0]) && !isSurveyorOrCategoryName(vals[0])) {
-                        idFile = vals[0];
-                    }
-                }
-
-                // Kawasan: lajur Kawasan, atau teks selepas nombor fail (data lama "MCP 001/26 Bangi")
-                // Exclude "Bilangan Kawasan" supaya lajur nombor tak dibaca sebagai nama kawasan
-                const kawasanColIdx = findIndexByHeaderKeywords(['kawasan', 'lokasi', 'tapak'], ['bilangan', 'bil.', 'bil ', 'jumlah']);
-                const bilKawasanColIdx = findIndexByHeaderKeywords(['bilangan kawasan', 'bil kawasan', 'bil. kawasan', 'jumlah kawasan']);
-                const bilKawasanRaw = bilKawasanColIdx !== -1 ? parseInt(String(vals[bilKawasanColIdx] || '').replace(/[^0-9]/g, ''), 10) : NaN;
-                const bilanganKawasan = Number.isInteger(bilKawasanRaw) && bilKawasanRaw > 0 ? bilKawasanRaw : 0;
-                let kawasan = kawasanColIdx !== -1 ? kawasanLabel(vals[kawasanColIdx]) : '';
-                if (idFile) {
-                    const parts = splitFileAndKawasan(idFile);
-                    idFile = parts.file;
-                    if (!kawasan) kawasan = parts.kawasan;
-                }
-
-                // No File kosong (sel bergabung) warisi No File baris atas.
-                // Kawasan TIDAK diwarisi: kawasan kosong kekal "tidak dinyatakan", jangan diteka.
-                if (idFile) {
-                    lastContext.idFile = idFile;
-                } else if (!idFile && lastContext.idFile && sourceType === 'rekod') {
-                    idFile = lastContext.idFile;
-                }
-
-                const tarikhColIdx = findIndexByHeaderKeywords(['tarikh mula', 'tarikh kerja', 'tarikh', 'date'], ['siap', 'jangka', 'target', 'due', 'masa', 'timestamp']);
-                const jangkaColIdx = findIndexByHeaderKeywords(['jangka siap', 'tarikh siap', 'jangka', 'siap', 'target', 'due'], ['masa', 'timestamp']);
-                const tugasColIdx = findIndexByHeaderKeywords(['tugas', 'kerja', 'task', 'aktiviti', 'perkara', 'deskripsi'], ['kategori', 'peratus', 'fail', 'file', 'masa', 'kuantiti', 'jarak', 'luas']);
-                const qtyColIdx = findIndexByHeaderKeywords(
-                    ['kuantiti', 'qty', 'quantity', 'jarak', 'luas', 'bilangan', 'jumlah', 'meter', 'ekar', 'lot', 'ukuran'],
-                    ['peratus', '%', 'masa', 'timestamp', 'tarikh', 'jangka', 'siap', 'no file', 'no fail', 'unit', 'kawasan']
-                );
-                const unitColIdx = findIndexByHeaderKeywords(['unit', 'ukuran'], ['kuantiti', 'masa', 'jarak', 'luas']);
-
-                let tarikh = tarikhColIdx !== -1 ? (vals[tarikhColIdx] || '').trim() : '';
-                let jangkaSiap = jangkaColIdx !== -1 ? (vals[jangkaColIdx] || '').trim() : '';
-                let tugas = tugasColIdx !== -1 ? (vals[tugasColIdx] || '').trim() : '';
-                let rawQty = qtyColIdx !== -1 ? (vals[qtyColIdx] || '').trim() : '';
-                let unit = unitColIdx !== -1 ? (vals[unitColIdx] || '').trim() : '';
-
-                if (rawQty && !unit) {
-                    const unitMatch = rawQty.match(/\b(lot|ekar|meter|m|km|ha|hektar)\b/i);
-                    if (unitMatch) unit = unitMatch[1];
-                }
-
-                let kategoriValues = findAllValuesByHeaderKeywords(['kategori', 'jenis', 'skop', 'category'], ['masa', 'timestamp', 'kuantiti', 'tarikh', 'surveyor', 'fail', 'file']);
-                let surveyorValues = findAllValuesByHeaderKeywords(['surveyor', 'juruukur', 'nama surveyor', 'penyelia', 'petugas', 'pic', 'nama'], ['fail', 'file', 'kategori', 'masa', 'timestamp', 'kuantiti']);
-                // Nilai ASAL sel Kategori & Surveyor (tanpa tekaan dari lajur lain). Mod Edit guna nilai ni
-                // untuk kekalkan medan yang pengguna tak ubah, supaya data tugasan lain tak ditimpa.
-                const katColIdx = findIndexByHeaderKeywords(['kategori', 'category'], ['masa', 'timestamp', 'kuantiti', 'tarikh', 'surveyor', 'fail', 'file']);
-                const survColIdx = findIndexByHeaderKeywords(['surveyor', 'juruukur'], ['fail', 'file', 'kategori', 'masa', 'timestamp', 'kuantiti']);
-                const kategoriAsal = katColIdx !== -1 ? String(vals[katColIdx] || '').trim() : '';
-                const surveyorAsal = survColIdx !== -1 ? String(vals[survColIdx] || '').trim() : '';
-
-                vals.forEach((cellVal, idx) => {
-                    if (idx === fileColIdx || idx === tarikhColIdx || idx === jangkaColIdx || idx === qtyColIdx) return;
-                    const cleanCell = String(cellVal || '').trim();
-                    if (!cleanCell) return;
-                    splitMultiValues(cleanCell).forEach(part => {
-                        const matchedDefaultKat = isOfficialKategori(part) ? canonicalKategori(part) : null;
-                        if (matchedDefaultKat && !kategoriValues.some(kv => canonicalKategori(kv).toLowerCase() === matchedDefaultKat.toLowerCase())) {
-                            kategoriValues.push(matchedDefaultKat);
-                        }
-                    });
-                });
-
-                if (kategoriValues.length === 0 && !hasHeaders && vals.length >= 4) {
-                    if (!isLikelyDateOrNumberOrUnit(vals[3])) kategoriValues.push(vals[3]);
-                }
-                if (surveyorValues.length === 0 && !hasHeaders && vals.length >= 3) {
-                    if (!isLikelyDateOrNumberOrUnit(vals[2])) surveyorValues.push(vals[2]);
-                }
-
-                // ID rekod & masa dikemaskini (untuk ciri edit). Padanan nama header tepat.
-                const exactIdx = names => hasHeaders ? headers.findIndex(h => names.includes(String(h || '').trim().toLowerCase())) : -1;
-                const idColIdx = exactIdx(['id', 'id rekod']);
-                const updColIdx = exactIdx(['dikemaskini', 'last updated']);
-                const recId = idColIdx !== -1 ? String(vals[idColIdx] || '').trim() : '';
-                // Checklist: lajur "Status Checklist" berisi masa siap; kosong = belum siap
-                const statusColIdx = exactIdx(['status checklist', 'tugas siap']);
-                const tugasSiap = statusColIdx !== -1 ? normStatusSiap(vals[statusColIdx]) : '';
-                const updatedAt = updColIdx !== -1 ? String(vals[updColIdx] || '').trim() : '';
-
-                const knownColIndices = new Set([statusColIdx, fileColIdx, kawasanColIdx, bilKawasanColIdx, tarikhColIdx, jangkaColIdx, tugasColIdx, qtyColIdx, unitColIdx, idColIdx, updColIdx]);
-                headers.forEach((h, idx) => {
-                    const hRaw = String(h || '').trim();
-                    const isOfficialKatHeader = isOfficialKategori(hRaw);
-                    const hTrim = isOfficialKatHeader ? canonicalKategori(hRaw) : hRaw;
-                    if (!knownColIndices.has(idx) && (!isMetadataHeader(hTrim) || isOfficialKatHeader)) {
-                        const cellVal = (vals[idx] || '').trim();
-                        if (cellVal && cellVal.toLowerCase() !== 'false' && cellVal !== '0' && cellVal !== '-') {
-                            if (cellVal.toLowerCase() === 'true' || cellVal === '✓' || cellVal === '✔') {
-                                kategoriValues.push(hTrim);
-                            }
-                        }
-                    }
-                });
-
-                const parsedQty = parseFloat(String(rawQty).replace(/[^0-9.-]/g, ''));
-                const kuantiti = !isNaN(parsedQty) ? parsedQty : 0;
-
-                if ((idFile || kategoriValues.length > 0 || surveyorValues.length > 0 || kuantiti > 0)) {
-                    normalizedList.push({
-                        id: recId,
-                        updatedAt: updatedAt,
-                        idFile: idFile,
-                        kawasan: kawasan,
-                        bilanganKawasan: bilanganKawasan,
-                        tarikh: tarikh,
-                        surveyor: surveyorValues.join(', '),
-                        kategori: kategoriValues.join(', '),
-                        surveyorAsal: surveyorAsal,
-                        kategoriAsal: kategoriAsal,
-                        tugas: tugas,
-                        kuantiti: kuantiti,
-                        unit: unit,
-                        jangkaSiap: jangkaSiap,
-                        tugasSiap: tugasSiap,
-                        sourceType: sourceType
-                    });
-                }
-            });
-
-            return normalizedList;
-        }
-
         // =====================================================================
         // ENJIN PROGRES (dua sumber)
         //   TARGET  : Digital Client Brief → Tugasan + Kuantiti + Unit bagi setiap Lokasi Site
@@ -1233,7 +1028,7 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
             [/^(lots?)\b/i, 'Lot'],
             [/^(points?|pts?|titik)\b/i, 'Point'],
             [/^(stesen|stn|stations?)\b/i, 'Stesen'],
-            [/^(kawasan)\b/i, 'Kawasan'],
+            [/^(kawasan|tapak)\b/i, 'Kawasan'],
             [/^(ha|hektar|hectares?)\b/i, 'Hektar'],
             [/^(km|kilometer|kilometre)\b/i, 'Kilometer'],
             [/^(m|meter|metre|mtr)\b/i, 'Meter'] // paling akhir: "m" jangan telan "m2"
@@ -1331,7 +1126,7 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
             const iKawasan = exact(['kawasan', 'kawasan lapangan', 'lokasi']);
             const iQty = exact(['kuantiti', 'kuantiti siap', 'kuantiti hari ini', 'qty']);
             const iUnit = exact(['unit']);
-            const iTugasS = exact(['tugas', 'tugasan']);
+            const iTugasS = exact(['tugas', 'tugasan', 'tugasan output']);
             const berstruktur = iQty !== -1 && iTugasS !== -1;
 
             let lastFile = '';
@@ -1366,7 +1161,7 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
                     for (let k = 0; k < n; k++) {
                         const tugasK = tugasL[k] ?? tugasS;
                         const qtyK = ambil(qtyL, k);
-                        const unitK = ambil(unitL, k);
+                        const unitK = ambil(unitL, k).replace(/^-+$/, ''); // "-" = unit tak diisi, guna unit target
                         // Kuantiti satu nilai untuk banyak tugas: dikongsi (sama macam laporan teks)
                         const q = parseFloat(String(qtyK).replace(/(\d),(\d{3})(?!\d)/g, '$1$2').replace(',', '.'));
                         const unit = unitRasmi(unitK);
@@ -1432,7 +1227,9 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
         // ("Bangi" ↔ "Bandar Baru Bangi"). Kosong di mana-mana pihak = tiada sekatan.
         function kawasanSerasi(hint, kw) {
             if (!hint || !kw) return true;
-            return hint === kw || kw.includes(hint) || hint.includes(kw);
+            // Ikut perkataan penuh, supaya "Site 1" tak dianggap sebahagian "Site 10"
+            const a = ` ${hint} `, b = ` ${kw} `;
+            return a.includes(b) || b.includes(a);
         }
 
         // opts.abaikanKawasan: kira skor tugas sahaja (untuk diagnosis kenapa laporan tak padan)
@@ -1462,7 +1259,7 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
             const kw = kawasanKey(task.kawasan);
             const hint = kawasanKey(lap.kawasanHint);
             if (!task.satuLokasi && !kawasanSerasi(hint, kw)) return 0;             // No File sebut kawasan lain
-            if (hint && kw) score += 5;
+            if (hint && kw) score += hint === kw ? 10 : 5; // nama tepat menang atas nama separa
             if (kw && normText(lap.tugasan).includes(normText(kw))) score += 5; // kawasan disebut dalam Tugasan
             return score;
         }
@@ -1513,7 +1310,15 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
         //  - Progress: jika bilangan baris Progress sama dengan bilangan segmen, dipasangkan ikut susunan;
         //    jika tidak, nilai dibaca daripada teks segmen itu sendiri (cth. "Cerapan 200 m²").
         function pecahLaporan(lap, tasks) {
-            if (lap.berstruktur) return [lap]; // lajur Tugas berstruktur: satu baris = satu tugas
+            if (lap.berstruktur) {
+                // Satu nama yang sebut beberapa tugas brief ("Topo, umap dan lidar"): kuantiti sama dikira untuk setiap tugas.
+                // Nama yang sama tepat dengan tugas brief tak dipecah.
+                if (tasks.some(t => normText(t.tugas) === normText(lap.tugasan))) return [lap];
+                const sub = pecahTeks(lap.tugasan, new RegExp(PEMISAH_LEMAH.source + '|\\s*\\/\\s*', 'i'));
+                const tops = sub.map(x => bestTasks({ ...lap, tugasan: x }, tasks).top);
+                const jelas = sub.length > 1 && tops.every(t => t.length === 1) && new Set(tops.map(t => t[0])).size === sub.length;
+                return jelas ? sub.map((x, k) => ({ ...lap, tugasan: x, segmen: `${k + 1}/${sub.length}` })) : [lap];
+            }
             let segs = pecahTeks(lap.tugasan, PEMISAH_KUAT);
             if (segs.length <= 1) segs = [String(lap.tugasan || '').trim()];
             segs = segs.flatMap(seg => {
@@ -2284,49 +2089,6 @@ td.pk-num{font-variant-numeric:tabular-nums;white-space:nowrap}
             if (!baris.length && !status) return '';
             return `<div class="cb-box"><div class="cb-h"><i data-lucide="clipboard-list" class="i14"></i>Client Brief${status}</div>
                 <dl>${baris.map(([l, v]) => `<dt>${l}</dt><dd>${escapeHtml(v.join('\n'))}</dd>`).join('')}</dl></div>`;
-        }
-
-        // Fail dalam Rekod Kerja lama atau laporan harian yang tiada Client Brief. Senarai sahaja; tak dikira dalam progres.
-        function renderRekodLama() {
-            const panel = document.getElementById('rekodLamaPanel');
-            const box = document.getElementById('rekodLama');
-            if (!panel || !box) return;
-            const ada = new Set(clientBriefRekod.map(r => normalizeFileId(r.idFile)));
-            const fail = new Map();
-            if (briefDimuat) extractNormalizedRows(rawRekodRows).forEach(r => {
-                const k = r.idFile ? normalizeFileId(r.idFile) : '';
-                if (!k || ada.has(k)) return;
-                if (!fail.has(k)) fail.set(k, { idFile: r.idFile, kawasan: new Set(), tugas: [], siap: 0, jangka: '', laporan: 0 });
-                const f = fail.get(k);
-                if (r.kawasan) f.kawasan.add(r.kawasan);
-                f.tugas.push(`${r.tugas || 'Tanpa tugas'}${r.kuantiti > 0 ? `: ${r.kuantiti} ${r.unit}` : ''}`);
-                if (r.tugasSiap) f.siap++;
-                const j = tarikhToIso(r.jangkaSiap);
-                if (j > f.jangka) f.jangka = j;
-            });
-            // Laporan sahaja: hanya No File berbentuk nombor fail (cth. MCP 071/26), elak baris dari teks rawak
-            if (briefDimuat) (window.__processedData?.parsedLaporan || []).forEach(l => {
-                const k = l.idFile && /^[A-Za-z]{2,6} \d+\/\d+$/.test(l.idFile) ? normalizeFileId(l.idFile) : '';
-                if (!k || ada.has(k)) return;
-                if (!fail.has(k)) fail.set(k, { idFile: l.idFile, kawasan: new Set(), tugas: [], siap: 0, jangka: '', laporan: 0 });
-                const f = fail.get(k);
-                f.laporan++;
-                if (!f.tugas.length && l.kawasanHint) f.kawasan.add(l.kawasanHint);
-            });
-            panel.classList.toggle('hidden', !fail.size);
-            if (!fail.size) { box.innerHTML = ''; return; }
-            const selesai = f => f.tugas.length > 0 && f.siap === f.tugas.length;
-            // Yang belum siap semua didahulukan, kemudian jangka siap terdekat
-            const senarai = [...fail.values()].sort((a, b) =>
-                selesai(a) - selesai(b) || (a.jangka || '9').localeCompare(b.jangka || '9'));
-            box.innerHTML = `<table><thead><tr><th>No File</th><th>Kawasan</th><th>Tugas &amp; target lama</th><th>Ditanda siap</th><th>Jangka siap</th><th>Laporan</th></tr></thead><tbody>${senarai.map(f => `<tr>
-                <td class="pk-num"><b>${escapeHtml(f.idFile)}</b></td>
-                <td>${escapeHtml([...f.kawasan].join(', ') || '-')}</td>
-                <td style="white-space:pre-line">${escapeHtml(f.tugas.join('\n') || '-')}</td>
-                <td class="pk-num">${f.tugas.length ? `${f.siap} / ${f.tugas.length}` : '-'}</td>
-                <td class="pk-num">${escapeHtml(formatTarikh(f.jangka))}</td>
-                <td class="pk-num">${f.laporan}</td>
-            </tr>`).join('')}</tbody></table>`;
         }
 
         // =====================================================================
