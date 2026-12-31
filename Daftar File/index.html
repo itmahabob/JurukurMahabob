@@ -136,8 +136,8 @@ label>input,label>select,label>textarea{margin-top:5px;font-weight:400;font-size
   /* URL Web App (hujung /exec) dari Apps Script Daftar File. Lihat apps-script/DaftarFile.gs. */
   const API_URL = 'https://script.google.com/macros/s/AKfycbxbgAVUrwcA67lo1-3Y3Zfd--s2JFGQ9QDn8SWBuB3xe0X1TL3O47d7ZZVpHvEI4OaXAQ/exec';
   const BRIEF_URL = '../Digital Client Brief/client-brief.html';
-  /* Borang 4 langkah untuk kerja TOPO & UMAP. Data dihantar balik melalui postMessage. */
-  const DCB_URL = new URL('../Digital Client Brief/index.html', location.href).href;
+  /* Borang 4 langkah untuk kerja TOPO & UMAP. Menjana Word, PDF dan ZIP sahaja; tidak menghantar data. */
+  const DCB_URL = new URL('../Digital Client Brief/client-brief-topo-umap.html', location.href).href;
   const DCB_BIDANG = ['ENGINEERING'];
   const K_TUNGGU = 'jmc_daftar_brief';   // brief yang sudah dihantar tetapi belum ditanda dalam Daftar File
 
@@ -283,7 +283,7 @@ label>input,label>select,label>textarea{margin-top:5px;font-weight:400;font-size
     $('dBrief').classList.toggle('lebar', dcb); clearTimeout(tungguDcb);
     if (dcb) {
       $('briefFrame').onload = null; $('briefFrame').src = DCB_URL; $('dBrief').showModal();
-      tungguDcb = setTimeout(() => ralat('briefMsg', 'Borang DCB belum bersambung dengan Daftar File. Dokumen masih boleh dijana, tetapi maklumatnya tidak akan masuk ke sini.'), 15000);
+      tungguDcb = setTimeout(() => ralat('briefMsg', 'Maklumat fail tidak dapat diisi automatik. Tutup dan buka semula borang ini.'), 15000);
       return;
     }
     $('briefFrame').onload = () => sediaBrief(f);
