@@ -135,6 +135,10 @@
   .li { min-width: 0; font-size: 13px; } .li p { margin: 2px 0 0; color: var(--ink2); overflow-wrap: anywhere; }
   .ln { display: flex; flex-wrap: wrap; gap: 5px 8px; align-items: center; } .malap { color: var(--muted); } .st { font-size: 12.5px; font-weight: 700; }
   @media (max-width: 620px) { .lap .lr:has(.btn) { flex-direction: column; align-items: stretch; } .lap .lr:has(.btn) .aksi { justify-content: flex-start; } }
+  .kj { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; } .kat { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ind-600); }
+  .kumpul h3 { margin: 14px 0 0; padding: 7px 10px; border-radius: 6px; background: var(--bg); color: var(--ink); font-size: 12.5px; font-weight: 750; } .kumpul h3 span { color: var(--muted); font-weight: 600; }
+  #dash .title .aksi button[aria-pressed="true"] { background: var(--ind-950); border-color: var(--ind-950); color: #fff; }
+  @media (max-width: 620px) { #dash .title:has(.aksi button + button) { flex-direction: column; align-items: stretch; padding-top: 4px; } #dash .title:has(.aksi button + button) .aksi { justify-content: flex-start; flex-wrap: wrap; } }
   .kuning, .biru { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: #FDE68A; color: #422006; white-space: nowrap; } .biru { background: var(--ind-50); color: var(--ind-600); }
   .butir { background: #F4F7FC; border-radius: var(--r-md); padding: 12px 14px; margin-top: 10px; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-line; }
   .blok + .blok { margin-top: 10px; } .butir button { margin-top: 10px; }
@@ -1156,6 +1160,12 @@
     return [...peta.values()];
   }
 
+  // Category untuk dashboard: ikut senarai borang, kemudian yang ditaip dalam laporan lama, aktiviti, dan yang kosong
+  const TIADA_CAT = 'TIADA CATEGORY', K_SUSUN = 'lh.susunCat';
+  const katKerja = t => String(t.category || '').trim().toUpperCase().replace(/\s+/g, ' ') || TIADA_CAT;
+  const SUSUN_CAT = senaraiCat('UKUR').concat(CATEGORY_BIM);
+  const nilaiCat = c => { const i = SUSUN_CAT.indexOf(c), a = AKTIVITI.indexOf(c); return i >= 0 ? i : c === TIADA_CAT ? 300 : a >= 0 ? 200 + a : 100; };
+
   // Deadline yang ditetapkan (dan diubah HOD) diutamakan daripada yang tertulis dalam laporan
   const rekodDl = (nama, t) => cariDl(dData.deadline || {}, t, nama + '|');
   const dlJob = (nama, t) => (rekodDl(nama, t) || {}).d || t.deadline;
@@ -1226,15 +1236,15 @@
       return b;
     }));
 
-    // Baris laporan. `khas` = job tertentu sahaja, bila datang dari kotak angka job.
-    const baris = (l, khas) => {
-      const k = kunciLap(l), nama = cantik(l.nama), buka = terbuka.has(k), s = l.semakan;
-      const jobL = jobs.filter(j => j.lap === l), lewat = Math.max(0, ...jobL.map(j => j.hariLewat));
+    // Baris laporan. `khas` = job tertentu sahaja, bila datang dari kotak angka job. `kat` = kumpulan category, supaya laporan yang sama boleh dibuka berasingan.
+    const baris = (l, khas, kat) => {
+      const k = kunciLap(l) + (kat ? '|' + kat : ''), nama = cantik(l.nama), buka = terbuka.has(k), s = l.semakan;
+      const jobL = jobs.filter(j => j.lap === l && (!kat || j.tasks.some(t => katKerja(t) === kat))), lewat = Math.max(0, ...jobL.map(j => j.hariLewat));
       const tanda = [];
       if (lewat) tanda.push('Lewat ' + lewat + ' hari');
       if (jobL.some(j => j.rework)) tanda.push('Rework');
       if (adaIsu(l)) tanda.push('Ada isu');
-      const ringkas = (khas || l.tasks).map(t => ((t.nama || '').trim() || '(tiada nama)') + (t.progress !== '' && t.progress != null ? ' (' + t.progress + '%)' : '')).join(', ');
+      const kerja = (khas || l.tasks).map(t => el('p', { className: 'kj' }, [((t.nama || '').trim() || '(tiada nama)') + (t.progress !== '' && t.progress != null ? ' (' + t.progress + '%)' : ''), kat ? '' : teks('span', katKerja(t) === TIADA_CAT ? 'Tiada category' : katKerja(t), 'kat')].filter(Boolean)));
       const butang = (id, t, cls, fn) => { const b = el('button', { type: 'button', className: cls, textContent: t }); b.dataset.f = id + k; b.setAttribute('aria-label', t + ' laporan ' + nama + ' ' + fmt(l.tarikh)); b.onclick = fn; return b; };
       const baca = butang('baca', buka ? 'Tutup' : 'Baca', 'ghost', () => { buka ? terbuka.delete(k) : terbuka.add(k); lukisDash(); });
       baca.setAttribute('aria-expanded', String(buka));
@@ -1247,24 +1257,37 @@
         butang('sah', 'Sahkan', 'btn', () => semak(l, 'sah', '')));
       else aksi.push(teks('span', info.get(l.nama).hod ? 'Menunggu ' + cantik(info.get(l.nama).hod) : 'Belum ada HOD', 'st'));
       const isi = [el('div', { className: 'lr' }, [
-        el('div', { className: 'li' }, [el('div', { className: 'ln' }, [teks('b', nama + ', ' + fmt(l.tarikh))].concat(tanda.map(t => teks('span', t, 'kuning')), s.status === 'Dihantar semula' ? [teks('span', 'Dihantar semula', 'biru')] : [])), teks('p', ringkas || 'Tiada tugasan')]),
+        el('div', { className: 'li' }, [el('div', { className: 'ln' }, [teks('b', nama + ', ' + fmt(l.tarikh))].concat(tanda.map(t => teks('span', t, 'kuning')), s.status === 'Dihantar semula' ? [teks('span', 'Dihantar semula', 'biru')] : []))].concat(kerja.length ? kerja : [teks('p', 'Tiada tugasan')])),
         el('div', { className: 'aksi' }, aksi)])];
       if (buka) isi.push(butiran(l, boleh(l)));
-      if (sedangPulang === k && menunggu(l) && boleh(l)) isi.push(borangPulang(l, k));
+      if (sedangPulang === k && menunggu(l) && boleh(l)) isi.push(borangPulang(l, kunciLap(l)));
       return el('div', { className: 'lap' }, isi);
     };
 
+    const ikutCat = !!ls.get(K_SUSUN, false);
+    // pasangan = [[laporan, tugasan yang ditunjuk]]. Ikut category: laporan yang ada dua category muncul dalam kedua-duanya, dengan tugasan masing-masing.
+    const lukisBaris = pasangan => {
+      if (!ikutCat) return pasangan.map(([l, t]) => baris(l, t));
+      const m = new Map();
+      pasangan.forEach(([l, t]) => {
+        const dalamL = new Map(); (t.length ? t : [{}]).forEach(x => { const c = katKerja(x); if (!dalamL.has(c)) dalamL.set(c, []); if (t.length) dalamL.get(c).push(x); });
+        dalamL.forEach((x, c) => { if (!m.has(c)) m.set(c, []); m.get(c).push([l, x]); });
+      });
+      return [...m.keys()].sort((a, b) => nilaiCat(a) - nilaiCat(b) || (a < b ? -1 : 1)).map(c => el('div', { className: 'kumpul' }, [
+        el('h3', null, [c === TIADA_CAT ? 'Tiada category' : c, teks('span', ' (' + m.get(c).length + ')')])].concat(m.get(c).map(([l, x]) => baris(l, x, c)))));
+    };
+    const barisLap = arr => lukisBaris(arr.map(l => [l, l.tasks]));
     const barisJob = arr => { // satu laporan satu baris, walaupun ada beberapa job terlibat
-      const m = new Map(); arr.forEach(j => { const k = kunciLap(j.lap); if (!m.has(k)) m.set(k, { l: j.lap, t: [] }); m.get(k).t.push(...j.tasks); });
-      return semuaLap.filter(l => m.has(kunciLap(l))).map(l => baris(l, m.get(kunciLap(l)).t));
+      const m = new Map(); arr.forEach(j => { const k = kunciLap(j.lap); if (!m.has(k)) m.set(k, []); m.get(k).push(...j.tasks); });
+      return lukisBaris(semuaLap.filter(l => m.has(kunciLap(l))).map(l => [l, m.get(kunciLap(l))]));
     };
     const senarai = {
-      '': ['Semakan laporan', () => hariIni.map(l => baris(l)), 'Belum ada laporan untuk ' + fmt(tarikh) + '.'],
-      hantar: ['Dah hantar', () => hariIni.map(l => baris(l)), 'Belum ada laporan untuk ' + fmt(tarikh) + '.'],
+      '': ['Semakan laporan', () => barisLap(hariIni), 'Belum ada laporan untuk ' + fmt(tarikh) + '.'],
+      hantar: ['Dah hantar', () => barisLap(hariIni), 'Belum ada laporan untuk ' + fmt(tarikh) + '.'],
       belum: ['Belum hantar', () => belum.map(s => el('div', { className: 'lap lr' }, [
         el('div', { className: 'li' }, [teks('b', cantik(s.nama)), teks('span', ' (' + [s.jabatan, s.nama === s.hod ? 'HOD' : s.hod ? 'HOD ' + cantik(s.hod) : 'belum ada HOD'].filter(Boolean).join(', ') + ')', 'malap')]), teks('span', 'Belum hantar laporan', 'st')])), 'Semua staf dah hantar.'],
-      tunggu: ['Belum disahkan', () => tunggu.map(l => baris(l)), 'Tiada laporan yang menunggu.'],
-      lama: ['Belum disahkan, hari sebelum ini', () => tungguLama.map(l => baris(l)), 'Tiada laporan yang menunggu.'],
+      tunggu: ['Belum disahkan', () => barisLap(tunggu), 'Tiada laporan yang menunggu.'],
+      lama: ['Belum disahkan, hari sebelum ini', () => barisLap(tungguLama), 'Tiada laporan yang menunggu.'],
       aktif: ['Job aktif', () => barisJob(aktifJ), 'Tiada job aktif.'],
       lewat: ['Lewat deadline', () => barisJob(lewatJ), 'Tiada job lewat.'],
       rework: ['Rework', () => barisJob(reworkJ), 'Tiada rework.'],
@@ -1280,6 +1303,10 @@
         setTimeout(() => { salin.textContent = 'Salin peringatan'; }, 2000);
       };
       kanan.push(salin);
+    }
+    if (pilih.kotak !== 'belum') {
+      const b = el('button', { className: 'ghost', type: 'button', textContent: 'Susun ikut category' });
+      b.dataset.f = 'susun'; b.setAttribute('aria-pressed', String(ikutCat)); b.onclick = () => { ls.set(K_SUSUN, !ikutCat); lukisDash(); }; kanan.push(b);
     }
     if (pilih.kotak) {
       const b = el('button', { className: 'ghost', type: 'button', textContent: 'Tunjuk semua laporan' });
@@ -1363,8 +1390,8 @@
   // Paparan terus berubah, Sheet dikemas kini di belakang. Kalau gagal, ditarik balik dan HOD diberitahu.
   async function semak(l, tindakan, ulasan) {
     const asal = l.semakan;
-    if (sedangPulang === kunciLap(l)) sedangPulang = '';
-    if (tindakan === 'batal') terbuka.delete(kunciLap(l));
+    if ((sedangPulang + '|').startsWith(kunciLap(l) + '|')) sedangPulang = '';
+    if (tindakan === 'batal') [...terbuka].filter(x => (x + '|').startsWith(kunciLap(l) + '|')).forEach(x => terbuka.delete(x));
     tulisSemakan(l, tindakan === 'batal' ? { status: '', oleh: '', masa: '', ulasan: '' } : { status: tindakan === 'sah' ? 'Disemak' : 'Dipulangkan', oleh: '', masa: '', ulasan });
     try {
       tulisSemakan(l, await api('semakLaporan', pinHod, l.nama, l.tarikh, tindakan, ulasan, l.versi));
